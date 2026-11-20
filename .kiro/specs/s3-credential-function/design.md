@@ -1,7 +1,9 @@
 # Design -- S3 credential function
 
-**Status (2026-11-12)**: **approved by the owner on 2026-11-12**, after ten reviews; the task list
-comes next. Drafted 2026-10-27, paused
+**Status (2026-11-12)**: **approved by the owner on 2026-11-12**, after ten reviews; amended the
+same day with the owner for two gaps found while planning the tasks, both about datomanager later
+moving data (section 14, "Found while planning the tasks"); the task list comes next. Drafted
+2026-10-27, paused
 for [#155](https://github.com/amashadihossein/datom/issues/155), resumed once #155 merged into `dev`
 (PR #159). The "Not yet traced" list of the draft was finished with the owner on 2026-11-10; where
 each item landed is in section 13. Three reviews (of `53b4a71` and `030b07f` on 2026-11-10, of
@@ -95,14 +97,14 @@ code in its own file, recorded 2026-10-28). The S3 client builder stays with its
 | `R/conn.R` | `new_datom_conn()` | changed | Gains `cred_id`, `credentials`, `gov_cred_id`, `gov_credentials`, `gov_endpoint`; `client` optional |
 | `R/conn.R` | `.datom_build_init_conn()` | changed | Reads each component's own `endpoint`. Function-form component: carries its id and function, builds no client |
 | `R/conn.R` | `.datom_conn_for()` | changed | The governance view carries `gov_cred_id`, `gov_credentials` and `gov_endpoint` as its `cred_id`, `credentials` and `endpoint` |
-| `R/conn.R` | `.datom_get_conn_developer()`, `.datom_get_conn_reader()` | changed | The location from `ref.json` (bucket, prefix, region, endpoint) goes through `.datom_s3_check_address()` and `.datom_note_location_source()`; the credentials-only store rebuilt from it keeps the original store's id and function (it rebuilt from `store$data$access_key` and friends); the developer's cross-check of the store against `project.yaml` uses `.datom_location_same()`, so it compares the endpoint and region too |
+| `R/conn.R` | `.datom_get_conn_developer()`, `.datom_get_conn_reader()` | changed | The location from `ref.json` (bucket, prefix, region, endpoint) goes through `.datom_s3_check_address()` and `.datom_note_location_source()`; the credentials-only store rebuilt from it keeps the original store's id and function (it rebuilt from `store$data$access_key` and friends); the developer's cross-check of the store against `project.yaml` uses `.datom_location_same()`, so it compares the endpoint and region too. **The connection takes `ref.json`'s whole location** (DD1): when it differs from the store's on any field, by `.datom_location_same()` (today: bucket and prefix only), the connection and its client are built from `ref.json`'s location with the store's keys or function, the branch the credentials-only store already takes; nothing is copied onto a built connection afterwards (today root, prefix and region are) |
 | `R/conn.R` | `datom_init_repo()` | changed | Writes `project.yaml`'s `storage.data` with `.datom_location_record()` (it built the block by hand), and `min_writer_version: <.datom_min_writer_version>` (R3.8); uses the store's endpoint for the namespace check and the manifest upload |
 | `R/conn.R` | `print.datom_conn()` | changed | Function form: "Credentials: from a function"; the governance endpoint when it differs |
 | `R/ref.R` | `.datom_location_record(store)` | new | R3.9: the one record of a location (section 6), built from a store component; used by `.datom_create_ref()`, `datom_init_repo()` and `datom_repo_set_data_store()` |
 | `R/ref.R` | `.datom_location_same(a, b)` | new | R3.9: whether two records name the same location, a missing field and an empty one counting as equal; used by `.datom_check_location_agrees()` and at connect |
 | `R/ref.R` | `.datom_location_fields` | new | The known location field names (`type`, `root`, `prefix`, `region`, `endpoint`). Append-only, like the other vocabulary lists: the repoint removes exactly these and keeps every other key |
 | `R/ref.R` | `.datom_create_ref()`, `.datom_parse_ref()` | changed | `current` is `.datom_location_record()` (it dropped empty fields by hand); the parse reads `endpoint` (decision 13) |
-| `R/ref.R` | `.datom_resolve_data_location()` | changed | Returns the endpoint with the location. When `ref.json` and `project.yaml` disagree after its pull, **warns** instead of stopping (R3.6), and compares bucket, prefix, region and endpoint, not the bucket alone |
+| `R/ref.R` | `.datom_resolve_data_location()` | changed | Returns the endpoint with the location. Decides that the data moved with `.datom_location_same()`, so a move that changes only the endpoint or region is seen and pulled for too (today: bucket and prefix). When `ref.json` and `project.yaml` disagree after its pull, **warns** instead of stopping (R3.6), and compares bucket, prefix, region and endpoint, not the bucket alone |
 | `R/ref.R` | `.datom_check_location_agrees(conn)` | new | R3.6: re-reads `ref.json` from governance storage and the clone's `project.yaml`; stops when either disagrees with the connection, by `.datom_location_same()` (section 6). Replaces `.datom_check_ref_current()` |
 | `R/ref.R` | `.datom_note_location_source(location)` | new | R3.7: the message for a location from `ref.json` that is not standard AWS S3 (section 6) |
 | `R/ref.R` | `.datom_build_gov_resolve_conn()` | changed | Carries the governance store's id, function and endpoint |
@@ -303,8 +305,9 @@ comment at the helper and at each `lapply()` that replaced a `purrr` loop.
 
 - **The location** is the store's (bucket, prefix, region, `endpoint`), or, with governance
   attached, the one `ref.json` records (bucket, prefix, region, `endpoint`), which wins when it
-  differs, as its bucket already does. The credentials-only store has no location of its own, so
-  everything comes from `ref.json` (decision 13).
+  differs, as its bucket already does. It wins whole: the connection and its client are built from
+  it, in both forms (DD1). The credentials-only store has no location of its own, so everything
+  comes from `ref.json` (decision 13).
 - **`.datom_s3_client()` always passes an address.** With no `endpoint`, it passes
   `.datom_s3_standard_address(region)` and `s3_virtual_address = TRUE`. With an `endpoint`, it passes
   that, **without** the flag, and accepts any region.
@@ -486,6 +489,37 @@ visibility, not enforcement: readers have no second record, and a forged `ref.js
 forged data, as it can today by naming another AWS bucket. The help recommends tight write access to
 the governance store, with versioning and an audit log on it.
 
+### datomanager writing `ref.json` later (owner, 2026-11-12)
+
+datom has not written `ref.json` since the governance write code moved out (#53;
+`.datom_create_ref()` is called only by tests). datomanager will be its only writer, both when it
+registers a project and when `gov_migrate_data()` moves one. It may read a connection only through
+the twelve fields of contract C6 (`.kiro/specs/gov-seam-liftout/contract.md`), never through
+datom's internal functions, and its design builds `ref.json`'s location from `backend`, `root`,
+`prefix` and `region` and uploads it with `conn$gov_client`.
+
+This design breaks that contract in two places, **recorded here and not fixed in this spec**:
+
+- A connection whose governance store was built from a credential function has an empty
+  `gov_client` (R4.1). Handing datomanager a client is not the way out: a client used outside
+  `.datom_s3_get_client()` skips the renewal before each request and the labelling of credential
+  failures (FM5).
+- C6 has no endpoint field, so datomanager cannot record a move to another server, and the record it
+  builds by hand could drift from `.datom_location_record()`.
+
+What datom must export before datomanager's first delivery (`gov_migrate_data()`), in a datom
+change of its own, as the storage functions were exported before it:
+
+1. Reading and writing governance storage through datom's own client handling. Today only
+   `datom_storage_read_json()` is exported, and it reads the data store.
+2. The location-record builder, so `ref.json` and `project.yaml` come from one builder.
+3. `endpoint` and `gov_endpoint` added to C6's fields, and `gov_client` dropped from what
+   datomanager may rely on.
+
+`dev/datomanager_scope.md` carries the same list. C6 itself is amended in that later change, not
+here: its header requires its two copies, in datom and in datomanager, to change together. The task
+list does not build any of it.
+
 ## 7. How this meets #155 (replaces the draft's "Depends on #155")
 
 Since #155, a write runs: the reads at its start (the stored manifest; change detection), then
@@ -512,13 +546,24 @@ with a teammate's floor raise pushed before the re-run.
 
 ## 8. Design decisions and choices
 
-**DD1. Region after a data migration. DECIDED (owner, 2026-11-10).** When `ref.json` points at a new
-location, `datom_get_conn()` overwrites the connection's region after building the keys-form client,
-which keeps the old region and relies on AWS's redirect (section 6). A function-built connection
-builds each client from `conn$region`, so it uses the new region directly. The keys form is left as
-it is. No released tool can create this state; moving data is datomanager's, which is not released.
-paws.common 0.10.0 remembers a bucket's region after a redirect, but not for an explicit address, so
-a keys-form connection in that state is redirected on every request: slower, still correct.
+**DD1. The connection after a data move. DECIDED (owner, 2026-11-12), replacing the decision of
+2026-11-10.** A connection's client is always built from the location the connection uses. When
+`ref.json`'s location differs from the store's on any field (bucket, prefix, region or endpoint, by
+`.datom_location_same()`), `datom_get_conn()` builds the connection from `ref.json`'s location with
+the store's keys or function, the branch the credentials-only store already takes. Both forms then
+send every request to `ref.json`'s location.
+- **Why** (found while planning the tasks, section 14): today a move is detected by bucket and prefix
+  only, and the keys-form client is built from the store before bucket, prefix and region are
+  copied onto the connection. Once `ref.json` records an endpoint, a move by datomanager to another
+  server would leave such a connection sending requests to the store's server: an old copy kept
+  under the same bucket name would be read until its sunset, and with a new bucket name the connect
+  check would fail with a misleading credentials message. Writes would stop at the agreement check
+  (section 6), with neither of its ways out working.
+- **Replaced**: the decision of 2026-11-10 left the keys form as it was, relying on AWS's region
+  redirect (on every request under paws.common 0.10.0, which does not remember a bucket's region for
+  an explicit address), because no released tool could create the state. Neither reason holds for an
+  endpoint: nothing redirects from AWS to another server, and datomanager is the tool that will move
+  data.
 
 **Choices in this document, for the review** (each with what it costs):
 
@@ -578,13 +623,15 @@ The table is R4b in `requirements.md`; this maps each guarded row to its test.
 | FM18 | R5.8: the message for a location from `ref.json` that is not standard AWS, and none otherwise |
 | FM19 | R5.10: init writes the floor; a write and the repoint raise an absent or lower floor and never lower one; the other three `datom_repo_*` commands do not raise, and `datom_repo_commit()` commits exactly the staged files; each `datom_repo_*` command refuses before changing anything with a floor of `"99.0.0"`; a write carries the floor in its own commit, with no separate commit; a first sync whose first table's upload fails goes on to the next table; a break after step 2 is reset and finished by the re-run, a teammate's `project.yaml` change in between; after that break the `datom_repo_*` commands and `datom_pull()` run, naming no artifact `.datom`; a pull during a merge with `project.yaml` conflicted gives the merge stop, not a parse error; an unparsable `project.yaml` is left alone; a `project.yaml` with any other difference is not reset |
 | (R3.9) | R5.9: moves off MinIO, from S3 to local, onto MinIO, each followed by a write; every location writer agrees with the others for the same store; an unknown `storage.data` key survives a repoint |
+| (R3.4, DD1) | For both forms, with a store that names a bucket, a `ref.json` that differs from the store in endpoint alone (same bucket name), in region alone, and in bucket: the connection carries `ref.json`'s location, and every request goes to its address |
 
 ## 11. Correctness properties (what the tests pin)
 
 1. The keys that sign a request come only from the store's arguments, with wrong keys planted in
    every ambient source, for both forms and every client datom builds (R3).
 2. Every request goes to the location's endpoint or the standard AWS address for its region; never
-   to one from the environment or `~/.aws/config` (R3.4).
+   to one from the environment or `~/.aws/config`. The location is `ref.json`'s whenever it differs
+   from the store's, in both forms (R3.4, DD1).
 3. The function is called at construction when `validate = TRUE`, not again for the first request,
    and not at construction when `validate = FALSE` or for `datom_store_s3_creds()` (R2.3).
 4. It is called again when 15 minutes or less are left, and not before (R2.3).
@@ -596,8 +643,9 @@ The table is R4b in `requirements.md`; this maps each guarded row to its test.
 8. A function-built store and connection contain no key or token when serialised or saved, after
    requests too (R4.2).
 9. No code under `R/` reaches a stored client except through the accessor (FM5).
-10. Keys passed directly behave as in 0.2.0 except for the four breaking changes of R1.2: the
-    existing suite passes with only the tests of those four changed (R1.2).
+10. Keys passed directly behave as in 0.2.0 except for the four breaking changes of R1.2 and, after
+    a data move, following `ref.json`'s whole location (DD1): the existing suite passes with only the
+    tests of those changed (R1.2).
 11. With governance attached, no write changes anything unless `ref.json`, `project.yaml` and the
     connection name the same location (R3.6).
 12. No `purrr` loop and no `tryCatch()` handler that lacks the pass-on line wraps code that can reach
@@ -747,3 +795,14 @@ case-by-case logic? It accepted the error pass-through design (section 5) as it 
 
 Found while editing: section 14's opening said "Both" reviews, and the "Read first" line still
 counted five amendments and decisions 1-18; both brought up to date.
+
+### Found while planning the tasks (2026-11-12)
+
+After the design was approved, the owner asked whether the task list keeps a clear path to
+datomanager later moving a project's data. Checked against today's code and datomanager's
+gov-seam-liftout spec; both points decided with the owner.
+
+| # | Finding | Verified | Outcome |
+|---|---|---|---|
+| 1 | A connection whose store names a bucket does not follow an endpoint change in `ref.json`: a move is detected by bucket and prefix only, and the keys-form client is built from the store before bucket, prefix and region are copied onto the connection | Yes, by reading `.datom_get_conn_developer()` and `.datom_get_conn_reader()` in `R/conn.R` | DD1 replaced: the connection and its client are built from `ref.json`'s whole location whenever it differs from the store's (section 3, section 6, properties 2 and 10, a guard row in section 10). No requirement changed: R3.4 already said `ref.json` wins |
+| 2 | datomanager, `ref.json`'s only writer, would read the connection through contract C6, which this design breaks: `gov_client` is empty for a function-built governance store, and C6 has no endpoint field | Yes: `.datom_create_ref()` has no caller outside tests since #53; datomanager's design builds the location from `backend`, `root`, `prefix`, `region` and uploads with `conn$gov_client`; only `datom_storage_read_json()` is exported, for the data store | Recorded, not built (owner: "as long as we can address later and we don't forget"): section 6 lists the three exports datom owes datomanager, and `dev/datomanager_scope.md` repeats them. C6 is amended in that later change, since its two copies (datom and datomanager) must change together |

@@ -281,6 +281,19 @@ R3.6). From datom 0.3.0, every write refuses unless `ref.json` and the data repo
 call. Otherwise developers' writes stop in the gap until the project owner approves the move by
 running `datom_repo_set_data_store()` themselves.
 
+**datom must export three more things first** (added 2026-11-12, from the same spec's design,
+section 6, "datomanager writing `ref.json` later"). From datom 0.3.0 a connection built from a
+credential function has an empty `gov_client`, and a location can carry an `endpoint` that the
+conn contract (C6, `.kiro/specs/gov-seam-liftout/contract.md`) has no field for. So before
+`gov_migrate_data()` is built, a datom change must export:
+
+1. reading and writing governance storage through datom's own client handling (so keys are renewed
+   before each request and credential failures keep their label; today only
+   `datom_storage_read_json()` is exported, and it reads the data store);
+2. the location-record builder, so `ref.json` and `project.yaml` come from one builder;
+3. `endpoint` and `gov_endpoint` as C6 fields, with `gov_client` dropped from what datomanager may
+   rely on; both copies of the contract amended together.
+
 **Prerequisite -- datom Phase 22**: before Phase 19 can be built, datom must export the
 six storage/repo extension functions (`datom_storage_copy`, `datom_storage_verify`,
 `datom_storage_list`, `datom_storage_delete_prefix`, `datom_repo_set_data_store`,
