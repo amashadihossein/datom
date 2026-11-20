@@ -14,10 +14,11 @@ of `Rscript` never fires. Findings and how to rerun them: `../design.md`, "Prove
   catch-all's first line, `purrr` loops against `lapply()`, `expect_error(class =)` with and without
   `inherit = FALSE`, an rlang error's message text, and a function using a global in a fresh R. Run
   with `Rscript condition-handling/probe.R` from this folder; it prints each result.
-- `condition-handling/exported_reach.R` (added 2026-11-12, for the task list): lists the exported
+- `condition-handling/exported_reach.R` (added 2026-11-19, for the task list): lists the exported
   functions that can reach a storage request, from datom's call graph by `purrr_loops.R`'s method,
-  with two roots that must agree (S3 client uses; the storage dispatch functions). 34 of 52 on
-  2026-11-12; only `datom_store_s3()` differs between the roots (its bucket check builds a client
+  with two roots that must agree (S3 client uses; the storage dispatch functions). It reads
+  `R/utils-storage.R` to find the dispatch functions, which is fine for a script run from the repo
+  root; task 9's test finds them in the loaded namespace instead. 34 of 52 on 2026-11-19; only `datom_store_s3()` differs between the roots (its bucket check builds a client
   without the dispatch). Task 9's sweep runs the other 33. Run from the datom repo root:
   `Rscript .kiro/specs/s3-credential-function/research/condition-handling/exported_reach.R`.
 - `writer-floor-0.2.0/probe.R` (added 2026-11-12, review 10): runs datom 0.2.0's own code (its

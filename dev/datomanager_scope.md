@@ -281,7 +281,7 @@ R3.6). From datom 0.3.0, every write refuses unless `ref.json` and the data repo
 call. Otherwise developers' writes stop in the gap until the project owner approves the move by
 running `datom_repo_set_data_store()` themselves.
 
-**datom must export three more things first** (added 2026-11-12, from the same spec's design,
+**datom must export three more things first** (added 2026-11-19, from the same spec's design,
 section 6, "datomanager writing `ref.json` later"; tracked by
 [#160](https://github.com/amashadihossein/datom/issues/160)). From datom 0.3.0 a connection built from a
 credential function has an empty `gov_client`, and a location can carry an `endpoint` that the
