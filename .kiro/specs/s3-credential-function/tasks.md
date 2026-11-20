@@ -5,13 +5,14 @@
 (still `dev`'s tip on 2026-11-19). PRs into `dev`.
 **Tier**: 3. One commit per task. **Full suite before every commit**, count in the message. The count
 must not drop unless the commit message names each removed or changed test and why. Tasks known to
-change existing tests: 1 (the endpoint argument of `datom_get_conn()`), 2 (location handling and
-what `.datom_parse_ref()` returns), 3 (the `.datom_check_ref_current()` tests in `test-ref.R` and
-`test-conn.R`, which go with it, and the "disagree after git pull" stop in `test-ref.R`, which
-becomes a warning), 4 (the two pinned `project.yaml` key sets in `test-conn.R`, which gain
-`min_writer_version`), 5 (any test that pins the files a write commits) and 7 (any test of
-`new_datom_conn()`'s fields). Task 6 changes none. Each new
-guard is probed once against its own test file (conventions item 2a), result in the commit message.
+change existing tests: 1 (the endpoint argument of `datom_get_conn()`), 2 (location handling,
+what `.datom_parse_ref()` returns, and three `test-conn.R` tests named in the task), 3 (the
+`.datom_check_ref_current()` tests in `test-ref.R` and `test-conn.R`, which go with it, and the
+"disagree after git pull" stop in `test-ref.R`, which becomes a warning), 4 (the two pinned
+`project.yaml` key sets in `test-conn.R`, which gain `min_writer_version`), 5 (any test that pins
+the files a write commits) and 7 (any test of `new_datom_conn()`'s fields). Task 6 changes none.
+Each new guard is probed once against its own test file (conventions item 2a), result in the commit
+message.
 Every task that adds or removes an argument updates its roxygen and regenerates `man/` in the same
 commit. **Checkpoint after every task**: post what shipped and wait for the owner's go-ahead.
 **Test baseline**: 6354 expectations, 0 failed, 0 skipped (`devtools::test()` after merging `dev` at
@@ -45,7 +46,7 @@ A finding names its scenario.
 
 Requirements approved 2026-10-27 and amended through 2026-11-12. Design approved by the owner on
 2026-11-12 and amended on 2026-11-19 (design section 14, "Found while planning the tasks"). **Task
-list drafted 2026-11-19, reviewed the same day (below), waiting for the owner's approval.**
+list drafted 2026-11-19, reviewed twice the same day (below), waiting for the owner's approval.**
 
 ### Review of the task list, of `b1d5bea` (2026-11-19)
 
@@ -69,6 +70,21 @@ decisions were taken with the owner.
 | 12 | The sweep's runtime and skips | Measured 2026-11-19: a test project in about 0.1 s, a write in about 0.1 s with 9 storage calls | Task 9: about 1-2 minutes, skipped on CRAN; the list check skips without `codetools` | No |
 | 13 | `paws.common` is not declared, and task 7 mocks its `issue()` | Yes | Task 7 adds it to Suggests | No |
 | 14 | Dates | Yes: the commits since `29c1ae9` are dated 2026-11-19 | Corrected in the spec, `dev/README.md`, `dev/datomanager_scope.md` and `research/README.md` | No |
+
+### Review of the task list, of `cd8aa6e` (2026-11-19)
+
+The same agent, the same method. Its two decisions arrived already taken with the owner (dated
+2026-11-20 in the review, the UTC date; recorded here as 2026-11-19, the local date the commits
+carry); each claim was verified before applying.
+
+| # | Finding | Verified | Outcome | Differs from the review |
+|---|---|---|---|---|
+| 1 | Task 2 makes the developer's store check compare every field, which a credentials-only store, naming no location, always fails. Today its prefix is already compared, and `.datom_resolve_data_location()` returns early for it with no comparison and no pull, so R3.6's "reconnect, which pulls" is false for these developers | Yes, by reading `.datom_get_conn_developer()` and `.datom_resolve_data_location()`; `setup_creds_dev_env()` passes only because its `project.yaml` has no prefix | **Decision C** (owner): no store check for a credentials-only store; move detection compares `ref.json` with `project.yaml`, pulls on a difference, compares again, and warns (R3.6). Tasks 2 and 3; design section 3 and DD1 | No |
+| 2 | The store check runs before `ref.json` is read, so after a proper move a developer whose store names the old location connects once and is refused on the next connect; decision A's reason held for readers only | Yes, by reading: the second connect compares the store with the pulled `project.yaml` first | **Decision D** (owner): the check covers the location the connection uses. With `ref.json` read, it is the location, with the store's credentials; the store check runs only on the fallback (no governance, or `ref.json` unreadable), over every field. R3.7 unchanged. Tasks 2 and 3; design sections 3, 6 ("One rule with governance") and 10, DD1. No requirement changed: R3.4 already says `ref.json` wins, and R3.6's "reconnect, which pulls" now holds for every store | Added while checking: the two mismatch tests in `test-conn.R` pass a governance store to a project with no governance attached, so they keep their stop but now meet the "has no governance attached" warning first (task 2). The write check's stop when `ref.json` cannot be read, kept from `.datom_check_ref_current()`, is now written into design section 3 and task 3, since decision D's fallback connection relies on it |
+| 3 | The fresh-process test calls `pkgload::load_all()`, not declared | Yes: Suggests has neither `pkgload` nor `callr` | Task 7 adds both | No |
+| 4 | `dev/e2e-sets-s3.R` relies on `sandbox_store()`'s environment defaults, and `sandbox_store()` has no `session_token` | Yes | Task 11 keeps the defaults, adds `session_token`, passes the keys explicitly from `dev/e2e-solo-s3.R`, and reads `AWS_SESSION_TOKEN` before planting | No |
+| 5 | Task 2 should name the credentials-only developer test it changes | Yes: it stages a `type: local` `ref.json` and expects backend `"s3"` and a region; its `project.yaml` lacks `ref.json`'s prefix | Named in task 2, with what becomes of it | No |
+| 6 | Leftovers: "31 error handlers" in design sections 3 and 12; `dev/README.md` says the design was amended "the same day" as its approval | Yes | Reworded as the code-reading test finds them; the README line dated 2026-11-19 | No |
 
 ## Tasks
 
@@ -96,11 +112,12 @@ decisions were taken with the owner.
   - Tests: both address branches and the virtual-host flag; at the store, each region group
     accepted or refused, with and without `endpoint`, and each variable refused without an
     `endpoint` and ignored with one; at connect, for a location from `ref.json` (no endpoint yet),
-    the region rule and the variable refusal (the cases with an endpoint are task 2's); `endpoint_url` in a stand-in `~/.aws/config` loses to the
-    explicit address (through paws's own resolver, as `research/paws-credentials/probe.R` case H,
-    nothing sent); `datom_get_conn(endpoint = )` stops with R's "unused argument"; data and
-    governance components with different endpoints each get their own; init with an `endpoint`
-    store. The endpoint tests in `test-conn.R` move to the store.
+    the region rule and the variable refusal (the cases with an endpoint are task 2's);
+    `endpoint_url` in a stand-in `~/.aws/config` loses to the explicit address (through paws's own
+    resolver, as `research/paws-credentials/probe.R` case H, nothing sent);
+    `datom_get_conn(endpoint = )` stops with R's "unused argument"; data and governance components
+    with different endpoints each get their own; init with an `endpoint` store. The endpoint tests
+    in `test-conn.R` move to the store.
   - Guards to probe: the region rule, the variable refusal, the explicit address, the virtual-host
     flag only for the standard address.
   - Acceptance: AC7; correctness property 2 for a location the store gives.
@@ -114,8 +131,13 @@ decisions were taken with the owner.
     S3 `region` (`"us-east-1"` when absent, as today) and `endpoint` when present; a local location
     gets no region (today every location gets `"us-east-1"` and no `type`, so once the comparer
     checks region every governed local project would look moved).
-    `.datom_resolve_data_location()` returns the endpoint and decides that the data moved with
-    `.datom_location_same()`, so a move of the endpoint or region alone is seen and pulled for.
+    `.datom_resolve_data_location()` returns the endpoint. For a developer, move detection compares
+    `ref.json` with `project.yaml`, not with the store, by `.datom_location_same()`, for every kind
+    of store, the credentials-only one included (decision C, owner, 2026-11-19; today it compares
+    with the store's bucket and prefix, and returns early for a credentials-only store with no
+    comparison and no pull). On a difference it pulls and compares again; if they still differ it
+    stops as today, now over every field, until task 3 makes that a warning. A move of the endpoint
+    or region alone is therefore seen and pulled for.
   - `R/conn.R`: `datom_init_repo()` writes `storage.data` with `.datom_location_record()`. In
     `.datom_get_conn_developer()` and `.datom_get_conn_reader()`, when `ref.json`'s location differs
     from the store's on any field, the connection and its client are built from `ref.json`'s
@@ -124,8 +146,16 @@ decisions were taken with the owner.
     the function). When `ref.json` names S3 and the store has no S3 credentials (a local store),
     `datom_get_conn()` stops before connecting, naming the location and saying to connect with an
     S3 store for it. Today only the credentials-only store is rebuilt, always as S3; the copy of
-    root, prefix and region onto a built connection goes. The developer's
-    cross-check of the store against `project.yaml` uses `.datom_location_same()`.
+    root, prefix and region onto a built connection goes.
+  - `R/conn.R`, the developer's check of the store against `project.yaml` (decision D, owner,
+    2026-11-19): it checks the location the connection uses. It moves from the top of
+    `.datom_get_conn_developer()` to after the `ref.json` lookup, and runs only when the location
+    comes from the store (no governance attached, or `ref.json` could not be read and the store's
+    location is used instead); it then compares every field with `.datom_location_same()` and stops
+    on a difference. With `ref.json` read it does not run: the store's location is not used, and a
+    credentials-only store names none (decision C; today its prefix is compared, so a
+    credentials-only developer whose `project.yaml` has a prefix is refused). The reader message
+    rule of R3.7 is unchanged.
   - `R/repo.R`: `datom_repo_set_data_store()` removes every name in `.datom_location_fields` from
     `storage.data`, then adds `.datom_location_record(new_store)`, keeping any other key (it merged
     with `utils::modifyList()`).
@@ -140,9 +170,26 @@ decisions were taken with the owner.
     naming a bucket stops before connecting; a move from one local folder to another, which today
     works only through the copy that goes; at connect, a location from `ref.json` with an endpoint:
     a region outside the standard groups accepted, `AWS_ENDPOINT_URL*` not refused.
+  - Tests for decisions C and D: a credentials-only developer whose `project.yaml` has a prefix
+    connects; a credentials-only developer after a move not yet pulled: connecting pulls and
+    connects, with no warning; a keys or function store naming the old location, after a move that
+    has been pulled: the second connect succeeds, at `ref.json`'s location; governed, with
+    `ref.json` unreadable: a store that differs from `project.yaml` stops, and one that matches
+    warns ("Could not resolve ref.json") and proceeds.
+  - Existing tests that change: "developer creds-only: conn has root/prefix/region from ref.json"
+    in `test-conn.R` stages a `type: local` `ref.json` and expects backend `"s3"` and region
+    `"ap-southeast-1"`; under decision A it becomes a local connection with no region. Its
+    `project.yaml` has no prefix while its `ref.json` has `"myproj/"`, so it stops after the pull
+    in this task and warns from task 3; its setup gets the prefix in `project.yaml` too, and the
+    disagreement gets its own case. The root and prefix mismatch tests in `test-conn.R` ("developer
+    path cross-checks root mismatch" and "... prefix mismatch (#74 H)") keep their stop, since their
+    project has no governance attached, but the check now runs after the "has no governance
+    attached" warning, so they absorb that warning.
   - Guards to probe: the replacement as a set, missing equals empty, move detection by every field,
     the widened rebuild branch, the stop for a store with no credentials for the type, the parse's
-    shape (a local location with a region).
+    shape (a local location with a region); the store check only on the fallback (remove its
+    condition: the second-connect test reddens); the pull for a credentials-only store (remove it:
+    the not-yet-pulled test reddens).
   - Acceptance: AC16's record half (the approved moves are task 3's), correctness property 13,
     correctness property 2 for a location from `ref.json`.
 
@@ -166,10 +213,14 @@ decisions were taken with the owner.
     each of the three records as the odd one out. Every other write route (a name only, the mirror
     of everything, `datom_write_set()`, `datom_sync()` and the publish at its start,
     `datom_validate(fix = TRUE)`) stops on one such case: the check lives in the entry check, so one
-    case per route shows the route passes through it. Connecting warns and connects; after `datom_repo_set_data_store()` the next write goes through; the moves
-    of R5.9 (off MinIO, S3 to a local folder, onto MinIO), each approved once, then a write; the
-    reader message for an `endpoint` location and a local one from `ref.json`, and none for the
-    caller's own store or standard AWS.
+    case per route shows the route passes through it. Connecting warns and connects; after
+    `datom_repo_set_data_store()` the next write goes through; the moves of R5.9 (off MinIO, S3 to
+    a local folder, onto MinIO), each approved once, then a write; the reader message for an
+    `endpoint` location and a local one from `ref.json`, and none for the caller's own store or
+    standard AWS. A credentials-only developer after a change to `ref.json` alone (decision C):
+    connecting pulls, warns and connects; the approve command works; the next write goes through.
+    The write check stops when `ref.json` cannot be read, as `.datom_check_ref_current()` does
+    today, so a connection that fell back to the store's location can read but not write.
   - Guards to probe: the call in the entry check, the warning in place of the stop, the reader
     message's rule.
   - Acceptance: AC12, AC13, AC16, correctness property 11.
@@ -265,9 +316,10 @@ decisions were taken with the owner.
     name it; serialised and saved (`.RData`) stores and connections hold no key after requests (a
     marker built at run time); a fresh R and a fresh-process worker call the function once; the
     function form of the DD1 row.
-  - The fresh-process tests run in a `callr` subprocess (`callr` added to Suggests; skipped on CRAN
-    and without `callr`), which must load **this** build, not the datom installed in the user's
-    library (0.2.0 on 2026-11-19): under `devtools::test()` the subprocess runs
+  - The fresh-process tests run in a `callr` subprocess (`callr` and `pkgload` added to Suggests,
+    since the test names both; skipped on CRAN and without either), which must load **this**
+    build, not the datom installed in the user's library (0.2.0 on 2026-11-19): under
+    `devtools::test()` the subprocess runs
     `pkgload::load_all()` on the source; under `R CMD check` it loads the build the check installed,
     found through the inherited `.libPaths()`. Before anything else it asserts that the loaded
     `datom_store_s3()` has a `credentials` argument, so loading the wrong build fails the test.
@@ -353,16 +405,19 @@ decisions were taken with the owner.
   - `dev/e2e-solo-s3.R`, run by the owner in two modes (owner, decision B, 2026-11-19): keys passed
     directly, as today, and `DATOM_E2E_CREDENTIALS=function`, where the store is built from a
     credential function.
-    - The script reads the owner's real keys first, then plants a wrong key in `AWS_ACCESS_KEY_ID`
-      (and `AWS_SECRET_ACCESS_KEY`) for the whole run, in both modes, to show on real S3 that a
-      planted key never signs a request.
+    - The script reads the owner's real keys first, `AWS_SESSION_TOKEN` included when it is set
+      (single sign-on keys need it), then plants a wrong key in `AWS_ACCESS_KEY_ID` (and
+      `AWS_SECRET_ACCESS_KEY`, and `AWS_SESSION_TOKEN` when one was set) for the whole run, in both
+      modes, to show on real S3 that a planted key never signs a request.
     - The function returns the real keys with an `expiration` 15 minutes and 10 seconds after each
       call. datom renews once 15 minutes or less are left, so about 10 seconds later the function is
       due again. The run waits until at least 10 seconds have passed since the first call before its
       last storage request, then asserts the function was called more than once. No real
       short-lived keys are needed: datom renews by the stated `expiration`, and AWS never sees it.
-    - `dev/dev-sandbox.R`: `sandbox_store()` takes the keys the script read rather than reading the
-      environment itself, and can build the function-form store. The storage wipe used before init
+    - `dev/dev-sandbox.R`: `sandbox_store()` keeps its environment-variable defaults, which
+      `dev/e2e-sets-s3.R` relies on, and gains a `session_token` argument (it has none today) and
+      a way to build the function-form store; `dev/e2e-solo-s3.R` passes the keys it read
+      explicitly. The storage wipe used before init
       and at teardown gets its client through `.datom_s3_get_client()` on a storage-only connection,
       not `.datom_s3_client()` with the store's key fields: those are empty for a function-built
       store, and `.datom_s3_client()` refuses an empty key, so the wipe would stop with "cleanup
