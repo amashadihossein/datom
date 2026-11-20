@@ -516,6 +516,7 @@ change of its own, as the storage functions were exported before it:
 3. `endpoint` and `gov_endpoint` added to C6's fields, and `gov_client` dropped from what
    datomanager may rely on.
 
+Tracked by [#160](https://github.com/amashadihossein/datom/issues/160).
 `dev/datomanager_scope.md` carries the same list. C6 itself is amended in that later change, not
 here: its header requires its two copies, in datom and in datomanager, to change together. The task
 list does not build any of it.

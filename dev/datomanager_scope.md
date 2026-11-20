@@ -282,7 +282,8 @@ call. Otherwise developers' writes stop in the gap until the project owner appro
 running `datom_repo_set_data_store()` themselves.
 
 **datom must export three more things first** (added 2026-11-12, from the same spec's design,
-section 6, "datomanager writing `ref.json` later"). From datom 0.3.0 a connection built from a
+section 6, "datomanager writing `ref.json` later"; tracked by
+[#160](https://github.com/amashadihossein/datom/issues/160)). From datom 0.3.0 a connection built from a
 credential function has an empty `gov_client`, and a location can carry an `endpoint` that the
 conn contract (C6, `.kiro/specs/gov-seam-liftout/contract.md`) has no field for. So before
 `gov_migrate_data()` is built, a datom change must export:
