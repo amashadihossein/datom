@@ -46,8 +46,8 @@ A finding names its scenario.
 
 Requirements approved 2026-10-27 and amended through 2026-11-12. Design approved by the owner on
 2026-11-12 and amended on 2026-11-19 (design section 14, "Found while planning the tasks"). **Task
-list drafted 2026-11-19, reviewed twice the same day and twice on 2026-11-30 (below), waiting for
-the owner's approval.**
+list drafted 2026-11-19, reviewed twice the same day and three times on 2026-11-30 (below),
+waiting for the owner's approval.**
 
 ### Review of the task list, of `b1d5bea` (2026-11-19)
 
@@ -107,6 +107,15 @@ correction about the egress guard right. Both points verified against the code; 
 | 1 | `.datom_s3_client()` must stay the one place a paws S3 client is built, since `setup.R`'s egress guard replaces only that function; tests that need a real paws client restore it from `.datom_s3_client_orig` | Yes: `.datom_validate_s3_store()` in `R/store.R` calls `paws.storage::s3()` itself today, the only other place under `R/` that does, so the bucket check bypasses the guard; `setup.R` keeps the real factory as `.datom_s3_client_orig` | Task 7 and design section 3: `.datom_s3_get_client()` builds through `.datom_s3_client()`, never `paws.storage::s3()`; task 1 and design section 3 note that routing the bucket check through it brings it under the guard; tasks 1 and 7 say how their real-client tests restore the factory, and task 7 keeps its "assert `issue()` was reached" rule explicit, naming the blocked-call trap | No. One detail for the tests: `.datom_s3_client_orig` exists only while the guard is on (it is assigned inside `setup.R`'s `if`); with `DATOM_ALLOW_REAL_NETWORK` set the real factory is already in place, so the restore is not needed there |
 | 2 | Decision E's fallback warning says "Proceeding with store-configured data location", false when the clone's `ref.json` is used | Yes: the one warning in `.datom_resolve_data_location()` | Task 2 and design section 3: a warning of its own for the clone (storage unreadable; writes stop until it can be read); the store's-location wording kept for the last fallback; the clone-behind test checks the text | No |
 
+### Review of the task list, of `f1b54d7` (2026-11-30)
+
+The same agent; both points of the fourth review found applied. Docs only.
+
+| # | Finding | Verified | Outcome | Differs from the review |
+|---|---|---|---|---|
+| 1 | The restore `local_mocked_bindings(.datom_s3_client = .datom_s3_client_orig)` fails with "object not found" when `DATOM_ALLOW_REAL_NETWORK` is set | Yes: `setup.R` assigns `.datom_s3_client_orig` inside its `if (!nzchar(Sys.getenv("DATOM_ALLOW_REAL_NETWORK")))` | Tasks 1 and 7: a helper in `helper-mock.R` restores the factory only when the copy exists | No |
+| 2 | Design section 3's row for `.datom_check_location_agrees()` names only the store's location as a fallback that can read but not write | Yes | It names the governance clone too, as task 3 does | No |
+
 ## Tasks
 
 - [ ] **1. The endpoint on the store, and an explicit address for every client** (R1.1's
@@ -138,9 +147,12 @@ correction about the egress guard right. Both points verified against the code; 
     the region rule and the variable refusal (the cases with an endpoint are task 2's);
     `endpoint_url` in a stand-in `~/.aws/config` loses to the explicit address (through paws's own
     resolver, as `research/paws-credentials/probe.R` case H, nothing sent; the test needs a real
-    paws client, so it restores the factory past the egress guard with
-    `local_mocked_bindings(.datom_s3_client = .datom_s3_client_orig)`, the copy `setup.R` keeps,
-    and builds the client without sending a request);
+    paws client, so it restores the factory past the egress guard, and builds the client without
+    sending a request); a new helper in `helper-mock.R` does the restore: it mocks
+    `.datom_s3_client` with `.datom_s3_client_orig`, the copy `setup.R` keeps, only when that copy
+    exists, since `setup.R` makes it only while the guard is on (with `DATOM_ALLOW_REAL_NETWORK`
+    set the real factory is already in place, and a bare reference would fail with "object not
+    found");
     `datom_get_conn(endpoint = )` stops with R's "unused argument"; data and governance components
     with different endpoints each get their own; init with an `endpoint` store. The endpoint tests
     in `test-conn.R` move to the store.
@@ -375,8 +387,8 @@ correction about the egress guard right. Both points verified against the code; 
     stand-in `~/.aws` files; the requests are seen at paws's HTTP step (`issue()` in paws.common,
     replaced with `local_mocked_bindings(.package = "paws.common")`, checked 2026-11-19: it receives
     the signed request and nothing is sent); these tests need a real paws client, so they restore
-    the factory past the egress guard with
-    `local_mocked_bindings(.datom_s3_client = .datom_s3_client_orig)`. Each first asserts that
+    the factory past the egress guard through task 1's helper in `helper-mock.R`. Each first
+    asserts that
     `issue()` was reached, so neither a change in paws nor a call the guard blocked can let it pass:
     a blocked call raises an error that a handler can turn into a warning, which is how the
     mismatch tests of the third review would have passed over one; `paws.common` added to
