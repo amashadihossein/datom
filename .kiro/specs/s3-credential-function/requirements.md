@@ -34,7 +34,8 @@ unfinished artifact work. R3.8 and R5.10 changed. Review 8 (same day) placed it 
 merge check and made it skip a file that does not parse; R3.8 and R5.10 changed. Review 10 (same
 day, `design.md`, section 14) corrected what released builds do once the floor rises: R3.8 gains a
 table of them, and FM19 and R6.4 changed. Its two proposals to simplify the design were set aside,
-so nothing else changed.
+so nothing else changed. Amended on 2026-11-30 after task 1's checkpoint review: R3.4's refusals
+name the way out that works for where the location came from.
 **Test baseline**: 6354 expectations, 0 failed, 0 skipped (`devtools::test()` on this branch after
 merging `dev` at `c539516`, 2026-11-10; 5142 on `347a403` before #155).
 **Reference contract**: datom-py's `.kiro/specs/s3-reader/requirements.md`, R3. Where R differs, the
@@ -178,6 +179,11 @@ handed in is specific to paws.
    - if `AWS_ENDPOINT_URL_S3` or `AWS_ENDPOINT_URL` is set while the location has no `endpoint`,
      datom stops, naming the variable and `datom_store_s3(endpoint = )`. With an `endpoint` the
      variable has no effect, so it is not refused (the AWS command line may need it);
+   - **both refusals name the way out that works for where the location came from** (amended
+     2026-11-30, task 1's checkpoint review): for the store's own location,
+     `datom_store_s3(endpoint = )`; for a location from `ref.json`, where the store's endpoint
+     plays no part, the region refusal says `ref.json` records no endpoint for it (governance's to
+     add) and the variable refusal says to unset the variable;
    - **where these checks run**: in `datom_store_s3()`, which knows the store's region and endpoint,
      so a refusal comes at the line that built the store; and in `datom_get_conn()` for a location
      taken from `ref.json`, the first point datom knows it. So no command that changes things meets

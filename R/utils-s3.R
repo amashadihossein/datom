@@ -38,18 +38,38 @@
 #'   variable has no effect and is not refused: the AWS command line may need
 #'   it.
 #'
+#' **The way out depends on where the location came from.** For a store's own
+#' location it is `datom_store_s3(endpoint = )`. For one governance's `ref.json`
+#' gave, the store's endpoint plays no part (the connection uses `ref.json`'s
+#' location, and a credentials-only store takes no endpoint, decision 13), so
+#' the messages say what does: `ref.json` records no endpoint for this
+#' location, which only governance can change; and the variable must be unset.
+#'
 #' @param region The region the location names.
 #' @param endpoint The location's endpoint, or `NULL`.
+#' @param source Where the location came from: `"store"` (the store's own
+#'   arguments) or `"ref.json"` (governance, at connect).
 #' @return Invisibly `NULL`. Aborts on either refusal.
 #' @keywords internal
-.datom_s3_check_address <- function(region, endpoint = NULL) {
+.datom_s3_check_address <- function(region, endpoint = NULL,
+                                    source = c("store", "ref.json")) {
+  source <- match.arg(source)
   if (!is.null(endpoint)) return(invisible(NULL))
+  from_ref <- identical(source, "ref.json")
 
   vars <- c("AWS_ENDPOINT_URL_S3", "AWS_ENDPOINT_URL")
   set <- vars[nzchar(Sys.getenv(vars))]
   if (length(set) > 0L) {
     var <- set[[1L]]
-    cli::cli_abort(
+    msg <- if (from_ref) {
+      c(
+        "{.envvar {var}} is set, but the data location governance's \\
+         {.file ref.json} names has no endpoint.",
+        "x" = "datom never takes the server address from the environment, so \\
+               requests would go to standard AWS S3.",
+        "i" = "Unset {.envvar {var}}."
+      )
+    } else {
       c(
         "{.envvar {var}} is set, but this S3 location has no endpoint.",
         "x" = "datom never takes the server address from the environment, so \\
@@ -57,22 +77,32 @@
         "i" = "To use another S3-compatible service, pass its address as \\
                {.code datom_store_s3(endpoint = )}; otherwise unset \\
                {.envvar {var}}."
-      ),
-      class = "datom_s3_endpoint_from_env"
-    )
+      )
+    }
+    cli::cli_abort(msg, class = "datom_s3_endpoint_from_env")
   }
 
   standard <- any(vapply(.datom_s3_standard_regions, grepl, logical(1), x = region))
   if (!standard) {
-    cli::cli_abort(
+    msg <- if (from_ref) {
+      c(
+        "Region {.val {region}}, named by governance's {.file ref.json}, has \\
+         no standard AWS S3 address, and {.file ref.json} records no endpoint \\
+         for this location.",
+        "i" = "datom builds the address itself only for AWS's standard \\
+               regions and GovCloud.",
+        "i" = "The endpoint must be recorded in {.file ref.json}; ask whoever \\
+               manages the project's governance."
+      )
+    } else {
       c(
         "Region {.val {region}} has no standard AWS S3 address.",
         "i" = "datom builds the address itself only for AWS's standard \\
                regions and GovCloud.",
         "i" = "Pass the service's address as {.code datom_store_s3(endpoint = )}."
-      ),
-      class = "datom_s3_region_unsupported"
-    )
+      )
+    }
+    cli::cli_abort(msg, class = "datom_s3_region_unsupported")
   }
   invisible(NULL)
 }

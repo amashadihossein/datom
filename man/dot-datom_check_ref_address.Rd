@@ -4,20 +4,27 @@
 \alias{.datom_check_ref_address}
 \title{Check the Address of a Location Taken From \code{ref.json}}
 \usage{
-.datom_check_ref_address(conn, ref_location)
+.datom_check_ref_address(ref_location)
 }
 \arguments{
-\item{conn}{A \code{datom_conn} just built.}
-
-\item{ref_location}{The location \code{ref.json} gave, or \code{NULL}.}
+\item{ref_location}{The location record \code{ref.json} gave.}
 }
 \value{
 Invisibly \code{NULL}. Aborts on either refusal.
 }
 \description{
 The checks \code{\link[=datom_store_s3]{datom_store_s3()}} makes when a store is built
-(\code{\link[=.datom_s3_check_address]{.datom_s3_check_address()}}), made again at connect when governance gave
-the location, since that location never passed through a store
-constructor. Only for an S3 connection: a local folder has no address.
+(\code{\link[=.datom_s3_check_address]{.datom_s3_check_address()}}), made at connect on the location governance
+gave, with that source, so a refusal names the way out that works there
+(governance records the endpoint; unset the variable) rather than the
+store's \code{endpoint} argument, which plays no part once \code{ref.json} is read.
+}
+\details{
+Runs before \code{\link[=.datom_data_component_for]{.datom_data_component_for()}} builds anything. That rebuild calls
+\code{\link[=datom_store_s3]{datom_store_s3()}}, whose own checks would pass the same location again; run
+first here, the refusal a user sees is this one. A keys store whose location
+\code{ref.json} moved, and one whose location \code{ref.json} repeats, are checked here
+too (the variable may have been set after the store was built). Only for S3:
+a local folder has no address.
 }
 \keyword{internal}

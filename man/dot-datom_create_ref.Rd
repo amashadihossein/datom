@@ -7,13 +7,15 @@
 .datom_create_ref(data_store)
 }
 \arguments{
-\item{data_store}{A \code{datom_store_s3} component (the data portion of the store).}
+\item{data_store}{A store component (the data portion of the store).}
 }
 \value{
 A list suitable for JSON serialization.
 }
 \description{
 Builds the initial \code{ref.json} structure from the data store component.
-No \code{previous} entries on first creation.
+No \code{previous} entries on first creation. \code{current} is
+\code{\link[=.datom_location_record]{.datom_location_record()}}, which leaves out empty fields: a NULL prefix
+would otherwise serialise as an empty JSON object and read back as \code{list()}.
 }
 \keyword{internal}

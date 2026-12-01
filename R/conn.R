@@ -653,15 +653,10 @@ datom_init_repo <- function(path = ".",
   # downstream readers detect a no-gov project by is.null(cfg$storage$governance).
   has_gov <- !is.null(store$governance)
 
-  data_yaml <- list(
-    type = data_backend,
-    root = data_root,
-    prefix = data_prefix
-  )
-  if (data_backend == "s3") data_yaml$region <- data_region
-
+  # The one builder of a location record (R3.9), so project.yaml, ref.json and
+  # the store compare equal for the same store.
   storage_block <- list()
-  storage_block$data <- data_yaml
+  storage_block$data <- .datom_location_record(store$data)
   storage_block$max_file_size_gb <- max_file_size_gb
 
   repos_block <- list(data = list(remote_url = remote_url))
@@ -1206,19 +1201,118 @@ datom_get_conn <- function(path = NULL,
 #' Check the Address of a Location Taken From `ref.json`
 #'
 #' The checks [datom_store_s3()] makes when a store is built
-#' ([.datom_s3_check_address()]), made again at connect when governance gave
-#' the location, since that location never passed through a store
-#' constructor. Only for an S3 connection: a local folder has no address.
+#' ([.datom_s3_check_address()]), made at connect on the location governance
+#' gave, with that source, so a refusal names the way out that works there
+#' (governance records the endpoint; unset the variable) rather than the
+#' store's `endpoint` argument, which plays no part once `ref.json` is read.
 #'
-#' @param conn A `datom_conn` just built.
-#' @param ref_location The location `ref.json` gave, or `NULL`.
+#' Runs before [.datom_data_component_for()] builds anything. That rebuild calls
+#' [datom_store_s3()], whose own checks would pass the same location again; run
+#' first here, the refusal a user sees is this one. A keys store whose location
+#' `ref.json` moved, and one whose location `ref.json` repeats, are checked here
+#' too (the variable may have been set after the store was built). Only for S3:
+#' a local folder has no address.
+#'
+#' @param ref_location The location record `ref.json` gave.
 #' @return Invisibly `NULL`. Aborts on either refusal.
 #' @keywords internal
-.datom_check_ref_address <- function(conn, ref_location) {
-  if (is.null(ref_location) || !identical(conn$backend, "s3")) {
-    return(invisible(NULL))
+.datom_check_ref_address <- function(ref_location) {
+  if (!identical(ref_location$type, "s3")) return(invisible(NULL))
+  .datom_s3_check_address(ref_location$region, ref_location$endpoint,
+                          source = "ref.json")
+}
+
+
+#' The Data Store Component a Connection Uses, Given `ref.json`
+#'
+#' With governance, `ref.json` is the location every connection uses (R3.4,
+#' DD1); the store supplies only credentials. So a component is built for the
+#' location `ref.json` names, of the kind its `type` names (decision A):
+#'
+#' - the store's own component, when it already names that exact location;
+#' - a local folder: [datom_store_local()], which needs no credentials, so any
+#'   store connects to it;
+#' - S3: [datom_store_s3()] at `ref.json`'s bucket, prefix, region and
+#'   endpoint, with the store's keys. A store with no S3 credentials (a local
+#'   store) stops before connecting, naming the location.
+#'
+#' Until 0.3.0 only a credentials-only store was rebuilt (always as S3), and a
+#' store naming a bucket kept its own client with bucket, prefix and region
+#' copied onto the connection afterwards, so it kept its own endpoint.
+#'
+#' @param store_data The store's data component.
+#' @param ref_location The location record `ref.json` gave.
+#' @return A store component.
+#' @keywords internal
+.datom_data_component_for <- function(store_data, ref_location) {
+  .datom_check_ref_address(ref_location)
+
+  if (!is_datom_store_s3_creds(store_data) &&
+      .datom_location_same(ref_location, .datom_location_record(store_data))) {
+    return(store_data)
   }
-  .datom_s3_check_address(conn$region, conn$endpoint)
+
+  type <- ref_location$type
+  if (identical(type, "local")) {
+    return(datom_store_local(path = ref_location$root,
+                             prefix = ref_location$prefix, validate = FALSE))
+  }
+  if (!identical(type, "s3")) {
+    cli::cli_abort(c(
+      "Governance's {.file ref.json} names a data location of type {.val {type}}, which this datom cannot use.",
+      "i" = "A newer datom may support it."
+    ))
+  }
+  if (identical(.datom_store_backend(store_data), "local")) {
+    cli::cli_abort(
+      c(
+        "Governance's {.file ref.json} names an S3 data location, but the store has no S3 credentials.",
+        "x" = "Bucket {.val {ref_location$root}}, region {.val {ref_location$region}}.",
+        "i" = "Connect with an S3 data store for it, e.g. {.fn datom_store_s3_creds}."
+      ),
+      class = "datom_location_needs_s3_store"
+    )
+  }
+  datom_store_s3(
+    bucket        = ref_location$root,
+    prefix        = ref_location$prefix,
+    region        = ref_location$region,
+    access_key    = store_data$access_key,
+    secret_key    = store_data$secret_key,
+    session_token = store_data$session_token,
+    endpoint      = ref_location$endpoint,
+    validate      = FALSE
+  )
+}
+
+
+#' A Developer's Store Must Name the Location `project.yaml` Records
+#'
+#' Runs only when the connection uses the store's own location: no governance
+#' attached, or `ref.json` could not be read (decision D). Compares every field
+#' (bucket or folder, prefix, region, endpoint) and stops on a difference. With
+#' `ref.json` read the store's location is not used, so it is not compared.
+#'
+#' @param store_data The store's data component.
+#' @param cfg The parsed `project.yaml`.
+#' @param yaml_path Its path, for messages.
+#' @return Invisibly `NULL`.
+#' @keywords internal
+.datom_check_store_matches_config <- function(store_data, cfg, yaml_path) {
+  storage <- cfg$storage
+  if (is.null(storage)) return(invisible(NULL))
+  recorded <- storage$data %||% storage
+  if (is.null(recorded$root)) return(invisible(NULL))
+  store_record <- .datom_location_record(store_data)
+  if (.datom_location_same(store_record, recorded)) return(invisible(NULL))
+
+  diff <- .datom_location_diff(store_record, recorded, c("store", "project.yaml"))
+  cli::cli_abort(c(
+    "Store/config mismatch: the store and {.file project.yaml} name different data locations.",
+    stats::setNames(diff, rep("x", length(diff))),
+    "i" = "Ensure the store matches the project configuration.",
+    "i" = "Two projects can share a bucket under different prefixes."
+  ))
 }
 
 
@@ -1260,37 +1354,9 @@ datom_get_conn <- function(path = NULL,
     cli::cli_abort("Invalid {.file project.yaml}: missing {.field project_name}.")
   }
 
-  # Extract backend-neutral fields from store
-  data_backend <- .datom_store_backend(store$data)
-  data_root <- .datom_store_root(store$data)
-  prefix <- store$data$prefix
-  region <- .datom_store_region(store$data)
-
-  # Cross-check: yaml root must match store root (if yaml has storage config)
-  storage <- cfg$storage
-  if (!is.null(storage)) {
-    data_storage <- storage$data %||% storage
-    yaml_root <- data_storage$root
-    if (!is.null(yaml_root) && !is.null(data_root) && !identical(yaml_root, data_root)) {
-      cli::cli_abort(c(
-        "Store/config mismatch: store data root is {.val {data_root}} but {.file project.yaml} says {.val {yaml_root}}.",
-        "i" = "Ensure the store matches the project configuration."
-      ))
-    }
-
-    # Cross-check prefix too: two projects can share a root under different
-    # prefixes, so a matching root is not sufficient. Normalize both sides so
-    # NULL / "" compare equal (a missing prefix round-trips as an empty form).
-    yaml_prefix  <- .datom_normalize_prefix(data_storage$prefix)
-    store_prefix <- .datom_normalize_prefix(prefix)
-    if (!identical(yaml_prefix, store_prefix)) {
-      cli::cli_abort(c(
-        "Store/config mismatch: store data prefix is {.val {store_prefix %||% \"<none>\"}} but {.file project.yaml} says {.val {yaml_prefix %||% \"<none>\"}}.",
-        "i" = "Ensure the store matches the project configuration.",
-        "i" = "Two projects can share a bucket under different prefixes."
-      ))
-    }
-  }
+  # The check of the store against project.yaml is not made here, before
+  # ref.json is read, but below, and only when the connection uses the store's
+  # own location (decisions C and D): with governance, ref.json is the location.
 
   role <- store$role
 
@@ -1345,39 +1411,36 @@ datom_get_conn <- function(path = NULL,
     NULL
   }
 
-  # Resolve data location via ref.json (if governance store present)
+  # Resolve data location via ref.json, only when governance is attached: the
+  # lookup is given the store's governance part only then, so a project with
+  # no governance.json never follows another governance's ref.json.
+  ref_store <- store
+  ref_store$governance <- effective_gov_store
   ref_location <- .datom_resolve_data_location(
-    store, role,
+    ref_store, role,
     project_name = project_name,
     path = as.character(path),
     gov_local_path = gov_local_path
   )
 
-  # Synthesise effective_data_store, handling credentials-only case.
-  # For datom_store_s3_creds, ref_location supplies the location fields;
-  # the client is built from the synthesised full store so the correct
-  # region is used from the start.
-  effective_data_store <- store$data
-  migrated <- FALSE
-
-  if (is_datom_store_s3_creds(store$data)) {
-    # ref_location is guaranteed non-NULL: .datom_resolve_data_location() aborts otherwise.
-    effective_data_store <- datom_store_s3(
-      bucket        = ref_location$root,
-      prefix        = ref_location$prefix,
-      region        = ref_location$region %||% "us-east-1",
-      access_key    = store$data$access_key,
-      secret_key    = store$data$secret_key,
-      session_token = store$data$session_token,
-      validate      = FALSE
-    )
-  } else if (!is.null(ref_location)) {
-    ref_root   <- ref_location$root
-    ref_prefix <- ref_location$prefix
-    store_root   <- .datom_store_root(store$data)
-    store_prefix <- store$data$prefix
-    migrated <- !identical(ref_root, store_root) ||
-      !identical(ref_prefix %||% NULL, store_prefix %||% NULL)
+  if (is.null(ref_location)) {
+    # The store's own location is the one used (no governance attached, or
+    # ref.json could not be read): it must be the one project.yaml records.
+    if (is_datom_store_s3_creds(store$data)) {
+      cli::cli_abort(c(
+        "Cannot connect: {.fn datom_store_s3_creds} data store has no location.",
+        "x" = "Project {.val {project_name}} has no governance attached to give one.",
+        "i" = "Pass a data store that names the location, e.g. {.fn datom_store_s3} or {.fn datom_store_local}."
+      ))
+    }
+    .datom_check_store_matches_config(store$data, cfg, yaml_path)
+    effective_data_store <- store$data
+    migrated <- FALSE
+  } else {
+    # ref.json is the location; the store supplies only credentials.
+    effective_data_store <- .datom_data_component_for(store$data, ref_location)
+    migrated <- !is_datom_store_s3_creds(store$data) &&
+      !.datom_location_same(ref_location, .datom_location_record(store$data))
   }
 
   conn <- .datom_build_init_conn(
@@ -1413,17 +1476,6 @@ datom_get_conn <- function(path = NULL,
     if (length(remotes) > 0L) git2r::remote_url(repo, remotes[[1L]]) else NULL
   }, error = function(e) NULL)
 
-  # Override conn root/prefix/region with ref-resolved values if migrated
-  if (!is.null(ref_location) && migrated) {
-    conn$root <- ref_location$root
-    conn$prefix <- ref_location$prefix
-    conn$region <- ref_location$region
-  }
-
-  # Before the first request: a location from ref.json never passed through a
-  # store constructor's address checks.
-  .datom_check_ref_address(conn, ref_location)
-
   # Validate data store reachability
   .datom_check_data_reachable(conn, migrated = migrated)
 
@@ -1457,28 +1509,15 @@ datom_get_conn <- function(path = NULL,
     gov_local_path = NULL
   )
 
-  # Synthesise effective_data_store, handling credentials-only case.
-  effective_data_store <- store$data
-  migrated <- FALSE
-
-  if (is_datom_store_s3_creds(store$data)) {
-    # ref_location is guaranteed non-NULL: .datom_resolve_data_location() aborts otherwise.
-    effective_data_store <- datom_store_s3(
-      bucket        = ref_location$root,
-      prefix        = ref_location$prefix,
-      region        = ref_location$region %||% "us-east-1",
-      access_key    = store$data$access_key,
-      secret_key    = store$data$secret_key,
-      session_token = store$data$session_token,
-      validate      = FALSE
-    )
-  } else if (!is.null(ref_location)) {
-    ref_root   <- ref_location$root
-    ref_prefix <- ref_location$prefix
-    store_root   <- .datom_store_root(store$data)
-    store_prefix <- store$data$prefix
-    migrated <- !identical(ref_root, store_root) ||
-      !identical(ref_prefix %||% NULL, store_prefix %||% NULL)
+  # ref.json, when read, is the location; the store supplies only credentials.
+  # (A credentials-only store with no ref.json has stopped inside the lookup.)
+  if (is.null(ref_location)) {
+    effective_data_store <- store$data
+    migrated <- FALSE
+  } else {
+    effective_data_store <- .datom_data_component_for(store$data, ref_location)
+    migrated <- !is_datom_store_s3_creds(store$data) &&
+      !.datom_location_same(ref_location, .datom_location_record(store$data))
   }
 
   conn <- .datom_build_init_conn(
@@ -1488,17 +1527,6 @@ datom_get_conn <- function(path = NULL,
   )
 
   conn$github_api_url <- store$github_api_url
-
-  # Override conn root/prefix/region with ref-resolved values if migrated
-  if (!is.null(ref_location) && migrated) {
-    conn$root <- ref_location$root
-    conn$prefix <- ref_location$prefix
-    conn$region <- ref_location$region
-  }
-
-  # Before the first request (the governance.json probe below is one): a
-  # location from ref.json never passed through a store constructor's checks.
-  .datom_check_ref_address(conn, ref_location)
 
   # --- Data-first gov-discovery probe (Style B) ------------------------------
   # When the reader supplied no governance store, probe the data storage for

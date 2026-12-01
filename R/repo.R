@@ -117,24 +117,17 @@ datom_repo_set_data_store <- function(conn, new_store, message = NULL) {
   cfg <- yaml::read_yaml(yaml_path)
   .datom_check_project_schema(cfg, source = yaml_path, operation = "write")
 
-  # --- Build new storage.data block from new_store ---------------------------
-  backend <- .datom_store_backend(new_store)
-  root    <- .datom_store_root(new_store)
-  prefix  <- new_store$prefix
-  region  <- .datom_store_region(new_store)
-
-  new_data_block <- list(
-    type   = backend,
-    root   = root,
-    prefix = prefix
-  )
-  if (backend == "s3") new_data_block$region <- region
-
-  # modifyList touches only storage.data; storage.governance (if present) is untouched
-  cfg$storage <- utils::modifyList(
-    cfg$storage %||% list(),
-    list(data = new_data_block)
-  )
+  # --- Replace storage.data's location fields as a set ----------------------
+  # Every location field goes, then the new record goes in (R3.9). Merging the
+  # new block over the old one, as utils::modifyList() did, kept a field the new
+  # location lacks -- an endpoint after a move off MinIO, a region after a move
+  # to a local folder -- so project.yaml went on disagreeing with ref.json and
+  # every write stopped. Any other key in storage.data, which a newer datom may
+  # have put there, is kept; storage.governance and the rest of the file are
+  # untouched.
+  old_block <- cfg$storage$data %||% list()
+  kept <- old_block[setdiff(names(old_block), .datom_location_fields)]
+  cfg$storage$data <- c(.datom_location_record(new_store), kept)
 
   # --- Atomic write (tmp + rename) -------------------------------------------
   tmp_path <- fs::path(conn$path, ".datom", "project.yaml.tmp")

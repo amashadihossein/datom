@@ -13,7 +13,7 @@
 )
 }
 \arguments{
-\item{store}{A \code{datom_store} object with governance component.}
+\item{store}{A \code{datom_store} object.}
 
 \item{role}{\code{"developer"} or \code{"reader"}.}
 
@@ -25,23 +25,32 @@
 only; NULL for readers or when the clone does not yet exist).}
 }
 \value{
-A named list with \code{root}, \code{prefix}, \code{region} from the ref, or
-NULL if no governance store is present (skip ref resolution).
+A location record from \code{ref.json}, or NULL when there is no
+governance or \code{ref.json} could not be read (the store's location is then
+used).
 }
 \description{
 Called during \code{datom_get_conn()} for both readers and developers when a
-governance store is present. Reads \code{ref.json} from governance, detects
-migration (store$data location != ref location), and returns the
-ref-resolved location.
+governance store is given. Reads \code{ref.json}, the location every connection
+uses (R3.4, DD1), and returns it as a location record.
 }
 \details{
-Read path is \strong{role-aware}:
-\itemize{
-\item Developer with \code{gov_local_path} set: read \code{projects/{name}/ref.json}
-from the local gov clone (faster, works offline, reflects last
-gov-clone refresh).
-\item Otherwise (reader, or developer without a clone yet): read via the
-gov storage client.
-}
+\strong{Where \code{ref.json} is read} (decision E): from governance storage first,
+for a developer as for a reader, the same source the write check reads, so
+a connection and a write cannot disagree because a developer's governance
+clone is behind (datom cannot update that clone). The clone is read only
+when storage cannot be, with a warning of its own; when neither can be
+read, the store's own location is used, with the older warning.
+
+\strong{A developer's move detection compares \code{ref.json} with \code{project.yaml}},
+not with the store (decision C): the store's own location is not used once
+\code{ref.json} is read, and a credentials-only store names none. On a
+difference the clone is pulled and the two compared again; if they still
+differ, this stops, naming every field that differs.
+
+\strong{The caller decides whether governance is attached} (no \code{governance.json}
+in the clone means none): a developer's call passes a store whose
+\code{governance} is set only then, so a project with no governance never
+follows another governance's \code{ref.json}.
 }
 \keyword{internal}

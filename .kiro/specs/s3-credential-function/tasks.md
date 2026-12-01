@@ -47,8 +47,8 @@ A finding names its scenario.
 Requirements approved 2026-10-27 and amended through 2026-11-12. Design approved by the owner on
 2026-11-12 and amended on 2026-11-19 (design section 14, "Found while planning the tasks"). **Task
 list drafted 2026-11-19, reviewed twice the same day and three times on 2026-11-30 (below), and
-approved by the owner on 2026-11-30.** Task 1 done 2026-11-30 (its entry below); next: task 2,
-after the owner's go-ahead.
+approved by the owner on 2026-11-30.** Tasks 1 and 2 done 2026-11-30 (their entries below); next:
+task 3, after the owner's go-ahead.
 
 ### Review of the task list, of `b1d5bea` (2026-11-19)
 
@@ -145,6 +145,17 @@ The same agent; both points of the fourth review found applied. Docs only.
       validation" were rewritten for its new signature (a client and a bucket); the no-endpoint
       half of ".datom_s3_client passes endpoint to paws config" now expects the standard address.
       None removed.
+    - **Checkpoint review** (Claude Code, of `eeb7244`, 2026-11-30): approved, with three points,
+      all verified and taken in task 2's commit. (1) At connect the address refusals named
+      `datom_store_s3(endpoint = )`, which does not help for a location from `ref.json`: they are
+      now worded by source (R3.4 amended; the owner's ok asked at task 2's checkpoint). (2) Four
+      guards outside the two files the probe script edited were probed, each against its own test
+      file, with a control that reddened nothing (`research/task1_extra_probes.R`):
+      `datom_store_s3()`'s call to the address checks, 4 failed; its endpoint URL check, 2 failed;
+      the bucket check built with the store's endpoint, 1 failed; the governance lookup reading its
+      own component's endpoint, 3 failed. (3) The comment on `.datom_check_ref_address()` said a
+      location from `ref.json` never passes a store constructor's checks; the credentials-only
+      rebuild does. Rewritten when task 2 reshaped the helper.
   - `R/store.R`: `datom_store_s3()` gains `endpoint` after `validate` (task 7 adds `credentials`
     after it), calls `.datom_s3_check_address()` before anything else that needs the address, and
     checks the bucket at the store's address. `.datom_validate_s3_store()` takes a client built by
@@ -185,8 +196,39 @@ The same agent; both points of the fourth review found applied. Docs only.
     flag only for the standard address.
   - Acceptance: AC7; correctness property 2 for a location the store gives.
 
-- [ ] **2. One shape for a location record; `ref.json` records the endpoint; the connection takes
+- [x] **2. One shape for a location record; `ref.json` records the endpoint; the connection takes
   `ref.json`'s whole location** (R3.4, R3.9; decisions 13, 17; DD1; design sections 3 and 6)
+  - **Done 2026-11-30.** Suite 6452 -> 6548 expectations, 0 failed, 0 skipped, 0 warnings.
+    Fourteen guards probed red against `conn`, `ref` and `repo`, with a control that reddened
+    nothing (`research/task2_guard_probes.R`; commit message). One probe reddened nothing at
+    first: removing "the governance part only when attached" left the never-looked-up test green,
+    because its stand-in lookup raised an error, which datom's own handler turned into a warning
+    -- the blocked-call trap of the task list's third review. The stand-in now counts calls; with
+    it the probe reddens the test. Differences from the list below:
+    - The connect-time address check runs on `ref.json`'s location before anything is built from
+      it, worded for that source (task 1's checkpoint review, point 1), so the credentials-only
+      rebuild's own `datom_store_s3()` check never gives the store's wording.
+    - Split out, for one job each: `.datom_read_ref_location()` (storage first, then the clone,
+      decision E), `.datom_follow_ref_in_clone()` (a developer's comparison with `project.yaml`
+      and the pull, decision C), `.datom_data_component_for()` (decision A and DD1),
+      `.datom_check_store_matches_config()` (decision D), `.datom_location_normalize()` (the one
+      record shape the builder, the parse and the comparer share) and `.datom_location_diff()`
+      (the differing fields, for messages).
+    - A `ref.json` with no `type` reads as S3, the only backend before `type` was written.
+    - A credentials-only developer whose project has no `governance.json` now stops at connect
+      with its own message (no location to use); it used to follow whatever `ref.json` the store's
+      governance part held.
+    - The reader keeps its "Data has been migrated" warning when its store names another location,
+      compared now over every field.
+    - Tests changed: the parse battery's local case (no region); "reader creds-only" and
+      "developer creds-only: conn has root/prefix/region from ref.json" now expect a local
+      connection for a local `ref.json` (decision A), each with an S3 twin; the developer
+      creds-only fixture writes `project.yaml` to match `ref.json` by default; "developer with
+      gov_local_path reads ref from clone (no storage call)" inverted to storage first;
+      "developer falls back to storage when clone ref.json missing" renamed; the migration-pull
+      format check starts its clone at the old location; the two mismatch tests absorb the
+      no-governance warning; the three connect-time address tests use an S3 `ref.json` and check
+      the message text. None removed.
   - `R/ref.R`: new `.datom_location_fields`, `.datom_location_record(store)` and
     `.datom_location_same(a, b)` (a missing field and an empty one equal, through
     `.datom_normalize_prefix()`). `.datom_create_ref()` builds `current` with the record builder;

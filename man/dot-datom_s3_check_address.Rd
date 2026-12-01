@@ -4,12 +4,19 @@
 \alias{.datom_s3_check_address}
 \title{Check Where an S3 Store's Requests Would Go}
 \usage{
-.datom_s3_check_address(region, endpoint = NULL)
+.datom_s3_check_address(
+  region,
+  endpoint = NULL,
+  source = c("store", "ref.json")
+)
 }
 \arguments{
 \item{region}{The region the location names.}
 
 \item{endpoint}{The location's endpoint, or \code{NULL}.}
+
+\item{source}{Where the location came from: \code{"store"} (the store's own
+arguments) or \code{"ref.json"} (governance, at connect).}
 }
 \value{
 Invisibly \code{NULL}. Aborts on either refusal.
@@ -31,5 +38,12 @@ standard AWS while the user meant another server. With an \code{endpoint} the
 variable has no effect and is not refused: the AWS command line may need
 it.
 }
+
+\strong{The way out depends on where the location came from.} For a store's own
+location it is \code{datom_store_s3(endpoint = )}. For one governance's \code{ref.json}
+gave, the store's endpoint plays no part (the connection uses \code{ref.json}'s
+location, and a credentials-only store takes no endpoint, decision 13), so
+the messages say what does: \code{ref.json} records no endpoint for this
+location, which only governance can change; and the variable must be unset.
 }
 \keyword{internal}

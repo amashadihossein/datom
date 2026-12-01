@@ -118,10 +118,12 @@ test_that(".datom_parse_ref round-trips a battery of gov-state ref structures", 
       current  = list(root = "b2", prefix = "p/"),
       expected = list(root = "b2", prefix = "p/", region = "us-east-1")
     ),
+    # A local folder has no region (R3.9). Until 0.3.0 the parse gave every
+    # location one, which the comparer would read as a difference from every
+    # local store.
     local_root = list(
       current  = list(type = "local", root = "/data/store", prefix = "proj/"),
-      expected = list(root = "/data/store", prefix = "proj/",
-                      region = "us-east-1")
+      expected = list(root = "/data/store", prefix = "proj/", region = NULL)
     ),
     nested_prefix = list(
       current  = list(root = "bucket", prefix = "a/b/c/", region = "ap-south-1"),
@@ -146,6 +148,64 @@ test_that(".datom_parse_ref round-trips a battery of gov-state ref structures", 
                  info = paste0("case: ", nm))
     expect_equal(parsed$region, exp$region, info = paste0("case: ", nm))
   }
+})
+
+# --- One shape for a location record (R3.9, decision 17) ---------------------
+
+test_that("the parse of a created ref.json equals the store's record, for a local and an S3 store", {
+  stores <- list(
+    local = datom_store_local(path = withr::local_tempdir(), prefix = "proj/",
+                              validate = FALSE),
+    local_no_prefix = datom_store_local(path = withr::local_tempdir(),
+                                        validate = FALSE),
+    s3 = datom_store_s3(bucket = "b", prefix = "p/", region = "eu-west-2",
+                        access_key = "K", secret_key = "S", validate = FALSE),
+    s3_endpoint = datom_store_s3(bucket = "b", access_key = "K", secret_key = "S",
+                                 endpoint = "https://minio.example.org",
+                                 validate = FALSE)
+  )
+  for (nm in names(stores)) {
+    ref_path <- withr::local_tempfile(fileext = ".json")
+    jsonlite::write_json(.datom_create_ref(stores[[nm]]), ref_path,
+                         auto_unbox = TRUE, pretty = TRUE)
+    parsed <- .datom_parse_ref(jsonlite::read_json(ref_path, simplifyVector = FALSE),
+                               source = ref_path)
+    expect_identical(parsed, .datom_location_record(stores[[nm]]), info = nm)
+  }
+})
+
+test_that("a location record: a local folder has no region or endpoint; S3 has a region, and an endpoint only when given", {
+  loc <- .datom_location_record(datom_store_local(path = "/data", validate = FALSE))
+  expect_identical(names(loc), c("type", "root"))
+  s3 <- .datom_location_record(datom_store_s3(bucket = "b", access_key = "K",
+                                              secret_key = "S", validate = FALSE))
+  expect_identical(names(s3), c("type", "root", "region"))
+  expect_error(.datom_location_record(datom_store_s3_creds(access_key = "K",
+                                                           secret_key = "S")),
+               "names no data location")
+})
+
+test_that(".datom_location_same: a missing field and an empty one are equal; any field that differs is not", {
+  base <- list(type = "s3", root = "b", prefix = "p/", region = "us-east-1")
+  expect_true(.datom_location_same(list(type = "s3", root = "b", region = "us-east-1"),
+                                   list(type = "s3", root = "b", prefix = "",
+                                        region = "us-east-1", endpoint = list())))
+  # No type is read as S3, the only backend before type was written; no
+  # region as us-east-1, as before.
+  expect_true(.datom_location_same(list(root = "b", prefix = "p/"), base))
+  # A local folder ignores a region an older parse gave it.
+  expect_true(.datom_location_same(list(type = "local", root = "/d", region = "us-east-1"),
+                                   list(type = "local", root = "/d")))
+  for (field in c("type", "root", "prefix", "region", "endpoint")) {
+    other <- base
+    other[[field]] <- switch(field, type = "local", root = "b2", prefix = "q/",
+                             region = "eu-west-1", endpoint = "https://minio.example.org")
+    expect_false(.datom_location_same(base, other), info = field)
+    diff <- .datom_location_diff(base, other, c("a", "b"))
+    expect_true(any(grepl(paste0("^", field, ":"), diff)), info = field)
+  }
+  # A field outside the location fields is not part of where the data is.
+  expect_true(.datom_location_same(c(base, extra = "x"), base))
 })
 
 
@@ -400,7 +460,7 @@ test_that(".datom_resolve_ref_from_clone errors when ref.json missing", {
 # Role-aware ref resolution: clone vs storage
 # =============================================================================
 
-test_that("developer with gov_local_path reads ref from clone (no storage call)", {
+test_that("developer with a governance clone reads ref.json from governance storage first (decision E)", {
   gov_clone <- withr::local_tempdir()
   proj_dir <- fs::path(gov_clone, "projects", "p")
   fs::dir_create(proj_dir)
@@ -425,15 +485,74 @@ test_that("developer with gov_local_path reads ref from clone (no storage call)"
     }
   )
 
-  result <- .datom_resolve_data_location(
+  # (path = NULL: no clone to compare with, so the store-is-out-of-date
+  # warning a reader gets is expected here.)
+  result <- suppressWarnings(.datom_resolve_data_location(
     store, role = "developer",
     project_name = "p",
     path = NULL,
     gov_local_path = as.character(gov_clone)
+  ))
+
+  # Decision E: governance storage first, the source the write check reads,
+  # so a clone that is behind cannot leave the connection at an old location.
+  expect_equal(result$root, "WRONG")
+  expect_true(storage_called)
+})
+
+test_that("developer reads the governance clone only when governance storage cannot be read, and says writes stop (decision E)", {
+  gov_clone <- withr::local_tempdir()
+  proj_dir <- fs::path(gov_clone, "projects", "p")
+  fs::dir_create(proj_dir)
+  jsonlite::write_json(
+    # The store's own location, so the only warning is the clone's.
+    list(current = list(type = "s3", root = "data-bucket", prefix = "data/",
+                        region = "us-east-1"),
+         previous = list()),
+    fs::path(proj_dir, "ref.json"), auto_unbox = TRUE
+  )
+  store <- make_test_store(data_bucket = "data-bucket", data_prefix = "data/",
+                           role = "developer")
+  local_mocked_bindings(
+    .datom_s3_client = function(...) list(),
+    .datom_resolve_ref = function(gov_conn, project_name = NULL) {
+      stop("governance storage unreachable")
+    }
   )
 
+  w <- expect_warning(
+    result <- .datom_resolve_data_location(
+      store, role = "developer", project_name = "p", path = NULL,
+      gov_local_path = as.character(gov_clone)
+    ),
+    class = "datom_ref_from_clone"
+  )
+  # From the clone: the fallback with neither readable returns NULL instead.
   expect_equal(result$root, "data-bucket")
-  expect_false(storage_called)
+  msg <- conditionMessage(w)
+  expect_match(msg, "governance clone", fixed = TRUE)
+  expect_match(msg, "governance storage unreachable", fixed = TRUE)
+  expect_match(msg, "Writes stop until governance storage can be read", fixed = TRUE)
+  expect_no_match(msg, "store-configured", fixed = TRUE)
+})
+
+test_that("with neither storage nor the clone readable, the store's own location is used, under the older warning", {
+  store <- make_test_store(data_bucket = "data-bucket", data_prefix = "data/",
+                           role = "developer")
+  local_mocked_bindings(
+    .datom_s3_client = function(...) list(),
+    .datom_resolve_ref = function(gov_conn, project_name = NULL) {
+      stop("governance storage unreachable")
+    }
+  )
+  expect_warning(
+    result <- .datom_resolve_data_location(
+      store, role = "developer", project_name = "p", path = NULL,
+      gov_local_path = as.character(withr::local_tempdir())
+    ),
+    "store-configured data location"
+  )
+  expect_null(result)
 })
 
 test_that("reader (no gov_local_path) reads ref from storage", {
@@ -460,7 +579,7 @@ test_that("reader (no gov_local_path) reads ref from storage", {
   expect_true(storage_called)
 })
 
-test_that("developer falls back to storage when clone ref.json missing", {
+test_that("developer reads governance storage when the clone has no ref.json", {
   gov_clone <- withr::local_tempdir()  # exists but no projects/p/ref.json
 
   store <- make_test_store(data_bucket = "data-bucket", data_prefix = "data/",
@@ -601,11 +720,14 @@ test_that("developer: the config arriving in the migration pull is format-checke
   datom_dir <- fs::path(dir, ".datom")
   fs::dir_create(datom_dir)
 
-  config_at <- function(schema_version) {
+  # The clone starts at the old location, as a clone not yet pulled after a
+  # move: ref.json is compared with project.yaml (decision C), so a clone that
+  # already named the new location would have nothing to pull.
+  config_at <- function(schema_version, root = "new-bucket", prefix = "new/") {
     cfg <- list(
       project_name = "p",
       storage = list(
-        data = list(type = "s3", root = "new-bucket", prefix = "new/",
+        data = list(type = "s3", root = root, prefix = prefix,
                     region = "us-east-1")
       )
     )
@@ -613,7 +735,7 @@ test_that("developer: the config arriving in the migration pull is format-checke
     yaml::write_yaml(cfg, fs::path(datom_dir, "project.yaml"))
   }
 
-  config_at(.datom_project_schema)
+  config_at(.datom_project_schema, root = "old-bucket", prefix = "old/")
 
   store <- make_test_store(
     data_bucket = "old-bucket", data_prefix = "old/",
