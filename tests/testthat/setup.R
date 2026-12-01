@@ -74,3 +74,14 @@ if (!nzchar(Sys.getenv("DATOM_ALLOW_REAL_NETWORK"))) {
 # live session once the suite has run. (testthat sources helper files, where
 # the helper is defined, before setup files.)
 local_identity_notice_state(TRUE, env = teardown_env())
+
+# The S3 endpoint variables ---------------------------------------------------
+#
+# Every S3 store built with no endpoint refuses while `AWS_ENDPOINT_URL_S3` or
+# `AWS_ENDPOINT_URL` is set (`.datom_s3_check_address()`), so a developer who
+# keeps one set for other tools would see the whole suite fail. Unset both for
+# the suite; tests of the refusal set them with `withr::local_envvar()`.
+withr::local_envvar(
+  AWS_ENDPOINT_URL_S3 = NA, AWS_ENDPOINT_URL = NA,
+  .local_envir = teardown_env()
+)

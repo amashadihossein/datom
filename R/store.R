@@ -742,6 +742,31 @@ print.datom_store <- function(x, ...) {
 #' @param session_token Optional AWS session token (for temporary credentials).
 #' @param validate If `TRUE` (default), validate credentials and bucket access
 #'   at construction time. Set to `FALSE` for tests or offline use.
+#' @param endpoint The address of an S3-compatible service, such as MinIO, or
+#'   of an AWS region with no standard address, such as `cn-north-1`, e.g.
+#'   `"https://minio.example.org"`. `NULL` (the default) for standard AWS S3,
+#'   whose address datom builds from `region`. With an endpoint any region is
+#'   accepted; keep the one the service signs with (MinIO accepts
+#'   `"us-east-1"`).
+#'
+#'   **Where requests go is decided by the store alone.** datom never takes the
+#'   address from `AWS_ENDPOINT_URL_S3`, `AWS_ENDPOINT_URL` or `endpoint_url` in
+#'   `~/.aws/config`. With no endpoint, the store refuses to build while either
+#'   variable is set, and refuses a region with no standard AWS address; both
+#'   messages name `endpoint` as the way out. (Before datom 0.3.0 the endpoint
+#'   was an argument of [datom_get_conn()].)
+#'
+#'   A data file is uploaded only if nothing is stored at its key (S3's
+#'   conditional write, `If-None-Match`), with a whole-file SHA-256 checksum.
+#'   On an S3-compatible service:
+#'   * one that rejects either header (400 or 501) stops every write at its
+#'     first step, the data file upload, with the service's own error, and
+#'     nothing changes. paws alone can cause this: from `paws.common` 0.9.0
+#'     every upload carries a checksum by default, metadata uploads included;
+#'   * one that ignores conditional writes lets two writers storing the same
+#'     new content at the same moment both upload. The second file replaces
+#'     the first, and reads of one of the two versions are then refused by the
+#'     hash check.
 #'
 #' @return A `datom_store_s3` object.
 #' @export
@@ -757,13 +782,23 @@ print.datom_store <- function(x, ...) {
 #' )
 #' s3
 #' is_datom_store_s3(s3)
+#'
+#' # An S3-compatible service
+#' minio <- datom_store_s3(
+#'   bucket = "my-datom-bucket",
+#'   access_key = "AKIAIOSFODNN7EXAMPLE",
+#'   secret_key = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+#'   endpoint = "https://minio.example.org",
+#'   validate = FALSE
+#' )
 datom_store_s3 <- function(bucket,
                            prefix = NULL,
                            region = "us-east-1",
                            access_key,
                            secret_key,
                            session_token = NULL,
-                           validate = TRUE) {
+                           validate = TRUE,
+                           endpoint = NULL) {
 
 
   # --- Structural validation --------------------------------------------------
@@ -800,15 +835,28 @@ datom_store_s3 <- function(bucket,
     }
   }
 
+  if (!is.null(endpoint)) {
+    if (!is.character(endpoint) || length(endpoint) != 1L || is.na(endpoint) ||
+        !grepl("^https?://[^/]", endpoint)) {
+      cli::cli_abort(c(
+        "{.arg endpoint} must be a single URL starting with {.val https://} or {.val http://}, or NULL.",
+        "i" = "For example {.val https://minio.example.org}."
+      ))
+    }
+  }
+
+  # --- Where requests go ------------------------------------------------------
+  # Before the bucket check, which is the first request: a refused address
+  # sends nothing.
+  .datom_s3_check_address(region, endpoint)
+
   # --- Connectivity validation ------------------------------------------------
   if (isTRUE(validate)) {
-    .datom_validate_s3_store(
-      access_key = access_key,
-      secret_key = secret_key,
-      session_token = session_token,
-      region = region,
-      bucket = bucket
+    client <- .datom_s3_client(
+      access_key, secret_key,
+      region = region, endpoint = endpoint, session_token = session_token
     )
+    .datom_validate_s3_store(client, bucket)
   }
 
   structure(
@@ -816,6 +864,7 @@ datom_store_s3 <- function(bucket,
       bucket = bucket,
       prefix = prefix,
       region = region,
+      endpoint = endpoint,
       access_key = access_key,
       secret_key = secret_key,
       session_token = session_token,
@@ -873,6 +922,9 @@ print.datom_store_s3 <- function(x, ...) {
   }
 
   cli::cli_li("Region: {.val {x$region}}")
+  if (!is.null(x$endpoint)) {
+    cli::cli_li("Endpoint: {.val {x$endpoint}}")
+  }
   cli::cli_li("Access key: {.val {(.datom_mask_secret(x$access_key))}}")
   cli::cli_li("Secret key: {.val {(.datom_mask_secret(x$secret_key, reveal_prefix = FALSE))}}")
 
@@ -1155,33 +1207,19 @@ print.datom_store_local <- function(x, ...) {
 #' Checks bucket access via HeadBucket. This validates both credentials and
 #' bucket existence/permissions in a single call.
 #'
-#' @param access_key AWS access key ID.
-#' @param secret_key AWS secret access key.
-#' @param session_token Optional session token.
-#' @param region AWS region.
+#' Takes a client built by [.datom_s3_client()] rather than building its own,
+#' so the bucket check goes to the store's address like every other request
+#' (it used to pass paws no address at all, leaving paws to read one from the
+#' machine), and comes under the test suite's egress guard.
+#'
+#' @param client A paws S3 client.
 #' @param bucket Bucket name.
 #' @return Invisible TRUE on success.
 #' @keywords internal
-.datom_validate_s3_store <- function(access_key, secret_key, session_token,
-                                     region, bucket) {
-
-  creds <- list(
-    access_key_id = access_key,
-    secret_access_key = secret_key
-  )
-  if (!is.null(session_token)) {
-    creds$session_token <- session_token
-  }
-
-  config <- list(
-    credentials = list(creds = creds),
-    region = region
-  )
-
+.datom_validate_s3_store <- function(client, bucket) {
   # --- HeadBucket (validates credentials + bucket access) ---------------------
   tryCatch({
-    s3 <- paws.storage::s3(config = config)
-    s3$head_bucket(Bucket = bucket)
+    client$head_bucket(Bucket = bucket)
   }, error = function(e) {
     msg <- conditionMessage(e)
     if (grepl("403|Forbidden|AccessDenied", msg)) {

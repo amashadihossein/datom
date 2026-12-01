@@ -47,7 +47,8 @@ A finding names its scenario.
 Requirements approved 2026-10-27 and amended through 2026-11-12. Design approved by the owner on
 2026-11-12 and amended on 2026-11-19 (design section 14, "Found while planning the tasks"). **Task
 list drafted 2026-11-19, reviewed twice the same day and three times on 2026-11-30 (below), and
-approved by the owner on 2026-11-30.** Next: task 1.
+approved by the owner on 2026-11-30.** Task 1 done 2026-11-30 (its entry below); next: task 2,
+after the owner's go-ahead.
 
 ### Review of the task list, of `b1d5bea` (2026-11-19)
 
@@ -118,8 +119,32 @@ The same agent; both points of the fourth review found applied. Docs only.
 
 ## Tasks
 
-- [ ] **1. The endpoint on the store, and an explicit address for every client** (R1.1's
+- [x] **1. The endpoint on the store, and an explicit address for every client** (R1.1's
   `endpoint`, R1.2, R3.4, R3.5; decisions 2, 10, 12; design sections 3 and 6)
+  - **Done 2026-11-30.** Suite 6354 -> 6452 expectations, 0 failed, 0 skipped. All nine
+    guards probed red against `utils-s3`, `store`, `conn` and `utils-path`, with a control that
+    reddened nothing (`research/task1_guard_probes.R`; commit message). Differences from the list
+    below:
+    - `.datom_build_init_conn()` loses its `endpoint` argument and reads each component's own
+      (`data_store$endpoint`, `gov_store$endpoint`), so init, connect and the governance view all
+      take the address from one place. `.datom_get_conn_developer()`,
+      `.datom_get_conn_reader()` and `.datom_resolve_data_location()` lose theirs too.
+    - The connect-time check is a small helper, `.datom_check_ref_address()` in `R/conn.R`, run
+      by both connection builders before their first request. The credentials-only path is also
+      checked inside the `datom_store_s3()` its rebuild calls; the helper is what checks a keys
+      store whose location `ref.json` moved, and its probe reddens exactly that test.
+    - `endpoint` must be a single URL starting with `http://` or `https://`.
+    - `tests/testthat/setup.R` unsets `AWS_ENDPOINT_URL_S3` and `AWS_ENDPOINT_URL` for the suite,
+      so a developer who keeps one set for other tools does not see every S3 store refuse.
+    - The two test helpers tasks 1 and 7 share, `local_real_s3_client_factory()` and
+      `local_capture_s3_requests()`, are in `helper-mock.R` now, and `paws.common` is in Suggests
+      now rather than in task 7, since task 1's request tests use it.
+    - Tests changed: "datom_get_conn forwards endpoint to developer path" and "... to reader path"
+      became tests of the store's endpoint reaching the connection; the three
+      `.datom_validate_s3_store()` tests and "datom_store_s3() with validate = TRUE calls
+      validation" were rewritten for its new signature (a client and a bucket); the no-endpoint
+      half of ".datom_s3_client passes endpoint to paws config" now expects the standard address.
+      None removed.
   - `R/store.R`: `datom_store_s3()` gains `endpoint` after `validate` (task 7 adds `credentials`
     after it), calls `.datom_s3_check_address()` before anything else that needs the address, and
     checks the bucket at the store's address. `.datom_validate_s3_store()` takes a client built by

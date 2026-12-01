@@ -2743,64 +2743,139 @@ test_that(".datom_s3_client passes endpoint to paws config", {
   call_args <- mockery::mock_args(mock_s3)[[1]]
   expect_equal(call_args$config$endpoint, "https://custom.s3.endpoint.com")
 
-  # Without endpoint
+  # Without endpoint: the standard address, never none (R3.4)
   .datom_s3_client("test-key", "test-secret", region = "us-east-1")
   call_args2 <- mockery::mock_args(mock_s3)[[2]]
-  expect_null(call_args2$config$endpoint)
+  expect_equal(call_args2$config$endpoint, "https://s3.us-east-1.amazonaws.com")
 })
 
-test_that("datom_get_conn forwards endpoint to developer path", {
+# A stand-in client factory that records which endpoint each client was built
+# with ("none" for NULL), in order.
+capture_client_endpoints <- function(env = parent.frame()) {
+  seen <- new.env(parent = emptyenv())
+  seen$endpoints <- character()
+  local_mocked_bindings(
+    .datom_s3_client = function(access_key, secret_key, region = "us-east-1",
+                                endpoint = NULL, session_token = NULL) {
+      seen$endpoints <- c(seen$endpoints, endpoint %||% "none")
+      mock_s3_client()
+    },
+    .env = env
+  )
+  seen
+}
+
+test_that("the data store's endpoint reaches the developer's connection and its client (decision 12)", {
   skip_if_no_git2r()
   dir <- create_test_datom_repo(project_name = "myproj")
 
   comp <- datom_store_s3(bucket = "test-bucket", prefix = "test-prefix/",
                          access_key = "fake_key", secret_key = "fake_secret",
+                         endpoint = "https://my-endpoint.com",
                          validate = FALSE)
   store <- datom_store(governance = comp, data = comp, github_pat = "ghp_fake",
                        data_repo_url = "https://github.com/test/repo.git",
                        validate = FALSE)
 
-  captured_endpoint <- NULL
-  local_mocked_bindings(
-    .datom_s3_client = function(access_key, secret_key, region = "us-east-1",
-                                endpoint = NULL, session_token = NULL) {
-      captured_endpoint <<- endpoint
-      mock_s3_client()
-    }
-  )
-
-  conn <- muffle_conn_warnings(datom_get_conn(
-    path = dir,
-    store = store,
-    endpoint = "https://my-endpoint.com"
-  ))
+  seen <- capture_client_endpoints()
+  conn <- muffle_conn_warnings(datom_get_conn(path = dir, store = store))
 
   expect_equal(conn$endpoint, "https://my-endpoint.com")
-  expect_equal(captured_endpoint, "https://my-endpoint.com")
+  expect_true(length(seen$endpoints) >= 1L)
+  expect_true(all(seen$endpoints == "https://my-endpoint.com"))
 })
 
-test_that("datom_get_conn forwards endpoint to reader path", {
+test_that("data and governance each keep their own endpoint (decision 12)", {
+  gov  <- datom_store_s3(bucket = "gov", access_key = "fake_key",
+                         secret_key = "fake_secret",
+                         endpoint = "https://gov.example.org", validate = FALSE)
+  data <- datom_store_s3(bucket = "data", access_key = "fake_key",
+                         secret_key = "fake_secret",
+                         endpoint = "https://data.example.org", validate = FALSE)
+  store <- datom_store(governance = gov, data = data, validate = FALSE)
+
+  seen <- capture_client_endpoints()
+  conn <- muffle_conn_warnings(datom_get_conn(store = store, project_name = "proj"))
+
+  expect_equal(conn$endpoint, "https://data.example.org")
+  expect_equal(conn$gov_endpoint, "https://gov.example.org")
+  expect_equal(.datom_conn_for(conn, "gov")$endpoint, "https://gov.example.org")
+  expect_equal(.datom_conn_for(conn, "data")$endpoint, "https://data.example.org")
+  # The ref.json lookup, the data client and the governance client
+  expect_setequal(unique(seen$endpoints),
+                  c("https://gov.example.org", "https://data.example.org"))
+  expect_equal(.datom_build_gov_resolve_conn(store)$endpoint, "https://gov.example.org")
+
+  printed <- paste(cli::cli_fmt(print(conn)), collapse = " ")
+  expect_match(printed, "data.example.org", fixed = TRUE)
+  expect_match(printed, "Gov endpoint", fixed = TRUE)
+})
+
+test_that("datom_get_conn() no longer takes an endpoint (decision 12)", {
   comp <- datom_store_s3(bucket = "b", access_key = "fake_key",
                          secret_key = "fake_secret", validate = FALSE)
   store <- datom_store(governance = comp, data = comp, validate = FALSE)
-
-  captured_endpoint <- NULL
-  local_mocked_bindings(
-    .datom_s3_client = function(access_key, secret_key, region = "us-east-1",
-                                endpoint = NULL, session_token = NULL) {
-      captured_endpoint <<- endpoint
-      mock_s3_client()
-    }
+  expect_error(
+    datom_get_conn(store = store, project_name = "proj",
+                   endpoint = "https://reader-endpoint.com"),
+    "unused argument"
   )
+})
 
-  conn <- muffle_conn_warnings(datom_get_conn(
-    store = store,
-    project_name = "proj",
-    endpoint = "https://reader-endpoint.com"
-  ))
+test_that("datom_init_repo() uses the store's endpoint for every client it builds", {
+  env <- setup_init_env()
+  comp <- datom_store_s3(bucket = "test-bucket", prefix = "proj/",
+                         access_key = "AKIAEXAMPLE", secret_key = "secretkey",
+                         endpoint = "https://minio.example.org", validate = FALSE)
+  store <- datom_store(governance = comp, data = comp, github_pat = "ghp_fake",
+                       data_repo_url = env$bare_dir, validate = FALSE)
+  seen <- capture_client_endpoints()
 
-  expect_equal(conn$endpoint, "https://reader-endpoint.com")
-  expect_equal(captured_endpoint, "https://reader-endpoint.com")
+  datom_init_repo(path = env$work_dir, project_name = "testproj", store = store)
+
+  # The namespace check and the manifest upload
+  expect_true(length(seen$endpoints) >= 2L)
+  expect_true(all(seen$endpoints == "https://minio.example.org"))
+})
+
+test_that("a location from ref.json gets the store's address checks at connect (R3.4)", {
+  env <- setup_creds_ref_env(data_region = "cn-north-1")
+  gov_comp   <- datom_store_local(path = env$gov_store_dir, validate = FALSE)
+  creds_comp <- datom_store_s3_creds(access_key = "AKIA", secret_key = "sec")
+  store <- datom_store(governance = gov_comp, data = creds_comp, validate = FALSE)
+  calls <- 0L
+  local_mocked_bindings(.datom_s3_client = function(...) {
+    calls <<- calls + 1L
+    mock_s3_client()
+  })
+
+  expect_error(datom_get_conn(store = store, project_name = "p"),
+               class = "datom_s3_region_unsupported")
+  expect_equal(calls, 0L)
+})
+
+test_that("AWS_ENDPOINT_URL* set after the store was built is refused at connect for a location from ref.json (R3.4)", {
+  env <- setup_creds_ref_env(data_region = "eu-west-1")
+  gov_comp   <- datom_store_local(path = env$gov_store_dir, validate = FALSE)
+  creds_comp <- datom_store_s3_creds(access_key = "AKIA", secret_key = "sec")
+  store <- datom_store(governance = gov_comp, data = creds_comp, validate = FALSE)
+  local_mocked_bindings(.datom_s3_client = function(...) mock_s3_client())
+  withr::local_envvar(AWS_ENDPOINT_URL = "https://elsewhere.example")
+
+  expect_error(datom_get_conn(store = store, project_name = "p"),
+               class = "datom_s3_endpoint_from_env")
+})
+
+test_that("a keys store whose location ref.json moved gets the address checks at connect (R3.4)", {
+  env <- setup_creds_ref_env(data_region = "cn-north-1")
+  gov_comp  <- datom_store_local(path = env$gov_store_dir, validate = FALSE)
+  data_comp <- datom_store_s3(bucket = "old-bucket", access_key = "AKIA",
+                              secret_key = "sec", validate = FALSE)
+  store <- datom_store(governance = gov_comp, data = data_comp, validate = FALSE)
+  local_mocked_bindings(.datom_s3_client = function(...) mock_s3_client())
+
+  expect_error(suppressWarnings(datom_get_conn(store = store, project_name = "p")),
+               class = "datom_s3_region_unsupported")
 })
 
 test_that("datom_get_conn endpoint defaults to NULL when not specified", {

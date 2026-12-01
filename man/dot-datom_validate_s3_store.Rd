@@ -4,16 +4,10 @@
 \alias{.datom_validate_s3_store}
 \title{Validate S3 Store Connectivity}
 \usage{
-.datom_validate_s3_store(access_key, secret_key, session_token, region, bucket)
+.datom_validate_s3_store(client, bucket)
 }
 \arguments{
-\item{access_key}{AWS access key ID.}
-
-\item{secret_key}{AWS secret access key.}
-
-\item{session_token}{Optional session token.}
-
-\item{region}{AWS region.}
+\item{client}{A paws S3 client.}
 
 \item{bucket}{Bucket name.}
 }
@@ -23,5 +17,11 @@ Invisible TRUE on success.
 \description{
 Checks bucket access via HeadBucket. This validates both credentials and
 bucket existence/permissions in a single call.
+}
+\details{
+Takes a client built by \code{\link[=.datom_s3_client]{.datom_s3_client()}} rather than building its own,
+so the bucket check goes to the store's address like every other request
+(it used to pass paws no address at all, leaving paws to read one from the
+machine), and comes under the test suite's egress guard.
 }
 \keyword{internal}

@@ -11,7 +11,8 @@ datom_store_s3(
   access_key,
   secret_key,
   session_token = NULL,
-  validate = TRUE
+  validate = TRUE,
+  endpoint = NULL
 )
 }
 \arguments{
@@ -29,6 +30,34 @@ datom_store_s3(
 
 \item{validate}{If \code{TRUE} (default), validate credentials and bucket access
 at construction time. Set to \code{FALSE} for tests or offline use.}
+
+\item{endpoint}{The address of an S3-compatible service, such as MinIO, or
+of an AWS region with no standard address, such as \code{cn-north-1}, e.g.
+\code{"https://minio.example.org"}. \code{NULL} (the default) for standard AWS S3,
+whose address datom builds from \code{region}. With an endpoint any region is
+accepted; keep the one the service signs with (MinIO accepts
+\code{"us-east-1"}).
+
+\strong{Where requests go is decided by the store alone.} datom never takes the
+address from \code{AWS_ENDPOINT_URL_S3}, \code{AWS_ENDPOINT_URL} or \code{endpoint_url} in
+\verb{~/.aws/config}. With no endpoint, the store refuses to build while either
+variable is set, and refuses a region with no standard AWS address; both
+messages name \code{endpoint} as the way out. (Before datom 0.3.0 the endpoint
+was an argument of \code{\link[=datom_get_conn]{datom_get_conn()}}.)
+
+A data file is uploaded only if nothing is stored at its key (S3's
+conditional write, \code{If-None-Match}), with a whole-file SHA-256 checksum.
+On an S3-compatible service:
+\itemize{
+\item one that rejects either header (400 or 501) stops every write at its
+first step, the data file upload, with the service's own error, and
+nothing changes. paws alone can cause this: from \code{paws.common} 0.9.0
+every upload carries a checksum by default, metadata uploads included;
+\item one that ignores conditional writes lets two writers storing the same
+new content at the same moment both upload. The second file replaces
+the first, and reads of one of the two versions are then refused by the
+hash check.
+}}
 }
 \value{
 A \code{datom_store_s3} object.
@@ -49,4 +78,13 @@ s3 <- datom_store_s3(
 )
 s3
 is_datom_store_s3(s3)
+
+# An S3-compatible service
+minio <- datom_store_s3(
+  bucket = "my-datom-bucket",
+  access_key = "AKIAIOSFODNN7EXAMPLE",
+  secret_key = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+  endpoint = "https://minio.example.org",
+  validate = FALSE
+)
 }

@@ -4,14 +4,12 @@
 \alias{.datom_get_conn_developer}
 \title{Build Connection from Local Repo + Store (Developer Path)}
 \usage{
-.datom_get_conn_developer(path, store, endpoint = NULL)
+.datom_get_conn_developer(path, store)
 }
 \arguments{
 \item{path}{Path to datom repository.}
 
 \item{store}{A \code{datom_store} object.}
-
-\item{endpoint}{Optional S3 endpoint URL.}
 }
 \value{
 A \code{datom_conn} object.

@@ -315,6 +315,16 @@ test_that(".datom_store_constructor_snippet covers component types", {
   creds <- datom_store_s3_creds(access_key = "AK", secret_key = "SK")
   expect_match(.datom_store_constructor_snippet(creds),
                "datom_store_s3_creds(", fixed = TRUE)
+
+  s3 <- datom_store_s3(bucket = "b", access_key = "AK", secret_key = "SK",
+                       validate = FALSE)
+  expect_no_match(.datom_store_constructor_snippet(s3), "endpoint", fixed = TRUE)
+  minio <- datom_store_s3(bucket = "b", access_key = "AK", secret_key = "SK",
+                          endpoint = "https://minio.example.org", validate = FALSE)
+  snippet <- .datom_store_constructor_snippet(minio)
+  expect_match(snippet, 'endpoint = "https://minio.example.org")', fixed = TRUE)
+  # The README shows code a teammate can paste: it must parse.
+  expect_no_error(parse(text = snippet))
 })
 
 

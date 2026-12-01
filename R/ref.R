@@ -192,11 +192,13 @@
 
 #' Build a temporary gov conn for ref resolution.
 #' @noRd
-.datom_build_gov_resolve_conn <- function(store, endpoint = NULL) {
+.datom_build_gov_resolve_conn <- function(store) {
   gov_backend <- .datom_store_backend(store$governance)
   gov_root    <- .datom_store_root(store$governance)
   gov_prefix  <- store$governance$prefix
   gov_region  <- .datom_store_region(store$governance)
+  # The governance component's own endpoint, never the data component's.
+  endpoint    <- if (gov_backend == "s3") store$governance$endpoint else NULL
 
   gov_client <- if (gov_backend == "s3") {
     .datom_s3_client(
@@ -241,13 +243,11 @@
 #' @param path Local repo path (developers only; NULL for readers).
 #' @param gov_local_path Absolute path to the local gov clone (developers
 #'   only; NULL for readers or when the clone does not yet exist).
-#' @param endpoint Optional S3 endpoint URL.
 #' @return A named list with `root`, `prefix`, `region` from the ref, or
 #'   NULL if no governance store is present (skip ref resolution).
 #' @keywords internal
 .datom_resolve_data_location <- function(store, role, project_name = NULL,
-                                          path = NULL, gov_local_path = NULL,
-                                          endpoint = NULL) {
+                                          path = NULL, gov_local_path = NULL) {
   # No governance component -> skip ref resolution (backward compatible)
   if (is.null(store$governance)) return(NULL)
 
@@ -265,7 +265,7 @@
     if (use_clone) {
       .datom_resolve_ref_from_clone(gov_local_path, project_name)
     } else {
-      gov_conn <- .datom_build_gov_resolve_conn(store, endpoint)
+      gov_conn <- .datom_build_gov_resolve_conn(store)
       .datom_resolve_ref(gov_conn, project_name)
     },
     error = function(e) {

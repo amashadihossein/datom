@@ -18,6 +18,7 @@ new_datom_conn(
   gov_region = NULL,
   gov_backend = NULL,
   gov_client = NULL,
+  gov_endpoint = NULL,
   gov_local_path = NULL,
   backend = "s3",
   data_repo_url = NULL,
@@ -40,7 +41,8 @@ new_datom_conn(
 
 \item{role}{One of \code{"developer"} or \code{"reader"}.}
 
-\item{endpoint}{Optional S3 endpoint URL (e.g., for S3 access points). NULL for default.}
+\item{endpoint}{The data store's S3 endpoint URL, from its store component
+(\code{\link[=datom_store_s3]{datom_store_s3()}}). NULL for standard AWS S3.}
 
 \item{gov_root}{Governance storage root (can be NULL for legacy conns).}
 
@@ -54,6 +56,10 @@ Independent of \code{backend} (the data backend): a project may keep data on
 one backend and governance on another.}
 
 \item{gov_client}{Governance storage client (can be NULL).}
+
+\item{gov_endpoint}{The governance store's S3 endpoint URL, from its own
+store component, so data and governance can sit on different services.
+NULL for standard AWS S3 or a local governance store.}
 
 \item{gov_local_path}{Absolute path to the local gov clone (NULL for readers).}
 

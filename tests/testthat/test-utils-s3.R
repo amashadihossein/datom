@@ -61,6 +61,107 @@ test_that("passes endpoint to paws config", {
 
   call_args <- mockery::mock_args(mock_s3)[[1]]
   expect_equal(call_args$config$endpoint, "https://custom.endpoint.com")
+  # paws keeps a custom address in path style unless told otherwise
+  expect_null(call_args$config$s3_virtual_address)
+})
+
+test_that("with no endpoint, passes the standard address and keeps the bucket in the hostname (R3.4)", {
+  mock_s3 <- mockery::mock("client")
+  mockery::stub(.datom_s3_client, "paws.storage::s3", mock_s3)
+
+  .datom_s3_client("key", "secret", region = "eu-west-2")
+
+  config <- mockery::mock_args(mock_s3)[[1]]$config
+  expect_equal(config$endpoint, "https://s3.eu-west-2.amazonaws.com")
+  expect_true(config$s3_virtual_address)
+})
+
+
+# --- Where requests go: the address checks (R3.4, decision 10) --------------
+
+test_that(".datom_s3_check_address accepts AWS's standard regions and GovCloud", {
+  for (region in c("us-east-1", "eu-west-2", "ap-southeast-1", "sa-east-1",
+                   "ca-central-1", "me-south-1", "af-south-1", "il-central-1",
+                   "mx-central-1", "us-gov-west-1", "us-gov-east-1")) {
+    expect_no_error(.datom_s3_check_address(region), message = region)
+  }
+})
+
+test_that(".datom_s3_check_address refuses a region with no standard address unless an endpoint is given", {
+  for (region in c("cn-north-1", "cn-northwest-1", "us-iso-east-1",
+                   "us-isob-east-1", "us-isof-south-1", "eu-isoe-west-1",
+                   "eusc-de-east-1", "not-a-region")) {
+    err <- expect_error(.datom_s3_check_address(region),
+                        class = "datom_s3_region_unsupported")
+    expect_match(conditionMessage(err), region, fixed = TRUE)
+    expect_match(conditionMessage(err), "endpoint", fixed = TRUE)
+    expect_no_error(.datom_s3_check_address(region, "https://s3.example.org"))
+  }
+})
+
+test_that(".datom_s3_check_address refuses AWS_ENDPOINT_URL* with no endpoint, and ignores it with one", {
+  for (var in c("AWS_ENDPOINT_URL_S3", "AWS_ENDPOINT_URL")) {
+    local({
+      withr::local_envvar(stats::setNames("https://elsewhere.example", var))
+      err <- expect_error(.datom_s3_check_address("us-east-1"),
+                          class = "datom_s3_endpoint_from_env")
+      expect_match(conditionMessage(err), var, fixed = TRUE)
+      expect_no_error(.datom_s3_check_address("us-east-1", "https://minio.example.org"))
+    })
+  }
+})
+
+test_that(".datom_s3_standard_address builds s3.<region>.amazonaws.com and refuses other regions", {
+  expect_equal(.datom_s3_standard_address("us-gov-west-1"),
+               "https://s3.us-gov-west-1.amazonaws.com")
+  expect_error(.datom_s3_standard_address("cn-north-1"), "standard")
+})
+
+
+# --- What paws would send (a real paws client; nothing leaves the machine) ---
+
+s3_request_host_path <- function(client) {
+  cap <- local_capture_s3_requests()
+  try(client$head_bucket(Bucket = "my-bucket"), silent = TRUE)
+  # Without a captured request the test would pass on a call that never got
+  # this far (the egress guard, an error before signing).
+  expect_length(cap$requests, 1L)
+  url <- cap$requests[[1L]]$url
+  list(host = url$host, path = url$path)
+}
+
+test_that("a request goes to the standard address, bucket in the hostname", {
+  local_real_s3_client_factory()
+  client <- .datom_s3_client("AKIDSTORE", "storesecret", region = "eu-west-2")
+  got <- s3_request_host_path(client)
+  expect_equal(got$host, "my-bucket.s3.eu-west-2.amazonaws.com")
+})
+
+test_that("a request goes to the endpoint, bucket in the path", {
+  local_real_s3_client_factory()
+  client <- .datom_s3_client("AKIDSTORE", "storesecret",
+                             endpoint = "https://minio.example.org")
+  got <- s3_request_host_path(client)
+  expect_equal(got$host, "minio.example.org")
+  expect_match(got$path, "^/my-bucket")
+})
+
+test_that("nothing on the machine moves a request off the standard address (R3.4, FM7)", {
+  # paws reads all three when it is given no address (research F6, probe case H).
+  home <- withr::local_tempdir()
+  fs::dir_create(fs::path(home, ".aws"))
+  config_file <- fs::path(home, ".aws", "config")
+  writeLines(c("[default]", "endpoint_url = https://from-config.example"),
+             config_file)
+  withr::local_envvar(
+    HOME = home, AWS_CONFIG_FILE = config_file,
+    AWS_ENDPOINT_URL_S3 = "https://from-env-s3.example",
+    AWS_ENDPOINT_URL = "https://from-env.example"
+  )
+  local_real_s3_client_factory()
+  client <- .datom_s3_client("AKIDSTORE", "storesecret", region = "us-east-1")
+  got <- s3_request_host_path(client)
+  expect_equal(got$host, "my-bucket.s3.us-east-1.amazonaws.com")
 })
 
 

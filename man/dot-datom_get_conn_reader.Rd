@@ -4,14 +4,12 @@
 \alias{.datom_get_conn_reader}
 \title{Build Connection from Store (Reader Path)}
 \usage{
-.datom_get_conn_reader(store, project_name, endpoint = NULL)
+.datom_get_conn_reader(store, project_name)
 }
 \arguments{
 \item{store}{A \code{datom_store} object.}
 
 \item{project_name}{Project name string.}
-
-\item{endpoint}{Optional S3 endpoint URL.}
 }
 \value{
 A \code{datom_conn} object.

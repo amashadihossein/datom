@@ -9,8 +9,7 @@
   role,
   project_name = NULL,
   path = NULL,
-  gov_local_path = NULL,
-  endpoint = NULL
+  gov_local_path = NULL
 )
 }
 \arguments{
@@ -24,8 +23,6 @@
 
 \item{gov_local_path}{Absolute path to the local gov clone (developers
 only; NULL for readers or when the clone does not yet exist).}
-
-\item{endpoint}{Optional S3 endpoint URL.}
 }
 \value{
 A named list with \code{root}, \code{prefix}, \code{region} from the ref, or

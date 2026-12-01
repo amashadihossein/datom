@@ -302,6 +302,10 @@
   }
 
   region <- .datom_store_region(component) %||% "us-east-1"
+  endpoint_code <- if (is.null(component$endpoint)) "" else {
+    paste0(', endpoint = "', component$endpoint, '"')
+  }
   paste0('datom_store_s3("', .datom_store_root(component), '", ', prefix_code,
-         ', "', region, '", access_key = "...", secret_key = "...")')
+         ', "', region, '", access_key = "...", secret_key = "..."',
+         endpoint_code, ')')
 }
