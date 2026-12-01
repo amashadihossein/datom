@@ -46,8 +46,8 @@ A finding names its scenario.
 
 Requirements approved 2026-10-27 and amended through 2026-11-12. Design approved by the owner on
 2026-11-12 and amended on 2026-11-19 (design section 14, "Found while planning the tasks"). **Task
-list drafted 2026-11-19, reviewed twice the same day and three times on 2026-11-30 (below),
-waiting for the owner's approval.**
+list drafted 2026-11-19, reviewed twice the same day and three times on 2026-11-30 (below), and
+approved by the owner on 2026-11-30.** Next: task 1.
 
 ### Review of the task list, of `b1d5bea` (2026-11-19)
 
