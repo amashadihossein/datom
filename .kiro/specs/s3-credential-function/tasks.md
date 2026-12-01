@@ -46,7 +46,7 @@ A finding names its scenario.
 
 Requirements approved 2026-10-27 and amended through 2026-11-12. Design approved by the owner on
 2026-11-12 and amended on 2026-11-19 (design section 14, "Found while planning the tasks"). **Task
-list drafted 2026-11-19, reviewed twice the same day and once on 2026-11-30 (below), waiting for
+list drafted 2026-11-19, reviewed twice the same day and twice on 2026-11-30 (below), waiting for
 the owner's approval.**
 
 ### Review of the task list, of `b1d5bea` (2026-11-19)
@@ -97,6 +97,16 @@ was verified before applying; decision E was taken with the owner.
 | 1 | `.datom_get_conn_developer()` passes the whole store to `.datom_resolve_data_location()`, which looks up `ref.json` whenever the store has a governance part, even for a project with no `governance.json`. Under decision D the lookup comes before the store check, so the two mismatch tests in `test-conn.R` would make the lookup first | Yes, by reading: the function already works out `effective_gov_store` but does not pass it on | Task 2 and design section 3: the governance part is passed only when governance is attached; a test that a project with no `governance.json` never looks up `ref.json`, with its guard probe; the second review's record corrected | The review said the two tests would send real requests to AWS. They would not: the suite's egress guard (`tests/testthat/setup.R`) blocks every S3 client, and the lookup's handler turns that block into a "Could not resolve ref.json" warning, so the tests would pass over a blocked network call. The fix stands on the gap that exists today: a project with no governance can follow another governance's `ref.json` |
 | 2 | A developer's connect reads `ref.json` from the governance clone, the write check from governance storage; datom cannot update the clone, so a clone that is behind leaves the connection at the old location while every write stops, and neither way out works | Yes, by reading: `use_clone` in `.datom_resolve_data_location()`; `datom_pull()` touches only the data repo; `datom_clone()` makes a governance clone whenever the store has `gov_repo_url` | **Decision E** (owner, option a): connect reads `ref.json` from governance storage first, the clone only when storage cannot be read. Tasks 2 and 3; design sections 3 and 6. No requirement changed: R3.6's "reconnect" now works for every developer | No. Found while checking: two existing tests in `test-ref.R` assume the clone is read first, and change direction (task 2) |
 
+### Review of the task list, of `661db94` (2026-11-30)
+
+The same agent, the same method; it found both findings of the third review applied, and its
+correction about the egress guard right. Both points verified against the code; no decision needed.
+
+| # | Finding | Verified | Outcome | Differs from the review |
+|---|---|---|---|---|
+| 1 | `.datom_s3_client()` must stay the one place a paws S3 client is built, since `setup.R`'s egress guard replaces only that function; tests that need a real paws client restore it from `.datom_s3_client_orig` | Yes: `.datom_validate_s3_store()` in `R/store.R` calls `paws.storage::s3()` itself today, the only other place under `R/` that does, so the bucket check bypasses the guard; `setup.R` keeps the real factory as `.datom_s3_client_orig` | Task 7 and design section 3: `.datom_s3_get_client()` builds through `.datom_s3_client()`, never `paws.storage::s3()`; task 1 and design section 3 note that routing the bucket check through it brings it under the guard; tasks 1 and 7 say how their real-client tests restore the factory, and task 7 keeps its "assert `issue()` was reached" rule explicit, naming the blocked-call trap | No. One detail for the tests: `.datom_s3_client_orig` exists only while the guard is on (it is assigned inside `setup.R`'s `if`); with `DATOM_ALLOW_REAL_NETWORK` set the real factory is already in place, so the restore is not needed there |
+| 2 | Decision E's fallback warning says "Proceeding with store-configured data location", false when the clone's `ref.json` is used | Yes: the one warning in `.datom_resolve_data_location()` | Task 2 and design section 3: a warning of its own for the clone (storage unreadable; writes stop until it can be read); the store's-location wording kept for the last fallback; the clone-behind test checks the text | No |
+
 ## Tasks
 
 - [ ] **1. The endpoint on the store, and an explicit address for every client** (R1.1's
@@ -104,8 +114,10 @@ was verified before applying; decision E was taken with the owner.
   - `R/store.R`: `datom_store_s3()` gains `endpoint` after `validate` (task 7 adds `credentials`
     after it), calls `.datom_s3_check_address()` before anything else that needs the address, and
     checks the bucket at the store's address. `.datom_validate_s3_store()` takes a client built by
-    `.datom_s3_client()` instead of building its own. `print.datom_store_s3()` shows the endpoint
-    when there is one.
+    `.datom_s3_client()` instead of building its own with `paws.storage::s3()`; a gain on the side:
+    the bucket check then comes under the suite's egress guard (`tests/testthat/setup.R`), which
+    replaces only `.datom_s3_client()`, and which it bypasses today. `print.datom_store_s3()` shows
+    the endpoint when there is one.
   - `R/utils-s3.R`: new `.datom_s3_check_address(region, endpoint)` (the region rule; the
     `AWS_ENDPOINT_URL_S3` / `AWS_ENDPOINT_URL` refusal when there is no `endpoint`) and
     `.datom_s3_standard_address(region)`. `.datom_s3_client()` always passes an address: the
@@ -125,7 +137,10 @@ was verified before applying; decision E was taken with the owner.
     `endpoint` and ignored with one; at connect, for a location from `ref.json` (no endpoint yet),
     the region rule and the variable refusal (the cases with an endpoint are task 2's);
     `endpoint_url` in a stand-in `~/.aws/config` loses to the explicit address (through paws's own
-    resolver, as `research/paws-credentials/probe.R` case H, nothing sent);
+    resolver, as `research/paws-credentials/probe.R` case H, nothing sent; the test needs a real
+    paws client, so it restores the factory past the egress guard with
+    `local_mocked_bindings(.datom_s3_client = .datom_s3_client_orig)`, the copy `setup.R` keeps,
+    and builds the client without sending a request);
     `datom_get_conn(endpoint = )` stops with R's "unused argument"; data and governance components
     with different endpoints each get their own; init with an `endpoint` store. The endpoint tests
     in `test-conn.R` move to the store.
@@ -170,7 +185,10 @@ was verified before applying; decision E was taken with the owner.
   - `R/ref.R`, where a developer's connect reads `ref.json` (decision E, owner, 2026-11-30):
     `.datom_resolve_data_location()` reads it from governance storage first, as a reader's connect
     and the write check do, and reads the governance clone only when storage cannot be read, with
-    the existing warning. Today it reads the clone first whenever one exists, and datom cannot
+    a warning of its own: the location came from the governance clone because governance storage
+    could not be read, and writes stop until it can. Today's "Proceeding with store-configured data
+    location" stays for the last fallback, the store's own location, when the clone cannot be read
+    either (fourth review). Today it reads the clone first whenever one exists, and datom cannot
     update that clone, so a clone that is behind left the connection at the old location while
     every write stopped.
   - "No governance attached" means no `governance.json` in the clone, not a store without a
@@ -215,8 +233,10 @@ was verified before applying; decision E was taken with the owner.
     review's record said only that they absorb the warning).
   - Tests for decision E: a governance clone behind storage (storage names the new location, the
     clone the old): the connection follows storage; with storage unreadable, the connection uses
-    the clone and warns. The existing test "developer with gov_local_path reads ref from clone (no
-    storage call)" in `test-ref.R` inverts: storage is read first, and the clone only when storage
+    the clone and warns that the location came from the governance clone because governance
+    storage could not be read, and that writes stop until it can (the test checks that text). The
+    existing test "developer with gov_local_path reads ref from clone (no storage call)" in
+    `test-ref.R` inverts: storage is read first, and the clone only when storage
     fails ("developer falls back to storage when clone ref.json missing" likewise changes
     direction).
   - Tests for "no governance attached": a project with no `governance.json`, connected with a store
@@ -333,8 +353,10 @@ was verified before applying; decision E was taken with the owner.
   - `R/credentials.R`: `.datom_cred_registry`, `.datom_cred_new_id()`, `.datom_cred_keys()`,
     `.datom_cred_call()`, `.datom_check_cred_result()`; `.datom_s3_get_client()` gains the function
     form (renew when 15 minutes or less are left, build a client per request from `conn$region` and
-    `conn$endpoint`). Conditions `datom_credentials_failed` and `datom_credentials_invalid`, both
-    also `datom_credentials_error`.
+    `conn$endpoint`). It builds that client through `.datom_s3_client()`, with the registry's keys
+    and no expiry, never through `paws.storage::s3()` directly: `.datom_s3_client()` stays the one
+    place a paws S3 client is built, so the suite's egress guard covers every request. Conditions
+    `datom_credentials_failed` and `datom_credentials_invalid`, both also `datom_credentials_error`.
   - `R/store.R`: `datom_store_s3()` gains `credentials` after `endpoint` and the either/or rule.
     Every function-form store gets an id when it is built; the function is first called there only
     with `validate = TRUE`, before the bucket check's handler. `datom_store_s3_creds()` gains
@@ -352,11 +374,15 @@ was verified before applying; decision E was taken with the owner.
     governance, the bucket check, the governance lookup) with wrong keys in the environment and in
     stand-in `~/.aws` files; the requests are seen at paws's HTTP step (`issue()` in paws.common,
     replaced with `local_mocked_bindings(.package = "paws.common")`, checked 2026-11-19: it receives
-    the signed request and nothing is sent), and each test first asserts that step was reached, so a
-    change in paws turns it red rather than green; `paws.common` added to Suggests, since the tests
-    name it; serialised and saved (`.RData`) stores and connections hold no key after requests (a
-    marker built at run time); a fresh R and a fresh-process worker call the function once; the
-    function form of the DD1 row.
+    the signed request and nothing is sent); these tests need a real paws client, so they restore
+    the factory past the egress guard with
+    `local_mocked_bindings(.datom_s3_client = .datom_s3_client_orig)`. Each first asserts that
+    `issue()` was reached, so neither a change in paws nor a call the guard blocked can let it pass:
+    a blocked call raises an error that a handler can turn into a warning, which is how the
+    mismatch tests of the third review would have passed over one; `paws.common` added to
+    Suggests, since the tests name it; serialised and saved (`.RData`) stores and connections hold
+    no key after requests (a marker built at run time); a fresh R and a fresh-process worker call
+    the function once; the function form of the DD1 row.
   - The fresh-process tests run in a `callr` subprocess (`callr` and `pkgload` added to Suggests,
     since the test names both; skipped on CRAN and without either), which must load **this**
     build, not the datom installed in the user's library (0.2.0 on 2026-11-19): under
