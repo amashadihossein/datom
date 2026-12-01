@@ -46,7 +46,8 @@ A finding names its scenario.
 
 Requirements approved 2026-10-27 and amended through 2026-11-12. Design approved by the owner on
 2026-11-12 and amended on 2026-11-19 (design section 14, "Found while planning the tasks"). **Task
-list drafted 2026-11-19, reviewed twice the same day (below), waiting for the owner's approval.**
+list drafted 2026-11-19, reviewed twice the same day and once on 2026-11-30 (below), waiting for
+the owner's approval.**
 
 ### Review of the task list, of `b1d5bea` (2026-11-19)
 
@@ -85,6 +86,16 @@ carry); each claim was verified before applying.
 | 4 | `dev/e2e-sets-s3.R` relies on `sandbox_store()`'s environment defaults, and `sandbox_store()` has no `session_token` | Yes | Task 11 keeps the defaults, adds `session_token`, passes the keys explicitly from `dev/e2e-solo-s3.R`, and reads `AWS_SESSION_TOKEN` before planting | No |
 | 5 | Task 2 should name the credentials-only developer test it changes | Yes: it stages a `type: local` `ref.json` and expects backend `"s3"` and a region; its `project.yaml` lacks `ref.json`'s prefix | Named in task 2, with what becomes of it | No |
 | 6 | Leftovers: "31 error handlers" in design sections 3 and 12; `dev/README.md` says the design was amended "the same day" as its approval | Yes | Reworded as the code-reading test finds them; the README line dated 2026-11-19 | No |
+
+### Review of the task list, of `a47e7be` (2026-11-30)
+
+The same agent, the same method; it found all six points of the second review applied. Each claim
+was verified before applying; decision E was taken with the owner.
+
+| # | Finding | Verified | Outcome | Differs from the review |
+|---|---|---|---|---|
+| 1 | `.datom_get_conn_developer()` passes the whole store to `.datom_resolve_data_location()`, which looks up `ref.json` whenever the store has a governance part, even for a project with no `governance.json`. Under decision D the lookup comes before the store check, so the two mismatch tests in `test-conn.R` would make the lookup first | Yes, by reading: the function already works out `effective_gov_store` but does not pass it on | Task 2 and design section 3: the governance part is passed only when governance is attached; a test that a project with no `governance.json` never looks up `ref.json`, with its guard probe; the second review's record corrected | The review said the two tests would send real requests to AWS. They would not: the suite's egress guard (`tests/testthat/setup.R`) blocks every S3 client, and the lookup's handler turns that block into a "Could not resolve ref.json" warning, so the tests would pass over a blocked network call. The fix stands on the gap that exists today: a project with no governance can follow another governance's `ref.json` |
+| 2 | A developer's connect reads `ref.json` from the governance clone, the write check from governance storage; datom cannot update the clone, so a clone that is behind leaves the connection at the old location while every write stops, and neither way out works | Yes, by reading: `use_clone` in `.datom_resolve_data_location()`; `datom_pull()` touches only the data repo; `datom_clone()` makes a governance clone whenever the store has `gov_repo_url` | **Decision E** (owner, option a): connect reads `ref.json` from governance storage first, the clone only when storage cannot be read. Tasks 2 and 3; design sections 3 and 6. No requirement changed: R3.6's "reconnect" now works for every developer | No. Found while checking: two existing tests in `test-ref.R` assume the clone is read first, and change direction (task 2) |
 
 ## Tasks
 
@@ -156,6 +167,21 @@ carry); each claim was verified before applying.
     credentials-only store names none (decision C; today its prefix is compared, so a
     credentials-only developer whose `project.yaml` has a prefix is refused). The reader message
     rule of R3.7 is unchanged.
+  - `R/ref.R`, where a developer's connect reads `ref.json` (decision E, owner, 2026-11-30):
+    `.datom_resolve_data_location()` reads it from governance storage first, as a reader's connect
+    and the write check do, and reads the governance clone only when storage cannot be read, with
+    the existing warning. Today it reads the clone first whenever one exists, and datom cannot
+    update that clone, so a clone that is behind left the connection at the old location while
+    every write stopped.
+  - "No governance attached" means no `governance.json` in the clone, not a store without a
+    governance part (third review, finding 1). `.datom_get_conn_developer()` already works this out
+    (`effective_gov_store`), but passes the whole store to `.datom_resolve_data_location()`, which
+    looks up `ref.json` whenever the store has a governance part. It now passes the governance part
+    only when governance is attached, so a project with no `governance.json` never looks up
+    `ref.json`. Today such a project, connected with a store that has a governance part, follows
+    that governance's `ref.json` when one is readable under its project name; in the test suite the
+    lookup instead meets the egress guard of `tests/testthat/setup.R`, whose error the lookup's
+    handler turns into a "Could not resolve ref.json" warning.
   - `R/repo.R`: `datom_repo_set_data_store()` removes every name in `.datom_location_fields` from
     `storage.data`, then adds `.datom_location_record(new_store)`, keeping any other key (it merged
     with `utils::modifyList()`).
@@ -183,13 +209,26 @@ carry); each claim was verified before applying.
     in this task and warns from task 3; its setup gets the prefix in `project.yaml` too, and the
     disagreement gets its own case. The root and prefix mismatch tests in `test-conn.R` ("developer
     path cross-checks root mismatch" and "... prefix mismatch (#74 H)") keep their stop, since their
-    project has no governance attached, but the check now runs after the "has no governance
-    attached" warning, so they absorb that warning.
+    project has no governance attached. They pass a store with a governance part, so the check now
+    runs after the "has no governance attached" warning, which they absorb; with the governance
+    part no longer passed on, they look up no `ref.json` (corrected by the third review: the second
+    review's record said only that they absorb the warning).
+  - Tests for decision E: a governance clone behind storage (storage names the new location, the
+    clone the old): the connection follows storage; with storage unreadable, the connection uses
+    the clone and warns. The existing test "developer with gov_local_path reads ref from clone (no
+    storage call)" in `test-ref.R` inverts: storage is read first, and the clone only when storage
+    fails ("developer falls back to storage when clone ref.json missing" likewise changes
+    direction).
+  - Tests for "no governance attached": a project with no `governance.json`, connected with a store
+    that has a governance part, never looks up `ref.json` (a mocked lookup fails the test if
+    called) and gets the store check; the two mismatch tests keep their stop with no lookup made.
   - Guards to probe: the replacement as a set, missing equals empty, move detection by every field,
     the widened rebuild branch, the stop for a store with no credentials for the type, the parse's
     shape (a local location with a region); the store check only on the fallback (remove its
     condition: the second-connect test reddens); the pull for a credentials-only store (remove it:
-    the not-yet-pulled test reddens).
+    the not-yet-pulled test reddens); the governance part passed only when attached (pass the
+    whole store again: the never-looked-up test reddens); storage read before the clone (put the
+    clone first again: the clone-behind test reddens).
   - Acceptance: AC16's record half (the approved moves are task 3's), correctness property 13,
     correctness property 2 for a location from `ref.json`.
 
@@ -220,7 +259,9 @@ carry); each claim was verified before applying.
     standard AWS. A credentials-only developer after a change to `ref.json` alone (decision C):
     connecting pulls, warns and connects; the approve command works; the next write goes through.
     The write check stops when `ref.json` cannot be read, as `.datom_check_ref_current()` does
-    today, so a connection that fell back to the store's location can read but not write.
+    today, so a connection that fell back to the store's location, or to the governance clone, can
+    read but not write. A developer whose governance clone is behind storage (decision E): connect,
+    then write, goes through; the stop's first way out, reconnecting, therefore always works.
   - Guards to probe: the call in the entry check, the warning in place of the stop, the reader
     message's rule.
   - Acceptance: AC12, AC13, AC16, correctness property 11.
