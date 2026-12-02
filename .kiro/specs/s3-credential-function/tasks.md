@@ -50,6 +50,23 @@ list drafted 2026-11-19, reviewed twice the same day and three times on 2026-11-
 approved by the owner on 2026-11-30.** Tasks 1, 2 and 3 done 2026-11-30 and task 4 on 2026-12-01 (their entries
 below); next: task 5, after the owner's go-ahead.
 
+### Deferred: telling the user to run git (#143)
+
+Recorded 2026-12-01, from task 4's checkpoint review. **The owner's principle:** git is datom's
+internal tool, and a user is never told to run git, from the command line or through git2r. Not
+fixed in this spec. #143 already plans the list of every place datom tells the user to run git, but
+its remedy ("the git2r equivalent, or show both") falls short of the principle; the remedy becomes
+"a datom command, or a step datom runs itself". #105 covers the merge-recovery part. A comment for
+#143 stating this is drafted and posted only with the owner's OK.
+
+This spec adds two cases to that list: decision F's way out (R1.2 and task 10's `NEWS.md` line:
+add `endpoint` to `project.yaml`, then commit and push; no datom command can commit it, because
+connecting stops on the mismatch), and `datom_repo_commit()` now reaching the "pull blocked" stop,
+which gives `git stash` steps.
+
+**For the rest of this spec, no new message or doc line tells the user to run git.** If one seems
+needed, it is raised at the task's checkpoint.
+
 ### Review of the task list, of `b1d5bea` (2026-11-19)
 
 By another agent (Claude Code), reading the task list against the requirements, the design and the
@@ -426,6 +443,9 @@ The same agent; both points of the fourth review found applied. Docs only.
       Pushed before it, the gate's pull merged it cleanly and no conflict arose.
     - The constant's pointer to the engineering note is a plain code comment, since roxygen must
       not cite `dev/`. The note itself ("The writer floor") is task 10's.
+    - **Checkpoint review** (Claude Code, of `f089cfe`, 2026-12-01): approved, nothing to change in
+      task 4. Two additions to task 10 (its entry) and one deferral ("Deferred: telling the user to
+      run git", above).
   - `DESCRIPTION`: `Version: 0.3.0`.
   - `R/forward-compat.R`: new `.datom_min_writer_version <- "0.3.0"`, with a comment pointing at the
     engineering note task 10 writes; new `.datom_floor_raised(cfg)` (raises an absent or lower
@@ -605,6 +625,12 @@ The same agent; both points of the fourth review found applied. Docs only.
     (use purrr)" under "Don'ts", "`purrr::` for iteration" under "Packages to Use", and the
     "Functional over loops" example `purrr::map(tables, .datom_sync_one)`, a `purrr` loop over a
     function that reaches storage.
+  - Added by task 4's checkpoint review: `datom_repo_commit()` now pulls before it commits. Local
+    changes that clash with incoming commits stop it before the commit, with the "pull blocked"
+    message, where before the clash came up as a merge conflict at the push, after the commit. Its
+    help says it pulls first, beside R6.5's line that it checks the floor. And the engineering note
+    beside the writer floor is titled exactly "The writer floor": the comment at
+    `.datom_min_writer_version` in `R/forward-compat.R` points at that title.
   - Acceptance: AC9's documented half; `devtools::check()` clean of documentation notes.
 
 - [ ] **11. End to end, and spec completion** (conventions items 5 and 7)
