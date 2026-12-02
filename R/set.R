@@ -1359,9 +1359,14 @@ datom_write_set <- function(conn, members, tags = NULL, name = NULL,
   # files. A second commit for them would leave two versions of "what produced
   # this set" and no way to say which one the set pins. `NULL` drops out of
   # `c()`, so a write with no extra paths is byte-for-byte the previous one.
+  #
+  # The writer floor (R3.8) joins the same commit for the same reason: a
+  # commit of its own would take whatever the user has staged.
+  floor_file <- .datom_write_floor_local(conn)
   commit_sha <- .datom_commit_and_publish(
     conn, name,
-    git_paths = c(write_result$git_paths, payload_path, include_paths),
+    git_paths = c(write_result$git_paths, payload_path, include_paths,
+                  fs::path(conn$path, floor_file)),
     message = messages$commit
   )
 

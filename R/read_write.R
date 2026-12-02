@@ -1495,12 +1495,16 @@ datom_write <- function(conn,
     format = .original_format
   )
 
+  # 6a. The writer floor (R3.8), raised beside the clone's other files so it
+  #     goes into this write's own commit, never a commit of its own: that would
+  #     take whatever the user has staged.
+  floor_file <- .datom_write_floor_local(conn)
   # 7. Commit + push, then publish metadata and manifest to storage -- in that
   #    order, shared with datom_write_set(). The data file is already stored
   #    (step 5).
   commit_sha <- .datom_commit_and_publish(
     conn, name,
-    git_paths = write_result$git_paths,
+    git_paths = c(write_result$git_paths, fs::path(conn$path, floor_file)),
     message = message %||% paste0("Update ", name)
   )
 

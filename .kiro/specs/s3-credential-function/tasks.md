@@ -47,8 +47,8 @@ A finding names its scenario.
 Requirements approved 2026-10-27 and amended through 2026-11-12. Design approved by the owner on
 2026-11-12 and amended on 2026-11-19 (design section 14, "Found while planning the tasks"). **Task
 list drafted 2026-11-19, reviewed twice the same day and three times on 2026-11-30 (below), and
-approved by the owner on 2026-11-30.** Tasks 1, 2 and 3 done 2026-11-30 and task 4 on 2026-12-01 (their entries
-below); next: task 5, after the owner's go-ahead.
+approved by the owner on 2026-11-30.** Tasks 1, 2 and 3 done 2026-11-30, tasks 4 and 5 on 2026-12-01 (their
+entries below); next: task 6, after the owner's go-ahead.
 
 ### Deferred: telling the user to run git (#143)
 
@@ -463,8 +463,26 @@ The same agent; both points of the fourth review found applied. Docs only.
   - Guards to probe: each of the four gate calls, the never-lower rule, init's write.
   - Acceptance: AC15 for init, the repoint and the four commands.
 
-- [ ] **5. Writes raise the floor in their own commit; a leftover floor edit is restored at every
+- [x] **5. Writes raise the floor in their own commit; a leftover floor edit is restored at every
   pull** (R3.8, R5.10; decision 19; design sections 6 and 7)
+  - **Done 2026-12-01.** Suite 6666 -> 6742 expectations, 0 failed, 0 skipped, 0 warnings.
+    Guards probed against `writer-floor` and `utils-git`, with a control
+    (`research/task5_guard_probes.R`; commit message). No new message or doc line tells the user to
+    run git. Differences from the list below:
+    - In `datom_write()` the floor is raised at a new step 6a, after the clone's metadata and
+      manifest row and before the commit (step 2 in #155's numbering), so a break at the commit
+      leaves it uncommitted, and a break in the upload or earlier touches nothing.
+    - `.datom_reset_floor_leftover()` returns whether it restored the file, restores a staged copy
+      too (through heal's `.datom_restore_files()`), and also leaves the file alone when its staged
+      and working copies differ, since one of them is then not datom's. Design section 3's row
+      says so.
+    - The reset's place after the merge check is tested with a merge of a local branch left open
+      while the floor edit is in the clone. The listed case, `project.yaml` conflicted, is tested
+      too, but cannot tell the order apart: a file with conflict markers does not parse, so the
+      reset does nothing to it on either side of the check.
+    - After the break, `datom_repo_set_data_store()` raises the floor in its own commit, as task 4
+      made it; `datom_repo_commit()` and `datom_pull()` put the leftover back. None of the three
+      touches the stopped write's other files.
   - `R/forward-compat.R`: new `.datom_write_floor_local(conn)` and
     `.datom_reset_floor_leftover(path)`.
   - `R/read_write.R`, `R/set.R`: `datom_write()` and `datom_write_set()` call
