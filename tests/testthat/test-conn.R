@@ -2006,8 +2006,10 @@ test_that("project.yaml's key set is pinned to its declared format", {
 
   expected_keys <- c(
     "project_name", "project_description", "created_at", "datom_version",
-    "schema_version", "storage", "repos", "sync", "renv"
+    "schema_version", "min_writer_version", "storage", "repos", "sync", "renv"
   )
+  # `min_writer_version` (the writer floor) is an addition: 0.2.0 already reads
+  # it, and an older reader never asks for it, so the declared format stays put.
   expect_setequal(names(cfg), expected_keys)
   expect_equal(.datom_project_schema, 1L)
 })
@@ -2026,7 +2028,8 @@ test_that("a product repo's project.yaml key set is pinned too", {
 
   expected_keys <- c(
     "project_name", "project_description", "created_at", "datom_version",
-    "schema_version", "storage", "repos", "sync", "renv", "mode", "set"
+    "schema_version", "min_writer_version", "storage", "repos", "sync", "renv",
+    "mode", "set"
   )
   expect_setequal(names(cfg), expected_keys)
   # Adding these two keys is an addition, so the declared format does NOT move --

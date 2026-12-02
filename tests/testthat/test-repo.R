@@ -25,11 +25,23 @@ make_dev_conn <- function(path, gov_root = NULL) {
   )
 }
 
-seed_git_repo <- function(path) {
+seed_git_repo <- function(path, remote = FALSE) {
   .datom_check_git2r()
   repo <- git2r::init(path)
   git2r::config(repo, user.name = "Test User", user.email = "test@example.com")
+  if (remote) add_bare_remote(path)
   repo
+}
+
+# The datom_repo_* commands pull first, for the writer floor (R3.8), and a pull
+# needs a remote, as a real clone has. An empty bare one: the fetch finds no
+# branch, so the pull brings in nothing.
+add_bare_remote <- function(path) {
+  bare <- paste0(normalizePath(path), "-remote.git")
+  dir.create(bare)
+  git2r::init(bare, bare = TRUE)
+  git2r::remote_add(git2r::repository(path), "origin", bare)
+  invisible(bare)
 }
 
 write_project_yaml <- function(path, extra_storage = NULL, schema_version = NULL) {
@@ -125,6 +137,7 @@ test_that("datom_repo_set_data_store() refuses a config format it cannot read", 
   withr::with_tempdir({
     repo_path <- fs::dir_create("repo")
     git2r::init(repo_path)
+    add_bare_remote(repo_path)
     write_project_yaml(repo_path, schema_version = .datom_project_schema + 1L)
     yaml_path <- fs::path(repo_path, ".datom", "project.yaml")
     before <- readLines(yaml_path, warn = FALSE)
@@ -154,7 +167,7 @@ test_that("datom_repo_set_data_store() rewrites storage.data with local store", 
   skip_if_not_installed("git2r")
   withr::with_tempdir({
     repo_path <- fs::dir_create("repo")
-    seed_git_repo(repo_path)
+    seed_git_repo(repo_path, remote = TRUE)
     write_project_yaml(repo_path)
 
     # Stage + commit initial project.yaml so git status is clean
@@ -189,7 +202,7 @@ test_that("datom_repo_set_data_store() storage.governance is untouched", {
   skip_if_not_installed("git2r")
   withr::with_tempdir({
     repo_path <- fs::dir_create("repo")
-    seed_git_repo(repo_path)
+    seed_git_repo(repo_path, remote = TRUE)
 
     # Write a project.yaml that includes a governance block
     cfg <- list(
@@ -243,7 +256,7 @@ test_that("datom_repo_set_data_store() sets correct fields for s3 store", {
   skip_if_not_installed("git2r")
   withr::with_tempdir({
     repo_path <- fs::dir_create("repo")
-    seed_git_repo(repo_path)
+    seed_git_repo(repo_path, remote = TRUE)
     write_project_yaml(repo_path)
 
     repo <- git2r::repository(repo_path)
@@ -279,7 +292,7 @@ test_that("datom_repo_set_data_store() local store has no region field", {
   skip_if_not_installed("git2r")
   withr::with_tempdir({
     repo_path <- fs::dir_create("repo")
-    seed_git_repo(repo_path)
+    seed_git_repo(repo_path, remote = TRUE)
     write_project_yaml(repo_path)
 
     repo <- git2r::repository(repo_path)
@@ -303,7 +316,7 @@ test_that("datom_repo_set_data_store() local store has no region field", {
 # storage.data written.
 repoint_from <- function(data_block, new_store) {
   repo_path <- fs::dir_create("repo")
-  seed_git_repo(repo_path)
+  seed_git_repo(repo_path, remote = TRUE)
   cfg <- list(
     project_name = "TEST_PROJECT",
     storage = list(data = data_block, max_file_size_gb = 1000),
@@ -396,7 +409,7 @@ test_that("datom_repo_set_data_store() uses custom commit message when provided"
   skip_if_not_installed("git2r")
   withr::with_tempdir({
     repo_path <- fs::dir_create("repo")
-    seed_git_repo(repo_path)
+    seed_git_repo(repo_path, remote = TRUE)
     write_project_yaml(repo_path)
 
     repo <- git2r::repository(repo_path)
@@ -421,7 +434,7 @@ test_that("datom_repo_set_data_store() returns SHA invisibly", {
   skip_if_not_installed("git2r")
   withr::with_tempdir({
     repo_path <- fs::dir_create("repo")
-    seed_git_repo(repo_path)
+    seed_git_repo(repo_path, remote = TRUE)
     write_project_yaml(repo_path)
 
     repo <- git2r::repository(repo_path)
@@ -759,7 +772,7 @@ test_that("datom_repo_attach_governance() writes git copy + storage mirror", {
   skip_if_not_installed("git2r")
   withr::with_tempdir({
     repo_path <- fs::dir_create("repo")
-    seed_git_repo(repo_path)
+    seed_git_repo(repo_path, remote = TRUE)
     write_project_yaml(repo_path)
 
     repo <- git2r::repository(repo_path)
@@ -797,7 +810,7 @@ test_that("datom_repo_attach_governance() uses default commit message", {
   skip_if_not_installed("git2r")
   withr::with_tempdir({
     repo_path <- fs::dir_create("repo")
-    seed_git_repo(repo_path)
+    seed_git_repo(repo_path, remote = TRUE)
     write_project_yaml(repo_path)
 
     repo <- git2r::repository(repo_path)
@@ -820,7 +833,7 @@ test_that("datom_repo_attach_governance() warns but succeeds when mirror fails",
   skip_if_not_installed("git2r")
   withr::with_tempdir({
     repo_path <- fs::dir_create("repo")
-    seed_git_repo(repo_path)
+    seed_git_repo(repo_path, remote = TRUE)
     write_project_yaml(repo_path)
 
     repo <- git2r::repository(repo_path)
@@ -851,7 +864,7 @@ test_that("datom_repo_attach_governance() returns SHA invisibly", {
   skip_if_not_installed("git2r")
   withr::with_tempdir({
     repo_path <- fs::dir_create("repo")
-    seed_git_repo(repo_path)
+    seed_git_repo(repo_path, remote = TRUE)
     write_project_yaml(repo_path)
 
     repo <- git2r::repository(repo_path)

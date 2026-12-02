@@ -47,8 +47,8 @@ A finding names its scenario.
 Requirements approved 2026-10-27 and amended through 2026-11-12. Design approved by the owner on
 2026-11-12 and amended on 2026-11-19 (design section 14, "Found while planning the tasks"). **Task
 list drafted 2026-11-19, reviewed twice the same day and three times on 2026-11-30 (below), and
-approved by the owner on 2026-11-30.** Tasks 1, 2 and 3 done 2026-11-30 (their entries below); next:
-task 4, after the owner's go-ahead.
+approved by the owner on 2026-11-30.** Tasks 1, 2 and 3 done 2026-11-30 and task 4 on 2026-12-01 (their entries
+below); next: task 5, after the owner's go-ahead.
 
 ### Review of the task list, of `b1d5bea` (2026-11-19)
 
@@ -404,8 +404,28 @@ The same agent; both points of the fourth review found applied. Docs only.
     message's rule.
   - Acceptance: AC12, AC13, AC16, correctness property 11.
 
-- [ ] **4. The writer floor: a fixed `0.3.0`, written at init and by the repoint, checked by every
+- [x] **4. The writer floor: a fixed `0.3.0`, written at init and by the repoint, checked by every
   command that commits or pushes** (R3.8, R6.7's comment; decisions 16, 18, 19; design section 6)
+  - **Done 2026-12-01.** Suite 6624 -> 6666 expectations, 0 failed, 0 skipped, 0 warnings.
+    Guards probed against `writer-floor` and `conn`, with a control
+    (`research/task4_guard_probes.R`; commit message). Differences from the list below:
+    - The tests are in a new file, `tests/testthat/test-writer-floor.R`; task 5 adds the write
+      routes' cases there.
+    - Init writes the constant itself rather than through `.datom_floor_raised()`: a new file has
+      no floor to keep. Design section 3's row says so.
+    - "Keeps a higher floor" is tested through the repoint with the constant lowered to `"0.1.0"`
+      for the test and a floor of `"0.2.0"`. The installed datom equals the constant, so any floor
+      above it makes the command refuse before it raises anything. `.datom_floor_raised()` is also
+      tested directly, with `"9.0.0"`, an equal floor and one that will not parse.
+    - Two tests beyond the list: a floor a teammate pushed stops all four commands, which shows
+      the gate pulls first; and `datom_repo_commit(push = FALSE)` commits on the clone's own HEAD
+      under a teammate's `"99.0.0"`, which shows it does not pull.
+    - Existing tests changed because the four commands now pull: the `test-repo.R` fixtures gained
+      an empty folder remote (`add_bare_remote()`), and the `test-repo-unfinished.R` test of a
+      conflicted `project.yaml` has the other clone push after this clone's interrupted repoint.
+      Pushed before it, the gate's pull merged it cleanly and no conflict arose.
+    - The constant's pointer to the engineering note is a plain code comment, since roxygen must
+      not cite `dev/`. The note itself ("The writer floor") is task 10's.
   - `DESCRIPTION`: `Version: 0.3.0`.
   - `R/forward-compat.R`: new `.datom_min_writer_version <- "0.3.0"`, with a comment pointing at the
     engineering note task 10 writes; new `.datom_floor_raised(cfg)` (raises an absent or lower

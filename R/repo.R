@@ -98,6 +98,11 @@ datom_repo_set_data_store <- function(conn, new_store, message = NULL) {
   # message.
   .datom_check_before_commit(conn, ".datom/project.yaml")
 
+  # The writer floor (R3.8): pull, then check, before anything changes. After
+  # the checks above, which change nothing, and before the read below, so the
+  # file read is the pulled one.
+  .datom_writer_floor_gate(conn)
+
   # --- Read full yaml (read-modify-write: never reconstruct from conn) --------
   # Checked before the merge below, and NOT covered by the connection-time gate:
   # this verb edits, commits and pushes the file, so a shape this build cannot
@@ -128,6 +133,10 @@ datom_repo_set_data_store <- function(conn, new_store, message = NULL) {
   old_block <- cfg$storage$data %||% list()
   kept <- old_block[setdiff(names(old_block), .datom_location_fields)]
   cfg$storage$data <- c(.datom_location_record(new_store), kept)
+
+  # The floor rises in this command's own commit (R3.8, decision 19): a repoint
+  # is where data moves, and the file is rewritten here anyway. Never lowered.
+  cfg <- .datom_floor_raised(cfg)
 
   # --- Atomic write (tmp + rename) -------------------------------------------
   tmp_path <- fs::path(conn$path, ".datom", "project.yaml.tmp")
@@ -416,6 +425,10 @@ datom_repo_attach_governance <- function(conn, gov_repo_url, gov_store,
   # Before governance.json is written, so either stop changes nothing.
   .datom_check_before_commit(conn, ".datom/governance.json")
 
+  # The writer floor (R3.8): pull, then check, before anything changes. This
+  # command never raises the floor: it writes no data (decision 19).
+  .datom_writer_floor_gate(conn)
+
   # --- Build + write governance.json (git canonical) -------------------------
   gov_json <- .datom_create_governance_json(
     gov_repo_url = gov_repo_url,
@@ -698,6 +711,12 @@ datom_repo_commit <- function(conn, message, paths = NULL, push = TRUE) {
   # Before anything is staged, so either stop changes nothing.
   .datom_check_before_commit(conn, paths)
 
+  # The writer floor (R3.8), before anything is staged. With `push = FALSE` the
+  # clone is checked as it is, without a pull: a local commit should not need
+  # the network, and its later push goes through datom_repo_push(), which pulls
+  # and checks. This command never raises the floor (decision 19).
+  .datom_writer_floor_gate(conn, pull = isTRUE(push))
+
   # Nothing-to-do is detected here rather than read off the helper's return
   # value. `.datom_git_commit()` returns HEAD's SHA when nothing ends up staged
   # (tests/testthat/test-utils-git.R "returns HEAD SHA when files are
@@ -805,6 +824,10 @@ datom_repo_push <- function(conn) {
   .datom_check_git2r()
   .datom_check_git_verb_conn(conn, "datom_repo_push")
   .datom_check_git_remote(conn$path, "datom_repo_push")
+
+  # The writer floor (R3.8): pull, then check, before anything is pushed. This
+  # command makes no commit, so it cannot raise the floor (decision 19).
+  .datom_writer_floor_gate(conn)
 
   ahead <- .datom_git_ahead(conn$path)
 

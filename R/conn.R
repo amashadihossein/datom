@@ -673,6 +673,9 @@ datom_init_repo <- function(path = ".",
     # shape those fields are in. `datom_version` beside it is provenance and is
     # never gated on -- it moves on every harmless upgrade.
     schema_version = .datom_project_schema,
+    # The writer floor from the first commit (R3.8): every repo this release
+    # makes refuses writers older than .datom_min_writer_version.
+    min_writer_version = .datom_min_writer_version,
     storage = storage_block,
     repos = repos_block,
     sync = list(

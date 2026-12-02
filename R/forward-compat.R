@@ -205,6 +205,72 @@
 )
 
 
+#' The Writer Floor This Build Raises a Repo To
+#'
+#' The lowest datom version a repo accepts writes from, once a build of this
+#' release has initialised it, written to it or repointed it (R3.8, decision
+#' 16). A fixed number, not the running version: a repo made by a later release
+#' must not refuse earlier ones that work. A minor version, never a patch: a
+#' CRAN fix of the previous release is a patch bump made from `main` without
+#' this feature, and must not pass.
+#'
+#' **Raised only by the owner, for a real incompatibility. Whoever raises it
+#' bumps `DESCRIPTION`'s `Version` to at least the same number in the same
+#' change**, or `dev` builds and the test suite refuse their own repos.
+#'
+#' @keywords internal
+# Before raising it, read "The writer floor" in dev/engineering-notes.md.
+.datom_min_writer_version <- "0.3.0"
+
+
+#' A Parsed `project.yaml` With the Writer Floor Raised
+#'
+#' The one rule for raising the floor, used by the write routes and
+#' [datom_repo_set_data_store()] ([datom_init_repo()] writes the constant
+#' itself, since a new file has no floor to keep): `min_writer_version` becomes
+#' [.datom_min_writer_version] when absent or lower; a higher floor (set by a
+#' later release) is never lowered. A value that does not parse is left for
+#' [.datom_check_writer_floor()] to refuse, which every caller runs first.
+#'
+#' @param cfg A parsed `project.yaml` (a list).
+#' @return `cfg`, with the floor raised when it was absent or lower.
+#' @keywords internal
+.datom_floor_raised <- function(cfg) {
+  current <- cfg$min_writer_version
+  parsed <- if (is.null(current)) NULL else {
+    tryCatch(as.package_version(as.character(current)), error = function(e) NULL)
+  }
+  if (!is.null(current) && is.null(parsed)) return(cfg)
+  if (is.null(parsed) || parsed < as.package_version(.datom_min_writer_version)) {
+    cfg$min_writer_version <- .datom_min_writer_version
+  }
+  cfg
+}
+
+
+#' Pull, Then Check the Writer Floor
+#'
+#' The floor check at the start of the `datom_repo_*` commands that commit or
+#' push (R3.8): [datom_repo_set_data_store()], [datom_repo_attach_governance()],
+#' [datom_repo_commit()] and [datom_repo_push()], which checked no floor until
+#' 0.3.0. The pull first, so a floor a teammate has raised binds this command.
+#' The write routes get the same two steps from their entry check and their
+#' opening pull.
+#'
+#' @param conn A developer `datom_conn`.
+#' @param pull `FALSE` to check the clone as it is, for
+#'   `datom_repo_commit(push = FALSE)`: a local commit should not need the
+#'   network, and its later push goes through [datom_repo_push()], which pulls
+#'   and checks.
+#' @return Invisibly `NULL`. Aborts when the floor is above the installed
+#'   version.
+#' @keywords internal
+.datom_writer_floor_gate <- function(conn, pull = TRUE) {
+  if (isTRUE(pull)) .datom_git_pull(conn$path, pat = conn$github_pat)
+  .datom_check_writer_floor(conn)
+}
+
+
 #' Refuse a Write This Repo Has Declared Too Old
 #'
 #' A repo may state the lowest version of datom it accepts writes from. The
@@ -219,12 +285,11 @@
 #' not move for a change that is reader-safe, and a package version directly
 #' answers the question a refusal raises.
 #'
-#' **The reading half ships even though nothing sets the field yet**, and that
-#' ordering is the whole point: a build that does not look for the field can
-#' never be bound by it. This is exactly why no released datom can be stopped
-#' from writing -- the looking has to be inside the build being stopped. Setting
-#' the field is a separate, later mechanism, and it owns the guard that whoever
-#' raises a floor must already satisfy it.
+#' **The reading half shipped in 0.2.0, before anything set the field**, and
+#' that ordering is the whole point: a build that does not look for the field
+#' can never be bound by it, which is why releases before 0.2.0 cannot be
+#' stopped. From 0.3.0, [.datom_floor_raised()] sets it to
+#' [.datom_min_writer_version] (R3.8).
 #'
 #' A value that will not parse as a version **aborts** rather than being ignored.
 #' Treating a malformed floor as no floor would turn a typo in a policy field
