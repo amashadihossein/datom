@@ -955,6 +955,52 @@ test_that("reader creds-only: a ref.json naming a local folder gives a local con
   expect_null(conn$client)
 })
 
+test_that("a reader is told when ref.json sends the data somewhere other than standard AWS (R3.7, AC13)", {
+  creds <- datom_store_s3_creds(access_key = "AKIA", secret_key = "sec")
+  connect <- function(env, data) {
+    gov <- datom_store_local(path = env$gov_store_dir, validate = FALSE)
+    datom_get_conn(store = datom_store(governance = gov, data = data, validate = FALSE),
+                   project_name = "p")
+  }
+  local_mocked_bindings(.datom_s3_client = function(...) mock_s3_client())
+
+  # A local folder named by ref.json
+  local_ref <- setup_creds_ref_env()
+  expect_message(connect(local_ref, creds), class = "datom_location_from_governance")
+
+  # An S3-compatible service named by ref.json
+  minio_ref <- setup_creds_ref_env(data_root = "b", type = "s3",
+                                   endpoint = "https://minio.example.org")
+  m <- expect_message(connect(minio_ref, creds), class = "datom_location_from_governance")
+  expect_match(conditionMessage(m), "minio.example.org", fixed = TRUE)
+
+  # Standard AWS: no message
+  aws_ref <- setup_creds_ref_env(data_root = "b", type = "s3")
+  expect_no_message(connect(aws_ref, creds), class = "datom_location_from_governance")
+
+  # The caller's own store names the location: they chose it, so no message.
+  own <- datom_store_local(path = local_ref$data_root, validate = FALSE)
+  expect_no_message(connect(local_ref, own), class = "datom_location_from_governance")
+})
+
+test_that("a reader's 'Data has been migrated' warning names every field that moved", {
+  # It named only the bucket, so a move of the region alone printed the same
+  # bucket twice (task 2's checkpoint review).
+  env <- setup_creds_ref_env(data_root = "b", data_region = "eu-west-1", type = "s3")
+  gov  <- datom_store_local(path = env$gov_store_dir, validate = FALSE)
+  keys <- datom_store_s3(bucket = "b", region = "us-east-1", access_key = "AKIA",
+                         secret_key = "sec", validate = FALSE)
+  local_mocked_bindings(.datom_s3_client = function(...) mock_s3_client())
+  w <- expect_warning(
+    datom_get_conn(store = datom_store(governance = gov, data = keys, validate = FALSE),
+                   project_name = "p"),
+    "migrated"
+  )
+  msg <- conditionMessage(w)
+  expect_match(msg, "region: ref.json eu-west-1, your store us-east-1", fixed = TRUE)
+  expect_no_match(msg, "root:", fixed = TRUE)
+})
+
 test_that("reader creds-only: conn has bucket/prefix/region/endpoint from an S3 ref.json", {
   env <- setup_creds_ref_env(data_root = "data-bucket", data_prefix = "proj/",
                              data_region = "eu-west-1", type = "s3",
@@ -1158,26 +1204,22 @@ test_that("developer creds-only after a move not yet pulled: connecting pulls an
   expect_equal(conn$prefix, "new/")
 })
 
-test_that("developer: ref.json and project.yaml still disagreeing after the pull stops, naming the field", {
-  # Task 3 makes this a warning (R3.6); until then it stops, as before, now
-  # over every field rather than the bucket alone.
-  env <- setup_creds_dev_env(
-    data_prefix = "new/",
-    yaml_data = NULL
-  )
+test_that("developer: ref.json and project.yaml still disagreeing after the pull warns, naming the field, and connects at ref.json's location (R3.6)", {
+  env <- setup_creds_dev_env(data_prefix = "new/")
   yaml_path <- fs::path(env$work_dir, ".datom", "project.yaml")
   cfg <- yaml::read_yaml(yaml_path)
   cfg$storage$data$prefix <- "old/"
   yaml::write_yaml(cfg, yaml_path)
   local_mocked_bindings(.datom_git_pull = function(path, pat = NULL) invisible(NULL))
 
-  err <- expect_error(
-    suppressMessages(datom_get_conn(path = env$work_dir,
-                                    store = dev_store(env, creds_comp()))),
-    "disagree after git pull"
+  w <- expect_warning(
+    conn <- suppressMessages(datom_get_conn(path = env$work_dir,
+                                            store = dev_store(env, creds_comp()))),
+    class = "datom_location_disagrees_at_connect"
   )
-  expect_match(conditionMessage(err), "prefix: ref.json new/, project.yaml old/",
+  expect_match(conditionMessage(w), "prefix: ref.json new/, project.yaml old/",
                fixed = TRUE)
+  expect_equal(conn$prefix, "new/")
 })
 
 test_that("a developer's store naming the old location connects at ref.json's location once the clone has the move (decision D)", {
@@ -2400,7 +2442,7 @@ test_that("datom_get_conn reader path returns conn with all gov fields NULL for 
   expect_null(conn$gov_local_path)
 })
 
-test_that(".datom_check_ref_current is a no-op on a no-gov conn", {
+test_that("the write entry check makes no location check on a no-gov conn", {
   env <- setup_init_env_nogov()
 
   datom_init_repo(path = env$work_dir, project_name = "nogov-proj",
@@ -2410,10 +2452,15 @@ test_that(".datom_check_ref_current is a no-op on a no-gov conn", {
 
   # Tamper with conn$root to simulate a stale conn after a hypothetical
   # migration. Without gov, there is nothing to compare against, so the
-  # guard short-circuits and returns invisibly.
+  # location check is never reached.
   conn$root <- "tampered-bucket"
-  expect_silent(result <- .datom_check_ref_current(conn))
-  expect_true(result)
+  called <- 0L
+  local_mocked_bindings(.datom_check_location_agrees = function(...) {
+    called <<- called + 1L
+    invisible(TRUE)
+  })
+  expect_no_error(.datom_check_write_entry(conn, NULL))
+  expect_equal(called, 0L)
 })
 
 

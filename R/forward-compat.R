@@ -428,6 +428,13 @@
   # role; letting that message stand beats replacing it with a vaguer one.
   if (is.null(conn$path) || !nzchar(conn$path)) return(invisible(NULL))
 
+  # Writes go only where governance and the data repo agree (R3.6). Decided from
+  # the connection, so a connection with no governance -- and heal's merge
+  # finish, which passes a path-only one -- skips it and reads no storage. Here,
+  # in the one check every write route passes, rather than in each route: the
+  # check it replaces sat in two routes and missed the rest.
+  if (!is.null(conn$gov_root)) .datom_check_location_agrees(conn)
+
   read <- .datom_read_manifest(conn, "clone", operation = "write")
 
   # `ok = FALSE` is either an absent manifest -- a repo where nothing has been

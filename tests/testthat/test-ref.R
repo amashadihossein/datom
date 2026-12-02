@@ -764,7 +764,7 @@ test_that("developer: the config arriving in the migration pull is format-checke
                paste0("supports up to v", .datom_project_schema))
 })
 
-test_that("developer: errors when project.yaml still disagrees after pull", {
+test_that("developer: warns, not stops, when project.yaml still disagrees after pull (R3.6)", {
   dir <- withr::local_tempdir()
   datom_dir <- fs::path(dir, ".datom")
   fs::dir_create(datom_dir)
@@ -790,10 +790,18 @@ test_that("developer: errors when project.yaml still disagrees after pull", {
     .datom_git_pull = function(path, pat = NULL) invisible(NULL)
   )
 
-  expect_error(
-    .datom_resolve_data_location(store, role = "developer", project_name = "p", path = as.character(dir)),
-    "disagree after git pull"
+  # Until 0.3.0 this stopped. Connecting now warns, so the developer can
+  # connect and approve the change; every write stops until the two agree.
+  w <- expect_warning(
+    result <- suppressMessages(.datom_resolve_data_location(
+      store, role = "developer", project_name = "p", path = as.character(dir)
+    )),
+    class = "datom_location_disagrees_at_connect"
   )
+  expect_equal(result$root, "new-bucket")
+  msg <- conditionMessage(w)
+  expect_match(msg, "root: ref.json new-bucket, project.yaml stale-bucket", fixed = TRUE)
+  expect_match(msg, "datom_repo_set_data_store", fixed = TRUE)
 })
 
 test_that("warns (not errors) when ref.json is unreadable at conn time", {
@@ -813,104 +821,82 @@ test_that("warns (not errors) when ref.json is unreadable at conn time", {
 
 
 # =============================================================================
-# Phase 13: .datom_check_ref_current() (write-time guard)
+# .datom_check_location_agrees() (write-time check, R3.6)
 # =============================================================================
+#
+# Replaces .datom_check_ref_current(), which compared ref.json with the
+# connection only (root and prefix). These are its unit tests, rewritten: the
+# check now also compares project.yaml, over every field. The write routes are
+# tested end to end in test-location-agrees.R.
 
-test_that("skips check when no gov_root (legacy conn)", {
-  conn <- new_datom_conn(
-    project_name = "p", root = "b", region = "us-east-1",
-    client = NULL, role = "reader", backend = "local"
+agree_conn <- function(root = "data-bucket", prefix = "data/", region = "us-east-1",
+                       yaml_data = list(type = "s3", root = "data-bucket",
+                                        prefix = "data/", region = "us-east-1"),
+                       env = parent.frame()) {
+  dir <- withr::local_tempdir(.local_envir = env)
+  fs::dir_create(fs::path(dir, ".datom"))
+  yaml::write_yaml(list(project_name = "p", storage = list(data = yaml_data)),
+                   fs::path(dir, ".datom", "project.yaml"))
+  new_datom_conn(
+    project_name = "p", root = root, prefix = prefix, region = region,
+    client = NULL, path = as.character(dir), role = "developer",
+    gov_root = "gov-bucket", gov_prefix = "gov/", gov_region = "us-east-1",
+    gov_client = NULL, backend = "s3"
   )
-  expect_no_error(.datom_check_ref_current(conn))
+}
+
+agreeing_ref <- function(...) {
+  function(gov_conn, project_name = NULL) {
+    utils::modifyList(list(type = "s3", root = "data-bucket", prefix = "data/",
+                           region = "us-east-1"), list(...))
+  }
+}
+
+test_that("passes when ref.json, project.yaml and the connection agree", {
+  conn <- agree_conn()
+  local_mocked_bindings(.datom_resolve_ref = agreeing_ref())
+  expect_no_error(.datom_check_location_agrees(conn))
 })
 
-test_that("passes when ref matches conn location", {
-  conn <- new_datom_conn(
-    project_name = "p", root = "data-bucket", prefix = "data/",
-    region = "us-east-1", client = NULL, role = "reader",
-    gov_root = "gov-bucket", gov_prefix = "gov/", gov_region = "us-east-1",
-    gov_client = NULL, backend = "local"
-  )
-
-  local_mocked_bindings(
-    .datom_resolve_ref = function(gov_conn, project_name = NULL) list(root = "data-bucket", prefix = "data/", region = "us-east-1")
-  )
-
-  expect_no_error(.datom_check_ref_current(conn))
+test_that("stops when ref.json differs from the connection, naming the field", {
+  for (field in c("root", "prefix", "region", "endpoint")) {
+    moved <- switch(field, root = list(root = "new-bucket"), prefix = list(prefix = "new/"),
+                    region = list(region = "eu-west-1"),
+                    endpoint = list(endpoint = "https://minio.example.org"))
+    conn <- agree_conn(yaml_data = utils::modifyList(
+      list(type = "s3", root = "data-bucket", prefix = "data/", region = "us-east-1"), moved
+    ))
+    local_mocked_bindings(.datom_resolve_ref = do.call(agreeing_ref, moved))
+    err <- expect_error(.datom_check_location_agrees(conn),
+                        class = "datom_location_disagrees", info = field)
+    expect_match(conditionMessage(err), paste0(field, ": ref.json"), fixed = TRUE,
+                 info = field)
+  }
 })
 
-test_that("errors when ref root differs from conn root", {
-  conn <- new_datom_conn(
-    project_name = "p", root = "old-bucket", prefix = "data/",
-    region = "us-east-1", client = NULL, role = "reader",
-    gov_root = "gov-bucket", gov_prefix = "gov/", gov_region = "us-east-1",
-    gov_client = NULL, backend = "local"
-  )
-
-  local_mocked_bindings(
-    .datom_resolve_ref = function(gov_conn, project_name = NULL) list(root = "new-bucket", prefix = "data/", region = "us-east-1")
-  )
-
-  expect_error(
-    .datom_check_ref_current(conn),
-    "Data location changed"
-  )
+test_that("stops when project.yaml differs from ref.json and the connection", {
+  conn <- agree_conn(yaml_data = list(type = "s3", root = "data-bucket",
+                                      prefix = "other/", region = "us-east-1"))
+  local_mocked_bindings(.datom_resolve_ref = agreeing_ref())
+  err <- expect_error(.datom_check_location_agrees(conn),
+                      class = "datom_location_disagrees")
+  msg <- conditionMessage(err)
+  expect_match(msg, "prefix: ref.json data/, project.yaml other/", fixed = TRUE)
+  # Both ways out are named.
+  expect_match(msg, "datom_get_conn", fixed = TRUE)
+  expect_match(msg, "datom_repo_set_data_store", fixed = TRUE)
 })
 
-test_that("errors when ref prefix differs from conn prefix", {
-  conn <- new_datom_conn(
-    project_name = "p", root = "data-bucket", prefix = "old/",
-    region = "us-east-1", client = NULL, role = "reader",
-    gov_root = "gov-bucket", gov_prefix = "gov/", gov_region = "us-east-1",
-    gov_client = NULL, backend = "local"
-  )
-
-  local_mocked_bindings(
-    .datom_resolve_ref = function(gov_conn, project_name = NULL) list(root = "data-bucket", prefix = "new/", region = "us-east-1")
-  )
-
-  expect_error(
-    .datom_check_ref_current(conn),
-    "Data location changed"
-  )
-})
-
-test_that("errors on any ref failure at write time", {
-  conn <- new_datom_conn(
-    project_name = "p", root = "data-bucket", prefix = "data/",
-    region = "us-east-1", client = NULL, role = "reader",
-    gov_root = "gov-bucket", gov_prefix = "gov/", gov_region = "us-east-1",
-    gov_client = NULL, backend = "local"
-  )
-
-  local_mocked_bindings(
-    .datom_resolve_ref = function(gov_conn, project_name = NULL) cli::cli_abort("Network error")
-  )
-
-  expect_error(
-    .datom_check_ref_current(conn),
-    "Cannot write"
-  )
-})
-
-test_that("error message on write-time ref failure mentions orphaned data", {
-  conn <- new_datom_conn(
-    project_name = "p", root = "data-bucket", prefix = "data/",
-    region = "us-east-1", client = NULL, role = "reader",
-    gov_root = "gov-bucket", gov_prefix = "gov/", gov_region = "us-east-1",
-    gov_client = NULL, backend = "local"
-  )
-
+test_that("stops on any ref failure at write time, saying why", {
+  conn <- agree_conn()
   local_mocked_bindings(
     .datom_resolve_ref = function(gov_conn, project_name = NULL) cli::cli_abort("timeout")
   )
-
-  expect_error(
-    .datom_check_ref_current(conn),
-    "orphaning"
-  )
+  err <- expect_error(.datom_check_location_agrees(conn),
+                      class = "datom_location_unverified")
+  expect_match(conditionMessage(err), "Cannot write", fixed = TRUE)
+  expect_match(conditionMessage(err), "orphaning", fixed = TRUE)
 })
-
 
 # =============================================================================
 # A wrong project name on a gov-attached reader connection

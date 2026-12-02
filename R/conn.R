@@ -1441,6 +1441,7 @@ datom_get_conn <- function(path = NULL,
     effective_data_store <- .datom_data_component_for(store$data, ref_location)
     migrated <- !is_datom_store_s3_creds(store$data) &&
       !.datom_location_same(ref_location, .datom_location_record(store$data))
+    .datom_note_location_source(ref_location, store$data, project_name)
   }
 
   conn <- .datom_build_init_conn(
@@ -1518,6 +1519,7 @@ datom_get_conn <- function(path = NULL,
     effective_data_store <- .datom_data_component_for(store$data, ref_location)
     migrated <- !is_datom_store_s3_creds(store$data) &&
       !.datom_location_same(ref_location, .datom_location_record(store$data))
+    .datom_note_location_source(ref_location, store$data, project_name)
   }
 
   conn <- .datom_build_init_conn(

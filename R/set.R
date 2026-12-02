@@ -1190,9 +1190,6 @@ datom_write_set <- function(conn, members, tags = NULL, name = NULL,
   # Above all hashing and every local write, so a refusal leaves nothing behind.
   .datom_check_write_entry(conn, name)
 
-  # Write-time ref guard: ensure the data location has not moved.
-  .datom_check_ref_current(conn)
-
   # The caller's own paths, checked here rather than at the commit call, so every
   # refusal lands above the first hash and the first local write. After the gates
   # because the owned-path check needs the resolved set name.

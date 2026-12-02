@@ -47,8 +47,8 @@ A finding names its scenario.
 Requirements approved 2026-10-27 and amended through 2026-11-12. Design approved by the owner on
 2026-11-12 and amended on 2026-11-19 (design section 14, "Found while planning the tasks"). **Task
 list drafted 2026-11-19, reviewed twice the same day and three times on 2026-11-30 (below), and
-approved by the owner on 2026-11-30.** Tasks 1 and 2 done 2026-11-30 (their entries below); next:
-task 3, after the owner's go-ahead.
+approved by the owner on 2026-11-30.** Tasks 1, 2 and 3 done 2026-11-30 (their entries below); next:
+task 4, after the owner's go-ahead.
 
 ### Review of the task list, of `b1d5bea` (2026-11-19)
 
@@ -229,6 +229,18 @@ The same agent; both points of the fourth review found applied. Docs only.
       format check starts its clone at the old location; the two mismatch tests absorb the
       no-governance warning; the three connect-time address tests use an S3 `ref.json` and check
       the message text. None removed.
+    - **Checkpoint review** (Claude Code, of `97c1de6`, 2026-11-30): approved; the owner OK'd the
+      R3.4 amendment. **Decision F (owner):** no code for a project on an S3-compatible service
+      made before 0.3.0. Its `project.yaml` has no `endpoint` (0.2.0's `datom_init_repo()` took
+      none, checked at `1581240`), so after the upgrade a developer's store with the endpoint
+      stops at connect with "Store/config mismatch", naming the endpoint and both values. Rare in
+      the experimental phase; the way out is a line in `NEWS.md` (task 10) and R1.2: add
+      `endpoint: <url>` under `storage.data`, commit and push. This is a hand edit of
+      `project.yaml`, which datom otherwise avoids recommending; the command that writes the field,
+      `datom_repo_set_data_store()`, needs a connection, which the stop prevents. Two small points
+      went into task 3: the reader's "Data has been migrated" warning names every differing field
+      (it named only the root, so a move of the region or endpoint alone printed the same bucket
+      twice), and task 10 corrects NEWS's pointer to `endpoint` in `?datom_get_conn`.
   - `R/ref.R`: new `.datom_location_fields`, `.datom_location_record(store)` and
     `.datom_location_same(a, b)` (a missing field and an empty one equal, through
     `.datom_normalize_prefix()`). `.datom_create_ref()` builds `current` with the record builder;
@@ -331,8 +343,35 @@ The same agent; both points of the fourth review found applied. Docs only.
   - Acceptance: AC16's record half (the approved moves are task 3's), correctness property 13,
     correctness property 2 for a location from `ref.json`.
 
-- [ ] **3. Writes need governance and the data repo to agree; connecting warns; readers are told**
+- [x] **3. Writes need governance and the data repo to agree; connecting warns; readers are told**
   (R3.6, R3.7; decision 14; FM17, FM18; design section 6)
+  - **Done 2026-11-30.** Suite 6548 -> 6624 expectations, 0 failed, 0 skipped, 0 warnings.
+    Guards probed against `location-agrees`, `conn` and `ref`, with a control
+    (`research/task3_guard_probes.R`; commit message). Differences from the list below:
+    - Four condition classes: `datom_location_disagrees` (the write stop),
+      `datom_location_unverified` (`ref.json` unreadable at a write),
+      `datom_location_disagrees_at_connect` (the connect warning) and
+      `datom_location_from_governance` (the message). A small `.datom_conn_location()` turns a
+      connection into a location record for the comparer.
+    - The message for a location that is not standard AWS is shown at every connect that read
+      `ref.json`, a developer's as well as a reader's, as design section 6 has it ("at
+      `datom_get_conn()`").
+    - A failed pull at connect, after `ref.json` and `project.yaml` were seen to differ, still
+      stops: R3.6's loosening is about a disagreement, not about git being unreachable.
+    - The end-to-end field matrix (`test-location-agrees.R`, a governed local project from the new
+      `local_governed_project()`) covers root and prefix, each record the odd one out; region and
+      endpoint do not exist for a local folder, so their cases are the unit tests of
+      `.datom_check_location_agrees()` in `test-ref.R`. The moves of R5.9 that involve S3 (off
+      MinIO, S3 to a local folder, onto MinIO) are checked at the write check after the approve
+      command, since a full S3 write needs a fake S3 service; a local move carries a real write
+      through, as does a proper move (both records moved) with no approval.
+    - The reader's "Data has been migrated" warning names every differing field (task 2's
+      checkpoint review, point 1).
+    - Tests changed: `.datom_check_ref_current()`'s six unit tests in `test-ref.R` became four of
+      `.datom_check_location_agrees()` (the root and prefix cases joined a loop over the four
+      fields; the two unreadable-`ref.json` cases became one checking both texts); its no-gov test
+      in `test-conn.R` now checks that the entry check never reaches the location check; the two
+      stop-after-pull tests (`test-ref.R`, `test-conn.R`) expect the warning.
   - `R/ref.R`: new `.datom_check_location_agrees(conn)`: re-reads `ref.json` from governance
     storage and the clone's `project.yaml`, and stops when either disagrees with the connection, by
     `.datom_location_same()`, naming the locations, reconnecting, and
@@ -534,9 +573,12 @@ The same agent; both points of the fourth review found applied. Docs only.
   - `?datom_repo_set_data_store`: the approval of R3.6, and the replacement as a set. The help of
     each command that raises the floor says so, and of each command that commits or pushes that it
     checks it.
-  - `NEWS.md`, in R6.4's order: the four breaking changes with what to do instead; the writer floor,
-    with R3.8's table in a sentence each; the credential function, the endpoint on the store, the
-    agreement check before writes.
+  - `NEWS.md`, in R6.4's order: the four breaking changes with what to do instead, and under them
+    one line for an S3-compatible project made before 0.3.0 (decision F: add `endpoint: <url>`
+    under `storage.data` in `.datom/project.yaml`, then commit and push); the writer floor, with
+    R3.8's table in a sentence each; the credential function, the endpoint on the store, the
+    agreement check before writes. The #155 entry's pointer "`endpoint` in `?datom_get_conn`"
+    becomes `?datom_store_s3`, where the argument has been since task 1.
   - `dev/engineering-notes.md`: the credential case added to "Two ways a condition's class silently
     disappears", and the note beside the writer floor (R6.7). `.github/copilot-instructions.md`: the
     line in "Don'ts" (R6.6, decision 15), and the three places that now contradict it: "No for loops

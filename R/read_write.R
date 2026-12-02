@@ -1390,8 +1390,6 @@ datom_write <- function(conn,
     ))
   }
 
-  # 0. Write-time ref guard: ensure data location hasn't changed
-  .datom_check_ref_current(conn)
 
   # 1. Canonical content hash: data_sha (the storage address). The
   #    all-offenders abort fires here -- before any git/storage/manifest

@@ -398,11 +398,14 @@
     .datom_follow_ref_in_clone(store, path, ref_location)
   } else if (!is_datom_store_s3_creds(store$data) &&
              !.datom_location_same(ref_location, .datom_location_record(store$data))) {
-    # Reader: the connection follows ref.json; say the store is out of date.
-    store_root <- .datom_store_root(store$data)
+    # Reader: the connection follows ref.json; say the store is out of date,
+    # naming every field that moved (a move of the region or endpoint alone
+    # leaves the bucket the same, so naming only the bucket said nothing).
+    diff <- .datom_location_diff(ref_location, .datom_location_record(store$data),
+                                 c("ref.json", "your store"))
     cli::cli_warn(c(
       "Data has been migrated to a new location.",
-      "i" = "ref.json points to {.val {ref_location$root}} but your store has {.val {store_root}}.",
+      stats::setNames(diff, rep("i", length(diff))),
       "i" = "Update your store config to stop this warning."
     ))
   }
@@ -508,12 +511,22 @@
   if (is.null(after) || .datom_location_same(ref_location, after)) {
     return(invisible(NULL))
   }
+  # Connecting warns rather than stops (R3.6, a deliberate loosening the owner
+  # accepted on 2026-11-11), so the developer can connect and approve the change:
+  # reads change nothing, and every write stops until the two agree.
   diff <- .datom_location_diff(ref_location, after, c("ref.json", "project.yaml"))
-  cli::cli_abort(c(
-    "ref.json and project.yaml disagree after git pull.",
-    stats::setNames(diff, rep("x", length(diff))),
-    "i" = "This may indicate a conflict. Resolve manually."
-  ))
+  cli::cli_warn(
+    c(
+      "ref.json and project.yaml name different data locations, even after git pull.",
+      stats::setNames(diff, rep("x", length(diff))),
+      "i" = "This connection uses ref.json's location; writes stop until \\
+             {.file project.yaml} agrees.",
+      "i" = "If the change is expected, approve it once with \\
+             {.code datom_repo_set_data_store(conn, <store for the new location>)}."
+    ),
+    class = "datom_location_disagrees_at_connect"
+  )
+  invisible(NULL)
 }
 
 
@@ -587,23 +600,51 @@
 }
 
 
-#' Check ref.json Matches Connection (Write-Time Guard)
-#'
-#' Re-resolves `ref.json` from the governance store and compares against the
-#' current connection's data location. Errors if they disagree, preventing
-#' writes to the wrong location after a migration.
+#' The Data Location a Connection Uses, as a Location Record
 #'
 #' @param conn A `datom_conn` object.
-#' @return Invisible TRUE if current, or skips silently if no governance fields.
+#' @return A location record (see [.datom_location_normalize()]).
 #' @keywords internal
-.datom_check_ref_current <- function(conn) {
-  # No governance fields -> legacy conn, skip
-  if (is.null(conn$gov_root)) return(invisible(TRUE))
+.datom_conn_location <- function(conn) {
+  .datom_location_normalize(list(
+    type     = conn$backend %||% "s3",
+    root     = conn$root,
+    prefix   = conn$prefix,
+    region   = conn$region,
+    endpoint = conn$endpoint
+  ))
+}
 
-  gov_conn <- .datom_conn_for(conn, "gov")
 
+#' Writes Go Only Where Governance and the Data Repo Agree (Write-Time Check)
+#'
+#' Before any write changes anything (R3.6, decision 14), with governance
+#' attached: re-reads `ref.json` from governance storage and the clone's
+#' `.datom/project.yaml`, and stops unless both name the connection's location,
+#' every field compared (bucket or folder, prefix, region, endpoint). So a change
+#' made to `ref.json` alone cannot send a developer's data elsewhere: it also
+#' takes a pushed commit to the data repo.
+#'
+#' The stop names the differing fields and two ways out: reconnect with
+#' [datom_get_conn()], which follows `ref.json` and pulls the data repo (a proper
+#' move updates `project.yaml` there too); or, if `ref.json` changed alone and
+#' the change is expected, approve it once with [datom_repo_set_data_store()].
+#'
+#' Stops too when `ref.json` cannot be read, as the check it replaces did: a
+#' connection that fell back to the store's own location, or to the governance
+#' clone, can read but not write.
+#'
+#' Called from [.datom_check_write_entry()] for a connection with governance
+#' (`conn$gov_root`), so every write route passes through it. Replaces
+#' `.datom_check_ref_current()`, which compared `ref.json` with the connection
+#' only, and only on `datom_write()` with data and on `datom_write_set()`.
+#'
+#' @param conn A developer `datom_conn` with governance attached.
+#' @return Invisibly `TRUE`.
+#' @keywords internal
+.datom_check_location_agrees <- function(conn) {
   ref_location <- tryCatch(
-    .datom_resolve_ref(gov_conn, conn$project_name),
+    .datom_resolve_ref(.datom_conn_for(conn, "gov"), conn$project_name),
     error = function(e) {
       cli::cli_abort(
         c(
@@ -612,20 +653,84 @@
           "i" = "Writing without a verified data location risks orphaning data.",
           "i" = "Check governance store connectivity and retry."
         ),
-        parent = e
+        parent = e,
+        class = "datom_location_unverified"
       )
     }
   )
 
-  if (!identical(ref_location$root, conn$root) ||
-      !identical(ref_location$prefix %||% NULL, conn$prefix %||% NULL)) {
-    cli::cli_abort(c(
-      "Data location changed since connection was created.",
-      "x" = "ref.json: root={.val {ref_location$root}}, prefix={.val {ref_location$prefix}}",
-      "x" = "conn: root={.val {conn$root}}, prefix={.val {conn$prefix}}",
-      "i" = "Run {.fn datom_pull} to refresh your gov clone, then rebuild your connection with {.fn datom_get_conn}."
-    ))
+  conn_location <- .datom_conn_location(conn)
+  yaml_path <- fs::path(conn$path, ".datom", "project.yaml")
+  recorded <- if (fs::file_exists(yaml_path)) {
+    yaml::read_yaml(yaml_path)$storage$data
   }
 
-  invisible(TRUE)
+  diffs <- .datom_location_diff(ref_location, conn_location,
+                                c("ref.json", "connection"))
+  if (!is.null(recorded)) {
+    diffs <- c(diffs, .datom_location_diff(ref_location, recorded,
+                                           c("ref.json", "project.yaml")))
+  }
+  if (length(diffs) == 0L) return(invisible(TRUE))
+
+  cli::cli_abort(
+    c(
+      "Cannot write: governance's {.file ref.json}, {.file project.yaml} and \\
+       this connection do not name the same data location.",
+      stats::setNames(diffs, rep("x", length(diffs))),
+      "i" = "Nothing was changed.",
+      "i" = "If the data moved, reconnect with {.fn datom_get_conn}: it pulls \\
+             the data repo, and a move updates {.file project.yaml} there too.",
+      "i" = "If {.file ref.json} changed alone and the change is expected, \\
+             approve it once with \\
+             {.code datom_repo_set_data_store(conn, <store for the new location>)}."
+    ),
+    class = "datom_location_disagrees"
+  )
+}
+
+
+#' Say Where the Data Comes From When Governance Chose Somewhere Unusual
+#'
+#' R3.7, decision 14: at [datom_get_conn()], when the location came from
+#' `ref.json` and is anything but standard AWS S3 (an endpoint, a local folder,
+#' or any backend added later), a message says where the data comes from and
+#' that governance set it. Written as "everything but standard AWS", so a new
+#' backend is covered with no list to keep. No message when the caller's own
+#' store names that location: they chose it.
+#'
+#' Visibility, not enforcement: readers have no second record, so a forged
+#' `ref.json` can still feed them forged data.
+#'
+#' @param ref_location The location record `ref.json` gave.
+#' @param store_data The store's data component.
+#' @param project_name For the message.
+#' @return Invisibly `NULL`.
+#' @keywords internal
+.datom_note_location_source <- function(ref_location, store_data, project_name) {
+  standard_aws <- identical(ref_location$type, "s3") && is.null(ref_location$endpoint)
+  if (standard_aws) return(invisible(NULL))
+  if (!is_datom_store_s3_creds(store_data) &&
+      .datom_location_same(ref_location, .datom_location_record(store_data))) {
+    return(invisible(NULL))
+  }
+  root <- ref_location$root
+  where <- if (identical(ref_location$type, "local")) {
+    cli::format_inline("the local folder {.path {root}}")
+  } else if (!is.null(ref_location$endpoint)) {
+    endpoint <- ref_location$endpoint
+    cli::format_inline("bucket {.val {root}} at {.url {endpoint}}")
+  } else {
+    type <- ref_location$type
+    cli::format_inline("{.val {root}} ({type})")
+  }
+  cli::cli_inform(
+    c(
+      "i" = "Data for {.val {project_name}} comes from {where}, not standard \\
+             AWS S3.",
+      " " = "Governance set this location in {.file ref.json}."
+    ),
+    class = "datom_location_from_governance"
+  )
+  invisible(NULL)
 }

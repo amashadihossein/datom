@@ -35,7 +35,9 @@ merge check and made it skip a file that does not parse; R3.8 and R5.10 changed.
 day, `design.md`, section 14) corrected what released builds do once the floor rises: R3.8 gains a
 table of them, and FM19 and R6.4 changed. Its two proposals to simplify the design were set aside,
 so nothing else changed. Amended on 2026-11-30 after task 1's checkpoint review: R3.4's refusals
-name the way out that works for where the location came from.
+name the way out that works for where the location came from (the owner's ok given at task 2's
+checkpoint). Amended the same day after task 2's checkpoint review: R1.2 says what an
+S3-compatible project made before 0.3.0 needs (decision F, `tasks.md`).
 **Test baseline**: 6354 expectations, 0 failed, 0 skipped (`devtools::test()` on this branch after
 merging `dev` at `c539516`, 2026-11-10; 5142 on `347a403` before #155).
 **Reference contract**: datom-py's `.kiro/specs/s3-reader/requirements.md`, R3. Where R differs, the
@@ -100,6 +102,12 @@ handed in is specific to paws.
    - a region with no standard AWS address, such as `cn-north-1`, needs `endpoint =` (decision 10);
    - `endpoint_url` in `~/.aws/config` is ignored: requests go to standard AWS and fail there
      (unknown key, no such bucket). datom never reads that file, so it cannot warn.
+
+   A project on an S3-compatible service made before 0.3.0 has no `endpoint` in its
+   `project.yaml` (0.2.0's `datom_init_repo()` took none), so a developer's store with the
+   endpoint stops at connect with "Store/config mismatch", naming the endpoint: add
+   `endpoint: <url>` under `storage.data` in `.datom/project.yaml`, then commit and push. No code
+   handles this case (decision F, owner, 2026-11-30).
 3. `datom_store_s3_creds()` (the credentials-only component used with governance) gets the same
    `credentials` argument and the same either/or rule (decision 5), so single sign-on readers keep
    the governance lookup of where the data lives. It gets **no** `endpoint`: everything about the
