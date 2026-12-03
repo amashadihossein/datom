@@ -156,6 +156,10 @@ datom_storage_delete_prefix <- function(conn, prefix_key = NULL) {
   from_backend <- from_conn$backend
   to_backend   <- to_conn$backend
 
+  # Each S3 side's client before the handler, so a failure to get one reaches
+  # the caller as itself rather than as "Failed to copy object".
+  from_client <- if (from_backend == "s3") .datom_s3_get_client(from_conn)
+  to_client   <- if (to_backend == "s3") .datom_s3_get_client(to_conn)
   tryCatch(
     {
       if (from_backend == "local" && to_backend == "local") {
@@ -169,7 +173,7 @@ datom_storage_delete_prefix <- function(conn, prefix_key = NULL) {
         src_path <- .datom_local_path(from_conn, rel_key)
         body     <- readBin(src_path, what = "raw", n = fs::file_size(src_path))
         dest_key <- .datom_build_storage_key(to_conn$prefix, rel_key)
-        to_conn$client$put_object(
+        to_client$put_object(
           Bucket = to_conn$root,
           Key    = dest_key,
           Body   = body
@@ -178,7 +182,7 @@ datom_storage_delete_prefix <- function(conn, prefix_key = NULL) {
 
       } else if (from_backend == "s3" && to_backend == "local") {
         src_key   <- .datom_build_storage_key(from_conn$prefix, rel_key)
-        resp      <- from_conn$client$get_object(
+        resp      <- from_client$get_object(
           Bucket = from_conn$root,
           Key    = src_key
         )
@@ -189,12 +193,12 @@ datom_storage_delete_prefix <- function(conn, prefix_key = NULL) {
 
       } else if (from_backend == "s3" && to_backend == "s3") {
         src_key  <- .datom_build_storage_key(from_conn$prefix, rel_key)
-        resp     <- from_conn$client$get_object(
+        resp     <- from_client$get_object(
           Bucket = from_conn$root,
           Key    = src_key
         )
         dest_key <- .datom_build_storage_key(to_conn$prefix, rel_key)
-        to_conn$client$put_object(
+        to_client$put_object(
           Bucket = to_conn$root,
           Key    = dest_key,
           Body   = resp$Body
@@ -343,7 +347,7 @@ datom_storage_copy <- function(from_conn, to_conn) {
 .datom_storage_byte_size <- function(conn, rel_key) {
   if (conn$backend == "s3") {
     full_key <- .datom_build_storage_key(conn$prefix, rel_key)
-    resp <- conn$client$head_object(Bucket = conn$root, Key = full_key)
+    resp <- .datom_s3_get_client(conn)$head_object(Bucket = conn$root, Key = full_key)
     as.numeric(resp$ContentLength)
   } else {
     path <- .datom_local_path(conn, rel_key)
@@ -364,7 +368,7 @@ datom_storage_copy <- function(from_conn, to_conn) {
 .datom_storage_content_hash <- function(conn, rel_key) {
   if (conn$backend == "s3") {
     full_key <- .datom_build_storage_key(conn$prefix, rel_key)
-    resp <- conn$client$get_object(Bucket = conn$root, Key = full_key)
+    resp <- .datom_s3_get_client(conn)$get_object(Bucket = conn$root, Key = full_key)
     digest::digest(resp$Body, algo = "sha256", serialize = FALSE)
   } else {
     path <- as.character(.datom_local_path(conn, rel_key))

@@ -544,12 +544,15 @@
   backend <- conn$backend %||% "s3"
 
   if (backend == "s3") {
-    # Skip if client is NULL or not a real paws client
-    if (is.null(conn$client) || !is.function(conn$client$head_bucket)) {
+    # The client before the handler, so a failure to get one is not read as
+    # a network error and turned into a warning. Skipped only for a client
+    # that is not a paws client (the tests' fakes).
+    client <- .datom_s3_get_client(conn)
+    if (is.null(client) || !is.function(client$head_bucket)) {
       return(invisible(TRUE))
     }
     tryCatch({
-      conn$client$head_bucket(Bucket = conn$root)
+      client$head_bucket(Bucket = conn$root)
     }, error = function(e) {
       msg <- conditionMessage(e)
       if (grepl("403|Forbidden|AccessDenied", msg)) {

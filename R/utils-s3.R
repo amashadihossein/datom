@@ -202,9 +202,10 @@
   full_key <- .datom_build_storage_key(conn$prefix, s3_key)
   body <- readBin(local_path, what = "raw", n = fs::file_size(local_path))
 
+  client <- .datom_s3_get_client(conn)
   tryCatch(
     {
-      conn$client$put_object(
+      client$put_object(
         Bucket = conn$root,
         Key = full_key,
         Body = body
@@ -273,9 +274,10 @@
   }
   checksum <- jsonlite::base64_enc(digest_raw)
 
+  client <- .datom_s3_get_client(conn)
   tryCatch(
     {
-      conn$client$put_object(
+      client$put_object(
         Bucket = conn$root,
         Key = full_key,
         Body = body,
@@ -329,8 +331,9 @@
 .datom_s3_object_sha256 <- function(conn, s3_key) {
   full_key <- .datom_build_storage_key(conn$prefix, s3_key)
 
+  client <- .datom_s3_get_client(conn)
   head <- tryCatch(
-    conn$client$head_object(
+    client$head_object(
       Bucket = conn$root,
       Key = full_key,
       ChecksumMode = "ENABLED"
@@ -352,7 +355,7 @@
   if (!is.null(stored)) return(stored)
 
   resp <- tryCatch(
-    conn$client$get_object(Bucket = conn$root, Key = full_key),
+    client$get_object(Bucket = conn$root, Key = full_key),
     error = function(e) {
       cli::cli_abort(
         c(
@@ -415,9 +418,10 @@
   full_key <- .datom_build_storage_key(conn$prefix, s3_key)
   fs::dir_create(fs::path_dir(local_path))
 
+  client <- .datom_s3_get_client(conn)
   tryCatch(
     {
-      resp <- conn$client$get_object(
+      resp <- client$get_object(
         Bucket = conn$root,
         Key = full_key
       )
@@ -452,9 +456,10 @@
 .datom_s3_exists <- function(conn, s3_key) {
   full_key <- .datom_build_storage_key(conn$prefix, s3_key)
 
+  client <- .datom_s3_get_client(conn)
   tryCatch(
     {
-      conn$client$head_object(
+      client$head_object(
         Bucket = conn$root,
         Key = full_key
       )
@@ -492,8 +497,9 @@
 .datom_s3_read_json <- function(conn, s3_key) {
   full_key <- .datom_build_storage_key(conn$prefix, s3_key)
 
+  client <- .datom_s3_get_client(conn)
   resp <- tryCatch(
-    conn$client$get_object(
+    client$get_object(
       Bucket = conn$root,
       Key = full_key
     ),
@@ -544,9 +550,10 @@
     jsonlite::toJSON(data, auto_unbox = TRUE, pretty = TRUE)
   )
 
+  client <- .datom_s3_get_client(conn)
   tryCatch(
     {
-      conn$client$put_object(
+      client$put_object(
         Bucket = conn$root,
         Key = full_key,
         Body = json_raw,
@@ -593,13 +600,14 @@
     if (!endsWith(full_prefix, "/")) full_prefix <- paste0(full_prefix, "/")
   }
 
+  client <- .datom_s3_get_client(conn)
   all_keys <- character()
   continuation <- NULL
 
   repeat {
     args <- list(Bucket = conn$root, Prefix = full_prefix, MaxKeys = 1000L)
     if (!is.null(continuation)) args$ContinuationToken <- continuation
-    resp <- do.call(conn$client$list_objects_v2, args)
+    resp <- do.call(client$list_objects_v2, args)
     keys <- purrr::map_chr(resp$Contents %||% list(), "Key")
     all_keys <- c(all_keys, keys)
     if (!isTRUE(resp$IsTruncated)) break
@@ -610,7 +618,7 @@
 
   batches <- split(all_keys, ceiling(seq_along(all_keys) / 1000))
   for (batch in batches) {
-    conn$client$delete_objects(
+    client$delete_objects(
       Bucket = conn$root,
       Delete = list(
         Objects = purrr::map(batch, ~ list(Key = .x)),
@@ -644,13 +652,14 @@
   # helpers via gov-conn (where `prefix` arg already lives under
   # `datom/`), we keep keys as-is (full_key form). Callers strip as needed.
 
+  client <- .datom_s3_get_client(conn)
   all_keys <- character()
   continuation <- NULL
 
   repeat {
     args <- list(Bucket = conn$root, Prefix = full_prefix, MaxKeys = 1000L)
     if (!is.null(continuation)) args$ContinuationToken <- continuation
-    resp <- do.call(conn$client$list_objects_v2, args)
+    resp <- do.call(client$list_objects_v2, args)
     keys <- purrr::map_chr(resp$Contents %||% list(), "Key")
     all_keys <- c(all_keys, keys)
     if (!isTRUE(resp$IsTruncated)) break

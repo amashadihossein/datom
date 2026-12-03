@@ -47,8 +47,8 @@ A finding names its scenario.
 Requirements approved 2026-10-27 and amended through 2026-11-12. Design approved by the owner on
 2026-11-12 and amended on 2026-11-19 (design section 14, "Found while planning the tasks"). **Task
 list drafted 2026-11-19, reviewed twice the same day and three times on 2026-11-30 (below), and
-approved by the owner on 2026-11-30.** Tasks 1, 2 and 3 done 2026-11-30, tasks 4 and 5 on 2026-12-01 (their
-entries below); next: task 6, after the owner's go-ahead.
+approved by the owner on 2026-11-30.** Tasks 1, 2 and 3 done 2026-11-30, tasks 4 and 5 on 2026-12-01, task 6 on
+2026-12-02 (their entries below); next: task 7, after the owner's go-ahead.
 
 ### Deferred: telling the user to run git (#143)
 
@@ -509,7 +509,19 @@ The same agent; both points of the fourth review found applied. Docs only.
     its place after the merge check, its tolerance of a file that does not parse.
   - Acceptance: AC15 for writes, correctness property 14.
 
-- [ ] **6. One way to get an S3 client** (decision 1; FM5; design sections 1, 3 and 5's mechanism 2)
+- [x] **6. One way to get an S3 client** (decision 1; FM5; design sections 1, 3 and 5's mechanism 2)
+  - **Done 2026-12-02.** Suite 6744 -> 6770 expectations, 0 failed, 0 skipped, 0 warnings.
+    Guards probed against `credentials`, with a control (`research/task6_guard_probes.R`; commit
+    message). Differences from the list below:
+    - The tests are in a new file, `tests/testthat/test-credentials.R`, beside the new
+      `R/credentials.R`. The source test's walker is tested too, on each spelling of a direct read
+      (`$`, `[[`, inside a nested function, in an argument default), so a walker that silently
+      finds nothing cannot pass.
+    - The line count was 18, not 19: 11 in `R/utils-s3.R`, 5 in `R/storage.R`, 2 in `R/ref.R`.
+      `R/conn.R`'s one read is inside `.datom_conn_for()`, which is allowed.
+    - The order tests match the error class with `inherit = FALSE`. A handler that rewords a
+      failure keeps it as the new error's parent, and testthat matches a parent's class by
+      default, so without it the probe that moves the client inside a handler stayed green.
   - `R/credentials.R` (new file): `.datom_s3_get_client(conn)`. In this task it returns
     `conn$client` (keys form, and the tests' fake clients); task 7 adds the function form. Nothing
     changes for users.
