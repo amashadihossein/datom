@@ -465,8 +465,7 @@ That holds for builds from 0.3.0 on; what older builds still do is in R3.8's tab
   - **a write that stops after step 2 and before its commit** leaves the floor edit uncommitted.
     Every pull, right after its merge check and before its fetch, runs
     `.datom_reset_floor_leftover()`, which restores `project.yaml` from
-    HEAD when its only difference is `min_writer_version` raised to the constant, which is certain
-    to be datom's own leftover; any other difference is left alone. It is its own step, not part of
+    HEAD when its only difference is `min_writer_version` raised to the constant, which is almost always datom's own leftover (a user can make the same edit by hand, so the reset says so with a message, task 5's review); any other difference is left alone. It is its own step, not part of
     heal's reset of unfinished artifact work: that list (`.datom_unfinished_files()`) is read by four
     callers as artifacts' files, and `.datom_unfinished_owners()` would report `project.yaml` as an
     artifact named `.datom` (review 7). After the merge check, because nothing may touch the clone

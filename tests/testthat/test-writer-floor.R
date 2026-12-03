@@ -409,9 +409,10 @@ test_that(".datom_reset_floor_leftover() puts back only the floor raised by this
     if (!is.null(extra)) cfg$project_description <- extra
     yaml::write_yaml(.datom_floor_raised(cfg), yaml_path)
   }
-  # The floor raised and nothing else: put back, staged or not.
+  # The floor raised and nothing else: put back, staged or not, and said.
   raise()
-  expect_true(.datom_reset_floor_leftover(fx$repo))
+  expect_message(expect_true(.datom_reset_floor_leftover(fx$repo)),
+                 class = "datom_floor_leftover_reset")
   expect_identical(readLines(yaml_path), head_bytes)
   raise()
   git2r::add(git2r::repository(fx$repo), ".datom/project.yaml")
@@ -421,7 +422,7 @@ test_that(".datom_reset_floor_leftover() puts back only the floor raised by this
   # Any other difference as well: left alone.
   raise("Edited by hand")
   edited <- readLines(yaml_path)
-  expect_false(.datom_reset_floor_leftover(fx$repo))
+  expect_no_message(expect_false(.datom_reset_floor_leftover(fx$repo)))
   expect_identical(readLines(yaml_path), edited)
   writeLines(head_bytes, yaml_path)
   # A floor other than this build's: left alone.

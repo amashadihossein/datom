@@ -309,7 +309,9 @@
 #' would block the next pull, and the re-run would find the floor already
 #' raised and never commit it. So every pull, right after its merge check,
 #' restores the file from HEAD when the only difference is the floor raised by
-#' this build's rule; that edit can only be datom's own.
+#' this build's rule, and says so (class `datom_floor_leftover_reset`). That
+#' edit is almost always datom's own, but a user can make the same one by hand,
+#' so the reset is never silent.
 #'
 #' Does nothing otherwise, and never errors: when HEAD has no copy, when either
 #' copy does not parse, when the file has any other difference, or when its
@@ -340,6 +342,14 @@
     rel %in% unlist(st$unstaged, use.names = FALSE)
   if (in_both) return(invisible(FALSE))
   .datom_restore_files(path, rel)
+  floor <- .datom_min_writer_version
+  cli::cli_inform(
+    c("i" = "Put {.file .datom/project.yaml} back to its last commit: its only \
+             change was the writer floor, raised to \
+             {floor} and never committed. The next \
+             {.fn datom_write} commits the floor itself."),
+    class = "datom_floor_leftover_reset"
+  )
   invisible(TRUE)
 }
 

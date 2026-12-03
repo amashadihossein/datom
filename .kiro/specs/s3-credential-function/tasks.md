@@ -483,6 +483,11 @@ The same agent; both points of the fourth review found applied. Docs only.
     - After the break, `datom_repo_set_data_store()` raises the floor in its own commit, as task 4
       made it; `datom_repo_commit()` and `datom_pull()` put the leftover back. None of the three
       touches the stopped write's other files.
+    - **Checkpoint review** (Claude Code, of `5b86b11`, 2026-12-01): approved. One edge case: a
+      user can make the same floor edit by hand, uncommitted, and the next pull puts it back.
+      Owner chose to say so (option a): the reset now gives a message, class
+      `datom_floor_leftover_reset`, with no git instruction; tested, and probed against
+      `writer-floor` (removing the message reddens the reset's unit test). Suite 6742 -> 6744.
   - `R/forward-compat.R`: new `.datom_write_floor_local(conn)` and
     `.datom_reset_floor_leftover(path)`.
   - `R/read_write.R`, `R/set.R`: `datom_write()` and `datom_write_set()` call

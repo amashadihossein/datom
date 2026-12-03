@@ -19,7 +19,9 @@ A write that stops after it raised the floor in the clone
 would block the next pull, and the re-run would find the floor already
 raised and never commit it. So every pull, right after its merge check,
 restores the file from HEAD when the only difference is the floor raised by
-this build's rule; that edit can only be datom's own.
+this build's rule, and says so (class \code{datom_floor_leftover_reset}). That
+edit is almost always datom's own, but a user can make the same one by hand,
+so the reset is never silent.
 }
 \details{
 Does nothing otherwise, and never errors: when HEAD has no copy, when either
