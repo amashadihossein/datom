@@ -284,13 +284,25 @@ test_that("an expiration as POSIXct or an ISO-8601 string with a time zone is re
   got <- .datom_check_cred_result(c(cr_ok, list(session_token = "tok")))
   expect_identical(got$session_token, "tok")
 })
+test_that("a field is read only under its exact name, never a partial match", {
+  got <- .datom_check_cred_result(c(cr_ok, list(session_token_v2 = "not-a-token",
+                                                expiration_at = "nonsense")))
+  expect_null(got$session_token)
+  expect_null(got$expiration)
+})
 test_that("an error from the function becomes datom_credentials_failed, the original as its parent", {
   boom <- function() stop("sso session expired")
   err <- expect_error(.datom_cred_call(boom), class = "datom_credentials_failed")
   expect_s3_class(err, "datom_credentials_error")
   expect_identical(conditionMessage(err$parent), "sso session expired")
-  expect_match(cli::ansi_strip(rlang::cnd_header(err)), "credential function")
-  expect_false(grepl("sso session", cli::ansi_strip(rlang::cnd_header(err)), fixed = TRUE))
+  # The message without its cause: R itself appends the parent's text.
+  own <- gsub("\\s+", " ", cli::ansi_strip(rlang::cnd_message(err, inherit = FALSE)))
+  expect_match(own, "The credential function failed.", fixed = TRUE)
+  expect_match(own, "log in again (for example `aws sso login`) and re-run the command",
+               fixed = TRUE)
+  expect_match(own, "a re-run finishes whatever this one left unfinished", fixed = TRUE)
+  expect_false(grepl("sso session expired", own, fixed = TRUE))
+  expect_false(grepl("git", own, fixed = TRUE))
   # An unusable result is refused at the same call.
   expect_error(.datom_cred_call(function() list(access_key = "A")),
                class = "datom_credentials_invalid")
@@ -440,6 +452,26 @@ test_that("a store rebuilt at ref.json's location keeps the store's id and funct
     expect_null(rebuilt$access_key)
   }
   expect_identical(f$calls(), 0L)
+})
+test_that("a function-form connection rebuilt at ref.json's location builds its client there (DD1)", {
+  f <- cr_fn()
+  built <- list()
+  cr_fake_clients()
+  local_mocked_bindings(
+    .datom_s3_client = function(access_key, secret_key, region = "us-east-1",
+                                endpoint = NULL, session_token = NULL) {
+      built[[length(built) + 1L]] <<- list(region = region, endpoint = endpoint)
+      list(head_object = function(...) list())
+    }
+  )
+  ref_location <- list(type = "s3", root = "moved", prefix = "p/", region = "eu-north-1",
+                       endpoint = "https://moved.example.org")
+  store <- cr_store(f$fn)
+  conn <- cr_conn(.datom_data_component_for(store, ref_location))
+  .datom_s3_get_client(conn)
+  expect_identical(built, list(list(region = "eu-north-1",
+                                    endpoint = "https://moved.example.org")))
+  expect_identical(f$calls(), 1L)
 })
 test_that("the README snippet shows credentials = <your function> for a function-built store", {
   expect_identical(

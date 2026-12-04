@@ -573,6 +573,15 @@ The same agent; both points of the fourth review found applied. Docs only.
     - The fresh-process test runs `pkgload::load_all()` when the package under test is a dev
       package, else `loadNamespace("datom")` through the inherited library paths, and first asserts
       that the loaded `datom_store_s3()` has `credentials`.
+    - **Checkpoint review** (Claude Code, of `0bccafb`, 2026-12-03): approved, with three points, all
+      verified and taken in their own commit. (1) The failure message now has design section 5's
+      wording: "The credential function failed.", then log in again (for example `aws sso login`)
+      and re-run, a re-run finishing whatever this one left unfinished; the test pins it, without
+      the cause's text and without git. (2) `.datom_check_cred_result()` reads every field with
+      `[[`, since `$` matches a partial name on a list (`session_token_v2` was taken as the token);
+      a test, probed for both fields. (3) A function-form connection rebuilt at `ref.json`'s
+      location builds its client at `ref.json`'s region and endpoint (DD1). Suite 6952 -> 6959.
+      The review's reminder: task 8 carries the purity-audit flag, raised at its checkpoint.
   - `R/credentials.R`: `.datom_cred_registry`, `.datom_cred_new_id()`, `.datom_cred_keys()`,
     `.datom_cred_call()`, `.datom_check_cred_result()`; `.datom_s3_get_client()` gains the function
     form (renew when 15 minutes or less are left, build a client per request from `conn$region` and

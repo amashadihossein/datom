@@ -101,8 +101,10 @@
   if (inherits(result, "error")) {
     cli::cli_abort(
       c(
-        "The credential function given to the store failed.",
-        "i" = "Log in again, then re-run the command."
+        "The credential function failed.",
+        "i" = "If you use single sign-on, log in again (for example \\
+               {.code aws sso login}) and re-run the command; a re-run \\
+               finishes whatever this one left unfinished."
       ),
       class = c("datom_credentials_failed", "datom_credentials_error"),
       parent = result
@@ -152,17 +154,19 @@
       refuse(paste0("{.field ", field, "} is not a single non-empty string."))
     }
   }
-  if (!is.null(x$session_token) && !single_string(x$session_token)) {
+  # `[[` rather than `$` for every field: `$` matches a partial name on a
+  # list, so a field named `session_token_v2` would be taken as the token.
+  if (!is.null(x[["session_token"]]) && !single_string(x[["session_token"]])) {
     refuse("{.field session_token} is not a single non-empty string.")
   }
-  expiration <- .datom_cred_expiration(x$expiration, refuse)
+  expiration <- .datom_cred_expiration(x[["expiration"]], refuse)
   if (!is.null(expiration) && expiration <= Sys.time()) {
     refuse("{.field expiration} is in the past: the credentials have already expired.")
   }
   list(
-    access_key = x$access_key,
-    secret_key = x$secret_key,
-    session_token = x$session_token,
+    access_key = x[["access_key"]],
+    secret_key = x[["secret_key"]],
+    session_token = x[["session_token"]],
     expiration = expiration
   )
 }
