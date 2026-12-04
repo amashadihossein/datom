@@ -798,8 +798,14 @@ datom_store_s3 <- function(bucket,
                            secret_key,
                            session_token = NULL,
                            validate = TRUE,
-                           endpoint = NULL) {
-
+                           endpoint = NULL,
+                           credentials = NULL) {
+  # --- Either a function or keys ----------------------------------------------
+  .datom_check_cred_form(
+    credentials,
+    keys_given = !missing(access_key) || !missing(secret_key) || !is.null(session_token),
+    fn = "datom_store_s3"
+  )
 
   # --- Structural validation --------------------------------------------------
   if (!is.character(bucket) || length(bucket) != 1L ||
@@ -817,24 +823,7 @@ datom_store_s3 <- function(bucket,
       is.na(region) || !nzchar(region)) {
     cli::cli_abort("{.arg region} must be a single non-empty string.")
   }
-
-  if (!is.character(access_key) || length(access_key) != 1L ||
-      is.na(access_key) || !nzchar(access_key)) {
-    cli::cli_abort("{.arg access_key} must be a single non-empty string.")
-  }
-
-  if (!is.character(secret_key) || length(secret_key) != 1L ||
-      is.na(secret_key) || !nzchar(secret_key)) {
-    cli::cli_abort("{.arg secret_key} must be a single non-empty string.")
-  }
-
-  if (!is.null(session_token)) {
-    if (!is.character(session_token) || length(session_token) != 1L ||
-        is.na(session_token) || !nzchar(session_token)) {
-      cli::cli_abort("{.arg session_token} must be a single non-empty string or NULL.")
-    }
-  }
-
+  if (is.null(credentials)) .datom_check_store_keys(access_key, secret_key, session_token)
   if (!is.null(endpoint)) {
     if (!is.character(endpoint) || length(endpoint) != 1L || is.na(endpoint) ||
         !grepl("^https?://[^/]", endpoint)) {
@@ -849,6 +838,34 @@ datom_store_s3 <- function(bucket,
   # Before the bucket check, which is the first request: a refused address
   # sends nothing.
   .datom_s3_check_address(region, endpoint)
+
+  # --- Function form: an id, and the first call only to check the bucket ------
+  # The keys go under the id, never into the store, and are kept for the first
+  # request. Got before the bucket check's handler, so a credential failure
+  # reaches the caller as itself.
+  if (!is.null(credentials)) {
+    cred_id <- .datom_cred_new_id()
+    if (isTRUE(validate)) {
+      keys <- .datom_cred_keys(cred_id, credentials)
+      client <- .datom_s3_client(
+        keys$access_key, keys$secret_key,
+        region = region, endpoint = endpoint, session_token = keys$session_token
+      )
+      .datom_validate_s3_store(client, bucket)
+    }
+    return(structure(
+      list(
+        bucket = bucket,
+        prefix = prefix,
+        region = region,
+        endpoint = endpoint,
+        cred_id = cred_id,
+        credentials = credentials,
+        validated = isTRUE(validate)
+      ),
+      class = "datom_store_s3"
+    ))
+  }
 
   # --- Connectivity validation ------------------------------------------------
   if (isTRUE(validate)) {
@@ -872,6 +889,65 @@ datom_store_s3 <- function(bucket,
     ),
     class = "datom_store_s3"
   )
+}
+
+
+#' A Store Takes Either a Credential Function or Keys
+#'
+#' R1.1, R1.3: never both, never neither.
+#'
+#' @param credentials The `credentials` argument.
+#' @param keys_given Whether any of `access_key`, `secret_key` or
+#'   `session_token` was given.
+#' @param fn The constructor's name, for the message.
+#' @return Invisibly `NULL`.
+#' @keywords internal
+.datom_check_cred_form <- function(credentials, keys_given, fn) {
+  forms <- c(
+    "i" = "Give either {.code credentials = <a function returning keys>}, or \\
+           {.arg access_key} and {.arg secret_key} (and optionally \\
+           {.arg session_token})."
+  )
+  if (!is.null(credentials) && keys_given) {
+    cli::cli_abort(
+      c("{.fn {fn}} takes a credential function or keys, not both.", forms),
+      class = "datom_store_credentials_form", call = NULL
+    )
+  }
+  if (is.null(credentials) && !keys_given) {
+    cli::cli_abort(
+      c("{.fn {fn}} needs credentials: none were given.", forms),
+      class = "datom_store_credentials_form", call = NULL
+    )
+  }
+  if (!is.null(credentials) && !is.function(credentials)) {
+    cli::cli_abort(
+      c("{.arg credentials} must be a function that takes no arguments.", forms),
+      class = "datom_store_credentials_form", call = NULL
+    )
+  }
+  invisible(NULL)
+}
+
+
+# The keys form's argument checks, shared by both S3 constructors.
+.datom_check_store_keys <- function(access_key, secret_key, session_token) {
+  if (!is.character(access_key) || length(access_key) != 1L ||
+      is.na(access_key) || !nzchar(access_key)) {
+    cli::cli_abort("{.arg access_key} must be a single non-empty string.", call = NULL)
+  }
+  if (!is.character(secret_key) || length(secret_key) != 1L ||
+      is.na(secret_key) || !nzchar(secret_key)) {
+    cli::cli_abort("{.arg secret_key} must be a single non-empty string.", call = NULL)
+  }
+  if (!is.null(session_token)) {
+    if (!is.character(session_token) || length(session_token) != 1L ||
+        is.na(session_token) || !nzchar(session_token)) {
+      cli::cli_abort("{.arg session_token} must be a single non-empty string or NULL.",
+                     call = NULL)
+    }
+  }
+  invisible(NULL)
 }
 
 
@@ -925,16 +1001,26 @@ print.datom_store_s3 <- function(x, ...) {
   if (!is.null(x$endpoint)) {
     cli::cli_li("Endpoint: {.val {x$endpoint}}")
   }
-  cli::cli_li("Access key: {.val {(.datom_mask_secret(x$access_key))}}")
-  cli::cli_li("Secret key: {.val {(.datom_mask_secret(x$secret_key, reveal_prefix = FALSE))}}")
-
-  if (!is.null(x$session_token)) {
-    cli::cli_li("Session token: {.val {(.datom_mask_secret(x$session_token, reveal_prefix = FALSE))}}")
-  }
-
+  .datom_print_store_credentials(x)
   cli::cli_li("Validated: {.val {x$validated}}")
   cli::cli_end()
   invisible(x)
+}
+
+
+# The credential lines of an S3 component's print: masked keys, or a note that
+# they come from a function.
+.datom_print_store_credentials <- function(x) {
+  if (!is.null(x$cred_id)) {
+    cli::cli_li("Credentials: from a function")
+    return(invisible(NULL))
+  }
+  cli::cli_li("Access key: {.val {(.datom_mask_secret(x$access_key))}}")
+  cli::cli_li("Secret key: {.val {(.datom_mask_secret(x$secret_key, reveal_prefix = FALSE))}}")
+  if (!is.null(x$session_token)) {
+    cli::cli_li("Session token: {.val {(.datom_mask_secret(x$session_token, reveal_prefix = FALSE))}}")
+  }
+  invisible(NULL)
 }
 
 
@@ -967,25 +1053,22 @@ print.datom_store_s3 <- function(x, ...) {
 #' is_datom_store_s3_creds(creds)
 datom_store_s3_creds <- function(access_key,
                                  secret_key,
-                                 session_token = NULL) {
-
-  if (!is.character(access_key) || length(access_key) != 1L ||
-      is.na(access_key) || !nzchar(access_key)) {
-    cli::cli_abort("{.arg access_key} must be a single non-empty string.")
+                                 session_token = NULL,
+                                 credentials = NULL) {
+  .datom_check_cred_form(
+    credentials,
+    keys_given = !missing(access_key) || !missing(secret_key) || !is.null(session_token),
+    fn = "datom_store_s3_creds"
+  )
+  # Function form: an id, and no call. This component has no bucket to check,
+  # so the function is first called at the first storage request.
+  if (!is.null(credentials)) {
+    return(structure(
+      list(cred_id = .datom_cred_new_id(), credentials = credentials),
+      class = "datom_store_s3_creds"
+    ))
   }
-
-  if (!is.character(secret_key) || length(secret_key) != 1L ||
-      is.na(secret_key) || !nzchar(secret_key)) {
-    cli::cli_abort("{.arg secret_key} must be a single non-empty string.")
-  }
-
-  if (!is.null(session_token)) {
-    if (!is.character(session_token) || length(session_token) != 1L ||
-        is.na(session_token) || !nzchar(session_token)) {
-      cli::cli_abort("{.arg session_token} must be a single non-empty string or NULL.")
-    }
-  }
-
+  .datom_check_store_keys(access_key, secret_key, session_token)
   structure(
     list(
       access_key    = access_key,
@@ -1035,11 +1118,7 @@ print.datom_store_s3_creds <- function(x, ...) {
   cli::cli_h3("datom S3 credentials-only store component")
   cli::cli_ul()
   cli::cli_li("Bucket / prefix / region: {.emph <resolved from ref.json>}")
-  cli::cli_li("Access key: {.val {(.datom_mask_secret(x$access_key))}}")
-  cli::cli_li("Secret key: {.val {(.datom_mask_secret(x$secret_key, reveal_prefix = FALSE))}}")
-  if (!is.null(x$session_token)) {
-    cli::cli_li("Session token: {.val {(.datom_mask_secret(x$session_token, reveal_prefix = FALSE))}}")
-  }
+  .datom_print_store_credentials(x)
   cli::cli_end()
   invisible(x)
 }

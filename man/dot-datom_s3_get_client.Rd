@@ -11,19 +11,24 @@
 returns).}
 }
 \value{
-The client the connection was built with, or \code{NULL} when it has
-none.
+A client, or \code{NULL} when a keys-form connection has none.
 }
 \description{
 Every request to S3 storage gets its client here, and nowhere else: no code
 outside this function, the connection constructors and \code{\link[=.datom_conn_for]{.datom_conn_for()}}
-reads a connection's stored client. Keeping one place matters because a
-connection built from a credential function holds no client to read, and a
-direct read would then find nothing and quietly skip its request or check.
+reads a connection's stored client.
 }
 \details{
-Callers get the client \strong{before} their \code{tryCatch()}, so a failure to get
-one reaches the caller as itself rather than reworded as a failed upload or
-download.
+A connection with no credential id was built from keys: its client is
+returned (the tests' fake clients take this path too). A function-built
+connection holds no client: the keys come from \code{\link[=.datom_cred_keys]{.datom_cred_keys()}},
+renewed when due, and a client is built from them for this request, at the
+connection's own region and endpoint, through \code{\link[=.datom_s3_client]{.datom_s3_client()}}, the one
+place a paws client is built. No expiry is given to paws, so datom alone
+decides when to renew.
+
+Callers get the client \strong{before} their \code{tryCatch()}, so a credential
+failure reaches the caller as itself rather than reworded as a failed upload
+or download.
 }
 \keyword{internal}

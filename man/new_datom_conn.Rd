@@ -9,7 +9,7 @@ new_datom_conn(
   root,
   prefix = NULL,
   region = "us-east-1",
-  client,
+  client = NULL,
   path = NULL,
   role = c("reader", "developer"),
   endpoint = NULL,
@@ -23,7 +23,11 @@ new_datom_conn(
   backend = "s3",
   data_repo_url = NULL,
   github_pat = NULL,
-  github_api_url = NULL
+  github_api_url = NULL,
+  cred_id = NULL,
+  credentials = NULL,
+  gov_cred_id = NULL,
+  gov_credentials = NULL
 )
 }
 \arguments{

@@ -12,7 +12,8 @@ datom_store_s3(
   secret_key,
   session_token = NULL,
   validate = TRUE,
-  endpoint = NULL
+  endpoint = NULL,
+  credentials = NULL
 )
 }
 \arguments{

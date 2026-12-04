@@ -267,8 +267,17 @@ write_product_config <- function(repo_dir, project_name, set_name) {
 #' @param env Environment whose exit undoes the restore.
 #' @return Invisibly `NULL`.
 local_real_s3_client_factory <- function(env = parent.frame()) {
-  orig <- get0(".datom_s3_client_orig", inherits = TRUE)
-  if (is.null(orig)) return(invisible(NULL))
+  # Looked up from the calling test's frame: setup.R's objects are not on this
+  # helper's own search path, so a lookup from here finds nothing and the
+  # guard stays on for every call datom makes internally (found in task 7;
+  # task 1's tests passed only because they call the factory by name).
+  orig <- get0(".datom_s3_client_orig", envir = env, inherits = TRUE)
+  if (is.null(orig)) {
+    if (!nzchar(Sys.getenv("DATOM_ALLOW_REAL_NETWORK"))) {
+      stop("local_real_s3_client_factory(): the saved factory was not found.")
+    }
+    return(invisible(NULL))
+  }
   testthat::local_mocked_bindings(.datom_s3_client = orig, .package = "datom",
                                   .env = env)
   invisible(NULL)

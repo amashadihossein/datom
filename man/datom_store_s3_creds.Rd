@@ -4,7 +4,12 @@
 \alias{datom_store_s3_creds}
 \title{Create a Credentials-Only S3 Store Component}
 \usage{
-datom_store_s3_creds(access_key, secret_key, session_token = NULL)
+datom_store_s3_creds(
+  access_key,
+  secret_key,
+  session_token = NULL,
+  credentials = NULL
+)
 }
 \arguments{
 \item{access_key}{AWS access key ID.}

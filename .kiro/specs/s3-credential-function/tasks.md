@@ -48,7 +48,8 @@ Requirements approved 2026-10-27 and amended through 2026-11-12. Design approved
 2026-11-12 and amended on 2026-11-19 (design section 14, "Found while planning the tasks"). **Task
 list drafted 2026-11-19, reviewed twice the same day and three times on 2026-11-30 (below), and
 approved by the owner on 2026-11-30.** Tasks 1, 2 and 3 done 2026-11-30, tasks 4 and 5 on 2026-12-01, task 6 on
-2026-12-02 (their entries below); next: task 7, after the owner's go-ahead.
+2026-12-02, task 7 on 2026-12-03 (their entries below); next: task 8, after the owner's
+go-ahead.
 
 ### Deferred: telling the user to run git (#143)
 
@@ -544,8 +545,34 @@ The same agent; both points of the fourth review found applied. Docs only.
     reachability check.
   - Acceptance: correctness property 9; the suite passes unchanged apart from the source test.
 
-- [ ] **7. The credential function** (R1.1, R1.3, R2.1-R2.6, R3.1-R3.3, R4; decisions 1, 3-6, 9;
+- [x] **7. The credential function** (R1.1, R1.3, R2.1-R2.6, R3.1-R3.3, R4; decisions 1, 3-6, 9;
   design sections 1-4)
+  - **Done 2026-12-03.** Suite 6770 -> 6952 expectations, 0 failed, 0 skipped, 0 warnings.
+    Guards probed against `credentials`, with a control (`research/task7_guard_probes.R`; commit
+    message). No new message or doc line tells the user to run git. Differences from the list
+    below:
+    - **A test helper did nothing, and task 1's tests did not notice.** `local_real_s3_client_factory()`
+      in `helper-mock.R` looked up the saved factory from its own frame, where `setup.R`'s objects
+      are not visible, so it found nothing and returned quietly: the egress guard stayed on for every
+      client datom builds internally. Task 1's tests passed only because they call the factory by
+      name from the test's own frame. It now looks from the calling test's frame and stops when it
+      finds nothing (unless `DATOM_ALLOW_REAL_NETWORK` is set).
+    - New internals beside the listed ones: `.datom_cred_renew_secs` (the 15-minute margin, one
+      number the probe can move), `.datom_cred_due()`, `.datom_cred_expiration()` (reads
+      `expiration`), `.datom_check_cred_form()` (the either/or rule, class
+      `datom_store_credentials_form`, shared by both constructors), `.datom_check_store_keys()`,
+      `.datom_print_store_credentials()`.
+    - The rebuild at `ref.json`'s location (`.datom_data_component_for()`) builds the store with
+      `datom_store_s3(credentials = , validate = FALSE)` and then sets the original store's id on
+      it. The constructor makes an id of its own first, which is never used and holds no keys.
+    - `.datom_render_readme()` takes the data component (`data =`) and uses
+      `.datom_store_constructor_snippet()` for it, so the README shows `credentials = <your
+      function>` and the endpoint; the text for a keys-form store without an endpoint is unchanged.
+    - The probe of the "missing key" check stayed green at first, since the next check refuses a
+      missing key too; the test now pins the "is missing" wording, and the probe reddens it.
+    - The fresh-process test runs `pkgload::load_all()` when the package under test is a dev
+      package, else `loadNamespace("datom")` through the inherited library paths, and first asserts
+      that the loaded `datom_store_s3()` has `credentials`.
   - `R/credentials.R`: `.datom_cred_registry`, `.datom_cred_new_id()`, `.datom_cred_keys()`,
     `.datom_cred_call()`, `.datom_check_cred_result()`; `.datom_s3_get_client()` gains the function
     form (renew when 15 minutes or less are left, build a client per request from `conn$region` and

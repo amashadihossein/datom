@@ -313,7 +313,10 @@
   # The governance component's own endpoint, never the data component's.
   endpoint    <- if (gov_backend == "s3") store$governance$endpoint else NULL
 
-  gov_client <- if (gov_backend == "s3") {
+  # A function-form governance store carries its id and function instead of a
+  # client; one is built for each request.
+  fn_form <- gov_backend == "s3" && !is.null(store$governance$cred_id)
+  gov_client <- if (gov_backend == "s3" && !fn_form) {
     .datom_s3_client(
       store$governance$access_key, store$governance$secret_key,
       region = gov_region %||% "us-east-1", endpoint = endpoint,
@@ -332,7 +335,9 @@
     path = NULL,
     role = "reader",
     endpoint = endpoint,
-    backend = gov_backend
+    backend = gov_backend,
+    cred_id = if (fn_form) store$governance$cred_id,
+    credentials = if (fn_form) store$governance$credentials
   )
 }
 

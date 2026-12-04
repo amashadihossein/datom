@@ -36,11 +36,13 @@ Imports:
     utils,
     yaml
 Suggests: 
+    callr,
     covr,
     git2r,
     knitr,
     mockery,
     paws.common,
+    pkgload,
     rio,
     rmarkdown,
     testthat (>= 3.3.0),

@@ -600,14 +600,14 @@
     if (!endsWith(full_prefix, "/")) full_prefix <- paste0(full_prefix, "/")
   }
 
-  client <- .datom_s3_get_client(conn)
   all_keys <- character()
   continuation <- NULL
-
   repeat {
     args <- list(Bucket = conn$root, Prefix = full_prefix, MaxKeys = 1000L)
     if (!is.null(continuation)) args$ContinuationToken <- continuation
-    resp <- do.call(client$list_objects_v2, args)
+    # A client per page: keys can run out during a long listing, and the
+    # accessor renews them when due.
+    resp <- do.call(.datom_s3_get_client(conn)$list_objects_v2, args)
     keys <- purrr::map_chr(resp$Contents %||% list(), "Key")
     all_keys <- c(all_keys, keys)
     if (!isTRUE(resp$IsTruncated)) break
@@ -618,7 +618,8 @@
 
   batches <- split(all_keys, ceiling(seq_along(all_keys) / 1000))
   for (batch in batches) {
-    client$delete_objects(
+    # A client per batch, for the same reason as per page above.
+    .datom_s3_get_client(conn)$delete_objects(
       Bucket = conn$root,
       Delete = list(
         Objects = purrr::map(batch, ~ list(Key = .x)),
@@ -652,14 +653,14 @@
   # helpers via gov-conn (where `prefix` arg already lives under
   # `datom/`), we keep keys as-is (full_key form). Callers strip as needed.
 
-  client <- .datom_s3_get_client(conn)
   all_keys <- character()
   continuation <- NULL
-
   repeat {
     args <- list(Bucket = conn$root, Prefix = full_prefix, MaxKeys = 1000L)
     if (!is.null(continuation)) args$ContinuationToken <- continuation
-    resp <- do.call(client$list_objects_v2, args)
+    # A client per page: keys can run out during a long listing, and the
+    # accessor renews them when due.
+    resp <- do.call(.datom_s3_get_client(conn)$list_objects_v2, args)
     keys <- purrr::map_chr(resp$Contents %||% list(), "Key")
     all_keys <- c(all_keys, keys)
     if (!isTRUE(resp$IsTruncated)) break

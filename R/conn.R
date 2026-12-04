@@ -51,7 +51,7 @@ new_datom_conn <- function(project_name,
                           root,
                           prefix = NULL,
                           region = "us-east-1",
-                          client,
+                          client = NULL,
                           path = NULL,
                           role = c("reader", "developer"),
                           endpoint = NULL,
@@ -65,7 +65,11 @@ new_datom_conn <- function(project_name,
                           backend = "s3",
                           data_repo_url = NULL,
                           github_pat = NULL,
-                          github_api_url = NULL) {
+                          github_api_url = NULL,
+                          cred_id = NULL,
+                          credentials = NULL,
+                          gov_cred_id = NULL,
+                          gov_credentials = NULL) {
   role <- match.arg(role)
   backend <- match.arg(backend, c("s3", "local"))
 
@@ -130,7 +134,11 @@ new_datom_conn <- function(project_name,
       gov_local_path = gov_local_path,
       data_repo_url = data_repo_url,
       github_pat    = github_pat,
-      github_api_url = github_api_url
+      github_api_url = github_api_url,
+      cred_id       = cred_id,
+      credentials   = credentials,
+      gov_cred_id   = gov_cred_id,
+      gov_credentials = gov_credentials
     ),
     class = "datom_conn"
   )
@@ -173,7 +181,9 @@ new_datom_conn <- function(project_name,
       client       = conn$gov_client,
       path         = conn$path,
       role         = conn$role,
-      endpoint     = conn$gov_endpoint
+      endpoint     = conn$gov_endpoint,
+      cred_id      = conn$gov_cred_id,
+      credentials  = conn$gov_credentials
     ),
     class = "datom_conn"
   )
@@ -272,7 +282,9 @@ print.datom_conn <- function(x, ...) {
   if (!is.null(x$endpoint)) {
     cli::cli_li("Endpoint: {.val {x$endpoint}}")
   }
-
+  if (!is.null(x$cred_id) || !is.null(x$gov_cred_id)) {
+    cli::cli_li("Credentials: from a function")
+  }
   if (!is.null(x$path)) {
     cli::cli_li("Path: {.path {normalizePath(x$path, mustWork = FALSE)}}")
   }
@@ -734,7 +746,8 @@ datom_init_repo <- function(path = ".",
     prefix       = data_prefix,
     region       = data_region,
     remote_url   = remote_url,
-    gov          = store$governance
+    gov          = store$governance,
+    data         = store$data
   )
 
   writeLines(readme_content, fs::path(path, "README.md"))
@@ -1142,15 +1155,14 @@ datom_get_conn <- function(path = NULL,
   data_region <- .datom_store_region(data_store) %||% "us-east-1"
   endpoint <- if (backend == "s3") data_store$endpoint else NULL
 
-  # Create client based on backend
-  if (backend == "s3") {
-    client <- .datom_s3_client(
+  # A keys-form S3 component gets its client now; a function-form one carries
+  # its id and function instead, and a client is built for each request.
+  client <- if (backend == "s3" && is.null(data_store$cred_id)) {
+    .datom_s3_client(
       data_store$access_key, data_store$secret_key,
       region = data_region, endpoint = endpoint,
       session_token = data_store$session_token
     )
-  } else {
-    client <- NULL
   }
 
   # Governance store
@@ -1169,11 +1181,13 @@ datom_get_conn <- function(path = NULL,
 
     if (gov_backend == "s3") {
       gov_endpoint <- gov_store$endpoint
-      gov_client <- .datom_s3_client(
-        gov_store$access_key, gov_store$secret_key,
-        region = gov_region %||% "us-east-1", endpoint = gov_endpoint,
-        session_token = gov_store$session_token
-      )
+      if (is.null(gov_store$cred_id)) {
+        gov_client <- .datom_s3_client(
+          gov_store$access_key, gov_store$secret_key,
+          region = gov_region %||% "us-east-1", endpoint = gov_endpoint,
+          session_token = gov_store$session_token
+        )
+      }
     }
   }
 
@@ -1196,7 +1210,11 @@ datom_get_conn <- function(path = NULL,
     backend       = backend,
     data_repo_url = data_repo_url,
     github_pat    = github_pat,
-    github_api_url = github_api_url
+    github_api_url = github_api_url,
+    cred_id       = if (backend == "s3") data_store$cred_id,
+    credentials   = if (backend == "s3") data_store$credentials,
+    gov_cred_id   = if (identical(gov_backend, "s3")) gov_store$cred_id,
+    gov_credentials = if (identical(gov_backend, "s3")) gov_store$credentials
   )
 }
 
@@ -1275,6 +1293,20 @@ datom_get_conn <- function(path = NULL,
       ),
       class = "datom_location_needs_s3_store"
     )
+  }
+  if (!is.null(store_data$cred_id)) {
+    # The function form keeps the store's id, so the keys it already holds
+    # serve this location too and the function is not called again.
+    rebuilt <- datom_store_s3(
+      bucket      = ref_location$root,
+      prefix      = ref_location$prefix,
+      region      = ref_location$region,
+      endpoint    = ref_location$endpoint,
+      credentials = store_data$credentials,
+      validate    = FALSE
+    )
+    rebuilt$cred_id <- store_data$cred_id
+    return(rebuilt)
   }
   datom_store_s3(
     bucket        = ref_location$root,
