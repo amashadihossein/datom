@@ -522,6 +522,9 @@ The same agent; both points of the fourth review found applied. Docs only.
     - The order tests match the error class with `inherit = FALSE`. A handler that rewords a
       failure keeps it as the new error's parent, and testthat matches a parent's class by
       default, so without it the probe that moves the client inside a handler stayed green.
+    - **Checkpoint review** (Claude Code, of `0fb819b` and `7cc017f`, 2026-12-02): approved. One
+      point, taken into task 7 (its entry): the listing and the prefix delete get their client once,
+      before a loop of many requests, so from task 7 a long one could outlive its keys.
   - `R/credentials.R` (new file): `.datom_s3_get_client(conn)`. In this task it returns
     `conn$client` (keys form, and the tests' fake clients); task 7 adds the function form. Nothing
     changes for users.
@@ -583,8 +586,15 @@ The same agent; both points of the fourth review found applied. Docs only.
     `pkgload::load_all()` on the source; under `R CMD check` it loads the build the check installed,
     found through the inherited `.libPaths()`. Before anything else it asserts that the loaded
     `datom_store_s3()` has a `credentials` argument, so loading the wrong build fails the test.
+  - Added by task 6's checkpoint review: `.datom_s3_list_objects()` and
+    `.datom_s3_delete_prefix()` get their client inside each loop, per page and per batch, not once
+    before it. A large prefix delete (about 1000 keys a batch) can outlive the keys, and its later
+    requests would be refused by AWS as an ordinary storage error instead of renewed. Neither loop
+    has a handler around it. Test: a listing whose pages span the 15-minute mark calls the function
+    again partway; the same for the delete's batches.
   - Guards to probe: each check in `.datom_check_cred_result()`, the renewal margin, the either/or
-    rule, the id lookup, no expiry ever given to paws.
+    rule, the id lookup, no expiry ever given to paws, the client fetched inside each of the two
+    loops.
   - Acceptance: AC1, AC2, AC3, AC4, AC5 and AC6; correctness properties 1, 3, 4, 5, 8 and 10.
 
 - [ ] **8. A credential failure reaches the caller as itself** (R2.7, R4a.2, R5.7, R6.6's comments;
