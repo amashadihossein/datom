@@ -429,7 +429,9 @@ datom_validate <- function(conn, fix = FALSE) {
     )
   }
 
-  rows <- purrr::map(files_to_check, function(fc) {
+  # lapply(), not purrr: purrr re-raises an error from the mapped function as
+  # its own, so a credential failure would reach the caller only as its cause.
+  rows <- lapply(files_to_check, function(fc) {
     if (is.na(fc$local)) {
       # No local clone available (e.g. reader): skip local check
       return(NULL)
@@ -498,7 +500,9 @@ datom_validate <- function(conn, fix = FALSE) {
   # Read once for every artifact's manifest_mismatch_s3 check.
   stored_rows <- .datom_validate_stored_rows(conn)
 
-  rows <- purrr::map(table_names, function(tbl) {
+  # lapply(), not purrr: purrr re-raises an error from the mapped function as
+  # its own, so a credential failure would reach the caller only as its cause.
+  rows <- lapply(table_names, function(tbl) {
     .datom_validate_one_table(conn, tbl, stored_rows)
   })
 
@@ -519,7 +523,10 @@ datom_validate <- function(conn, fix = FALSE) {
 #' @return A named list of rows, or `NULL`.
 #' @noRd
 .datom_validate_stored_rows <- function(conn) {
-  stored <- tryCatch(.datom_stored_manifest(conn), error = function(e) NULL)
+  stored <- tryCatch(.datom_stored_manifest(conn), error = function(e) {
+    .datom_pass_credentials(e)
+    NULL
+  })
   if (is.null(stored) || !identical(stored$status, "ok")) return(NULL)
   stored$rows
 }
@@ -554,7 +561,10 @@ datom_validate <- function(conn, fix = FALSE) {
         conn, .datom_artifact_meta_key(name, "version_history")
       )
     ),
-    error = function(e) NULL
+    error = function(e) {
+      .datom_pass_credentials(e)
+      NULL
+    }
   )
   if (is.null(docs) || !is.list(docs$meta) || is.null(names(docs$meta))) {
     return(FALSE)
@@ -751,7 +761,10 @@ datom_validate <- function(conn, fix = FALSE) {
 
   members <- tryCatch(
     .datom_storage_read_json(conn, payload_key)$members,
-    error = function(e) NULL
+    error = function(e) {
+      .datom_pass_credentials(e)
+      NULL
+    }
   )
 
   # Mirrors the reader's own guard in `.datom_read_set_members()`: a NAMED list
@@ -814,7 +827,9 @@ datom_validate <- function(conn, fix = FALSE) {
 #'   when they all did.
 #' @noRd
 .datom_unresolved_members <- function(conn, name, members, project) {
-  labels <- purrr::map_chr(seq_along(members), function(i) {
+  # vapply(), not purrr: purrr re-raises an error from the mapped function as
+  # its own, so a credential failure would reach the caller only as its cause.
+  labels <- vapply(seq_along(members), function(i) {
     at <- sprintf("members[[%d]]", i)
 
     # The reader's own normalizer, so the validator's idea of a usable member
@@ -837,7 +852,7 @@ datom_validate <- function(conn, fix = FALSE) {
     if (!is.null(key) && .datom_storage_exists(conn, key)) return(NA_character_)
 
     paste0(id$name, "@", substr(id$version, 1L, 8L))
-  })
+  }, character(1))
 
   labels[!is.na(labels)]
 }

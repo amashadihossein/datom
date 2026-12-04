@@ -37,6 +37,7 @@ Imports:
     yaml
 Suggests: 
     callr,
+    codetools,
     covr,
     git2r,
     knitr,

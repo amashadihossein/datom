@@ -48,8 +48,8 @@ Requirements approved 2026-10-27 and amended through 2026-11-12. Design approved
 2026-11-12 and amended on 2026-11-19 (design section 14, "Found while planning the tasks"). **Task
 list drafted 2026-11-19, reviewed twice the same day and three times on 2026-11-30 (below), and
 approved by the owner on 2026-11-30.** Tasks 1, 2 and 3 done 2026-11-30, tasks 4 and 5 on 2026-12-01, task 6 on
-2026-12-02, task 7 on 2026-12-03 (their entries below); next: task 8, after the owner's
-go-ahead.
+2026-12-02, tasks 7 and 8 on 2026-12-03 (their entries below); next: the purity audit
+flagged after task 8, then task 9, after the owner's go-ahead.
 
 ### Deferred: telling the user to run git (#143)
 
@@ -633,8 +633,29 @@ The same agent; both points of the fourth review found applied. Docs only.
     loops.
   - Acceptance: AC1, AC2, AC3, AC4, AC5 and AC6; correctness properties 1, 3, 4, 5, 8 and 10.
 
-- [ ] **8. A credential failure reaches the caller as itself** (R2.7, R4a.2, R5.7, R6.6's comments;
+- [x] **8. A credential failure reaches the caller as itself** (R2.7, R4a.2, R5.7, R6.6's comments;
   decisions 8, 11, 15; design section 5)
+  - **Done 2026-12-03.** Suite 6959 -> 6984 expectations, 0 failed, 0 skipped, 0 warnings.
+    Guards probed against `credential-handlers`, with a control (`research/task8_guard_probes.R`;
+    commit message). No new message or doc line tells the user to run git. Differences from the
+    list below:
+    - **33 handlers in 17 files**, not 31 in 16: the count of 2026-11-10 plus those tasks 1-7 added
+      (`ref.json`'s two reads in `.datom_read_ref_location()`, the clone's pull in
+      `.datom_follow_ref_in_clone()`, the write check in `.datom_check_location_agrees()`). The
+      nine loops are design section 5's nine. Heal's merge finish (`R/heal.R`,
+      `.datom_resolve_manifest_conflict()`) is on the list, as the entry says.
+    - The pass-on line was inserted by a script that finds each handler with R's parser
+      (`research/task8_insert_pass.R`, run once; the code-reading test is the lasting record of
+      where the line must be). A handler written on one line, such as `error = function(e) NULL`,
+      became a braced one.
+    - The code-reading test (`tests/testthat/test-credential-handlers.R`) also fails on a `try()`
+      around such code (none found), and when `error =` is not the last handler of its
+      `tryCatch()`. `reduce()`, `accumulate()`, `detect()` and `some()` are not counted as loops:
+      they pass an error through unchanged (checked on purrr 1.2.1).
+    - `datom_sync()`'s report is `.datom_inform_sync_credentials()` (message class
+      `datom_sync_credentials_stopped`), run by `.datom_pass_credentials(e, on_pass = )`, so the
+      handler's first line is still the pass-on call: "Stopped the sync at <table>: the credential
+      function failed.", then the tables synced and the ones not attempted.
   - `R/credentials.R`: `.datom_pass_credentials(e)`, with its comment: the first line of the
     catch-all, and `error =` stays the last handler.
   - Every error handler the code-reading test finds wrapping code that can reach the credential

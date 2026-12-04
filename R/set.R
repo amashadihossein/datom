@@ -834,6 +834,7 @@
   snap <- tryCatch(
     .datom_storage_read_json(conn, key),
     error = function(e) {
+      .datom_pass_credentials(e)
       cli::cli_abort(
         c(
           "Cannot read the recorded metadata of member \\
@@ -1624,7 +1625,10 @@ datom_write_set <- function(conn, members, tags = NULL, name = NULL,
           class = "datom_member_kind_unknown"
         )
       ),
-      error = function(cnd) .datom_link_failure(cnd, name, kind, record, conn)
+      error = function(cnd) {
+        .datom_pass_credentials(cnd)
+        .datom_link_failure(cnd, name, kind, record, conn)
+      }
     )
   }
 

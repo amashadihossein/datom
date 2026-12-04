@@ -56,7 +56,9 @@ datom_projects <- function(x) {
     return(.datom_projects_empty_df())
   }
 
-  rows <- purrr::map(names, function(nm) {
+  # lapply(), not purrr: purrr re-raises an error from the mapped function as
+  # its own, so a credential failure would reach the caller only as its cause.
+  rows <- lapply(names, function(nm) {
     .datom_projects_row(nm, gov_conn, gov_local_path)
   })
   rows <- purrr::compact(rows)
@@ -129,6 +131,7 @@ datom_projects <- function(x) {
     ref <- tryCatch(
       .datom_storage_read_json(gov_conn, storage_key),
       error = function(e) {
+        .datom_pass_credentials(e)
         cli::cli_warn("Skipping {.val {project_name}}: failed to read ref.json from storage ({conditionMessage(e)}).")
         NULL
       }

@@ -191,10 +191,16 @@
   key <- .datom_artifact_meta_key(name, "version_history")
   empty <- stats::setNames(character(), character())
 
-  present <- tryCatch(.datom_storage_exists(conn, key), error = function(e) NA)
+  present <- tryCatch(.datom_storage_exists(conn, key), error = function(e) {
+    .datom_pass_credentials(e)
+    NA
+  })
   if (isFALSE(present)) return(list(shas = empty, unreadable = FALSE))
 
-  stored <- tryCatch(.datom_storage_read_json(conn, key), error = function(e) NULL)
+  stored <- tryCatch(.datom_storage_read_json(conn, key), error = function(e) {
+    .datom_pass_credentials(e)
+    NULL
+  })
 
   # A read failure and a parse failure arrive as the same condition from both
   # backends, so they cannot be told apart here. Treated alike on purpose: both

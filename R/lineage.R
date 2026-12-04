@@ -281,6 +281,7 @@ datom_parent <- function(conn, table, version = NULL, x = NULL, tags = NULL) {
   snap <- tryCatch(
     .datom_storage_read_json(conn, key),
     error = function(e) {
+      .datom_pass_credentials(e)
       cli::cli_abort(c(
         paste0("Parent {.val {table}@{version}} not found in ",
                "project {.val {conn$project_name}}."),

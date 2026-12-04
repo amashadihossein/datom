@@ -308,7 +308,10 @@
       .datom_check_write_entry(clone, NULL)
       NULL
     },
-    error = function(e) e
+    error = function(e) {
+      .datom_pass_credentials(e)
+      e
+    }
   )
   if (!is.null(refused)) .datom_stop_merge_refused(refused)
 
@@ -1033,7 +1036,10 @@
 #' @keywords internal
 .datom_stored_manifest <- function(conn) {
   key <- ".metadata/manifest.json"
-  present <- tryCatch(.datom_storage_exists(conn, key), error = function(e) e)
+  present <- tryCatch(.datom_storage_exists(conn, key), error = function(e) {
+    .datom_pass_credentials(e)
+    e
+  })
   if (inherits(present, "error")) {
     return(list(status = "unreadable", rows = list(), error = present))
   }
@@ -1173,10 +1179,15 @@
   pushed <- is.na(ahead) || ahead > 0L
   if (pushed) .datom_git_push(conn$path, pat = conn$github_pat, pull_first = FALSE)
 
-  outcomes <- purrr::map(names, function(nm) {
+  # lapply(), not purrr: purrr re-raises an error from the mapped function as
+  # its own, so a credential failure would reach the caller only as its cause.
+  outcomes <- lapply(names, function(nm) {
     tryCatch(
       list(version = .datom_publish_documents(conn, nm, commit_sha)),
-      error = function(e) list(error = e)
+      error = function(e) {
+        .datom_pass_credentials(e)
+        list(error = e)
+      }
     )
   })
   outcomes <- stats::setNames(outcomes, names)
@@ -1276,6 +1287,7 @@
   tryCatch(
     .datom_storage_write_json(conn, key, data),
     error = function(e) {
+      .datom_pass_credentials(e)
       e$datom_storage_key <- key
       stop(e)
     }

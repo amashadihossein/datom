@@ -222,6 +222,7 @@
   occupied <- tryCatch(
     .datom_storage_exists(conn, ".metadata/manifest.json"),
     error = function(e) {
+      .datom_pass_credentials(e)
       cli::cli_abort(
         c(
           "Could not check whether the {label} namespace is already in use.",
@@ -244,6 +245,7 @@
     manifest <- .datom_storage_read_json(conn, ".metadata/manifest.json")
     manifest$project_name %||% "<unknown>"
   }, error = function(e) {
+    .datom_pass_credentials(e)
     "<unreadable>"
   })
 

@@ -449,6 +449,7 @@ datom_repo_attach_governance <- function(conn, gov_repo_url, gov_store,
   tryCatch(
     .datom_storage_write_governance_json(conn, gov_json),
     error = function(e) {
+      .datom_pass_credentials(e)
       cli::cli_warn(c(
         "governance.json storage upload failed.",
         "x" = conditionMessage(e),

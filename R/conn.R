@@ -807,6 +807,7 @@ datom_init_repo <- function(path = ".",
     )
     .datom_storage_write_json(data_conn, ".metadata/manifest.json", manifest)
   }, error = function(e) {
+    .datom_pass_credentials(e)
     msg <- conditionMessage(e)
     connect_cmd <- .datom_init_connect_cmd(path)
     cli::cli_abort(
@@ -1573,7 +1574,10 @@ datom_get_conn <- function(path = NULL,
   if (is.null(store$governance)) {
     gov_json <- tryCatch(
       .datom_storage_read_governance_json(conn),
-      error = function(e) NULL
+      error = function(e) {
+        .datom_pass_credentials(e)
+        NULL
+      }
     )
     if (!is.null(gov_json)) {
       cli::cli_warn(c(

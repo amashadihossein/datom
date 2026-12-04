@@ -311,7 +311,9 @@ datom_storage_copy <- function(from_conn, to_conn) {
     "Copying {length(full_keys)} object{?s} ({.val {from_label}} -> {.val {to_label}})..."
   )
 
-  results <- purrr::map(full_keys, function(full_key) {
+  # lapply(), not purrr: purrr re-raises an error from the mapped function as
+  # its own, so a credential failure would reach the caller only as its cause.
+  results <- lapply(full_keys, function(full_key) {
     rel_key <- .datom_storage_rel_key(full_key, from_conn)
     .datom_copy_one(from_conn, to_conn, rel_key)
   })
@@ -394,6 +396,7 @@ datom_storage_copy <- function(from_conn, to_conn) {
   src_size <- tryCatch(
     .datom_storage_byte_size(from_conn, rel_key),
     error = function(e) {
+      .datom_pass_credentials(e)
       cli::cli_abort(
         c(
           "Cannot read source object for verification.",
@@ -408,7 +411,10 @@ datom_storage_copy <- function(from_conn, to_conn) {
   # Destination -- missing / inaccessible is a verification failure, not an error
   dest_size <- tryCatch(
     .datom_storage_byte_size(to_conn, rel_key),
-    error = function(e) NA_real_
+    error = function(e) {
+      .datom_pass_credentials(e)
+      NA_real_
+    }
   )
 
   if (is.na(dest_size)) {
@@ -541,7 +547,9 @@ datom_storage_verify <- function(from_conn, to_conn,
     "Verifying {length(rel_keys)} object{?s} -- {.val {mode_label}} mode..."
   )
 
-  results <- purrr::map(
+  # lapply(), not purrr: purrr re-raises an error from the mapped function as
+  # its own, so a credential failure would reach the caller only as its cause.
+  results <- lapply(
     rel_keys, .datom_verify_one,
     from_conn = from_conn, to_conn = to_conn, mode = mode
   )

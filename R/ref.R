@@ -182,6 +182,7 @@
   ref <- tryCatch(
     .datom_storage_read_json(gov_conn, storage_key),
     error = function(e) {
+      .datom_pass_credentials(e)
       cli::cli_abort(
         c(
           "Failed to read {.file ref.json} from governance store.",
@@ -435,7 +436,10 @@
 .datom_read_ref_location <- function(store, project_name, gov_local_path) {
   from_storage <- tryCatch(
     .datom_resolve_ref(.datom_build_gov_resolve_conn(store), project_name),
-    error = function(e) e
+    error = function(e) {
+      .datom_pass_credentials(e)
+      e
+    }
   )
   if (!inherits(from_storage, "error")) return(from_storage)
 
@@ -504,6 +508,7 @@
   tryCatch(
     .datom_git_pull(path, pat = store$github_pat),
     error = function(e) {
+      .datom_pass_credentials(e)
       cli::cli_abort(c(
         "Failed to auto-pull git after detecting migration.",
         "i" = "ref.json points to {.val {ref_location$root}} but {.file project.yaml} names {.val {before$root %||% \"<none>\"}}.",
@@ -654,6 +659,7 @@
   ref_location <- tryCatch(
     .datom_resolve_ref(.datom_conn_for(conn, "gov"), conn$project_name),
     error = function(e) {
+      .datom_pass_credentials(e)
       cli::cli_abort(
         c(
           "Cannot write: ref.json could not be read from governance store.",

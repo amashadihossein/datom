@@ -200,6 +200,7 @@
   keys <- tryCatch(
     .datom_storage_list_objects(gov_conn, "projects"),
     error = function(e) {
+      .datom_pass_credentials(e)
       cli::cli_abort(c(
         "Failed to list projects from governance store.",
         "x" = "Root: {.val {gov_conn$root}}",

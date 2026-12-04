@@ -247,3 +247,47 @@
     session_token = keys$session_token
   )
 }
+
+
+#' Pass a Credential Failure On, Unchanged
+#'
+#' A credential failure is labelled where datom calls the store's function
+#' ([.datom_cred_call()]), the one place the cause is known, and nothing
+#' downstream may relabel it, turn it into a warning, or swallow it (R2.7).
+#' Every `tryCatch()` around code that can reach the function calls this as
+#' the **first line of its `error =` handler**:
+#'
+#' ```r
+#' tryCatch(
+#'   .datom_storage_read_json(conn, key),
+#'   error = function(e) {
+#'     .datom_pass_credentials(e)
+#'     # ...the handling of any other error...
+#'   }
+#' )
+#' ```
+#'
+#' It works because the `tryCatch()` has finished by the time its handler
+#' runs, so the error raised again goes past it. **`error =` must stay the
+#' last handler listed**: R nests the handlers of one `tryCatch()`, the last
+#' listed outermost, so a handler listed after `error =` would catch what this
+#' raises. And it must not be written as a separate
+#' `datom_credentials_error =` handler beside `error =`, which `error =` then
+#' catches and rewords. A test reads datom's code and fails on any handler or
+#' `purrr` loop that breaks this rule (`test-credential-handlers.R`).
+#'
+#' Looks at `e` itself only, not its causes: a failure some other handler has
+#' already reworded is that handler's bug, which the test catches.
+#'
+#' @param e The condition the handler caught.
+#' @param on_pass Optional function with no arguments, run just before a
+#'   credential failure is raised again (for a command that reports what it
+#'   finished first, as `datom_sync()` does).
+#' @return Invisibly `NULL` when `e` is not a credential failure; otherwise
+#'   does not return.
+#' @keywords internal
+.datom_pass_credentials <- function(e, on_pass = NULL) {
+  if (!inherits(e, "datom_credentials_error")) return(invisible(NULL))
+  if (is.function(on_pass)) on_pass()
+  stop(e)
+}

@@ -525,6 +525,7 @@ datom_member <- function(conn, name, version, tags = NULL) {
   snap <- tryCatch(
     .datom_storage_read_json(conn, key),
     error = function(e) {
+      .datom_pass_credentials(e)
       cli::cli_abort(c(
         paste0("Member {.val {name}@{version}} not found in ",
                "project {.val {conn$project_name}}."),
