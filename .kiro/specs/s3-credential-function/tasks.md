@@ -656,6 +656,17 @@ The same agent; both points of the fourth review found applied. Docs only.
       `datom_sync_credentials_stopped`), run by `.datom_pass_credentials(e, on_pass = )`, so the
       handler's first line is still the pass-on call: "Stopped the sync at <table>: the credential
       function failed.", then the tables synced and the ones not attempted.
+    - **Checkpoint review** (Claude Code, of `8a93630` and `2538c25`, 2026-12-03): approved. The
+      code-reading test was made fail-closed before the purity audit: it flags any `purrr::` call
+      around code that can reach the function except the four verbs checked to pass an error
+      through (`reduce`, `accumulate`, `detect`, `some`), instead of listing unsafe verbs (the list
+      missed `map_if`, `map_at`, `pwalk`, `map2_dbl`, `pmap_chr`); it holds a handler for any class
+      a credential failure carries (taken from a real one) to the rule; and it checks
+      `withCallingHandlers()` and `rlang::try_fetch()` as well as `tryCatch()`. None of these forms
+      exists in datom. Probed with one planted function per form (`research/task8_planted_probes.R`):
+      `map_if`, `pwalk`, `safely`, `possibly`, `quietly`, a `tryCatch()` handler for `rlang_error`
+      and one for `datom_credentials_error`, `withCallingHandlers()` with `error` and with
+      `condition`, `rlang::try_fetch()`: each red; the control, with no catching form, green.
   - `R/credentials.R`: `.datom_pass_credentials(e)`, with its comment: the first line of the
     catch-all, and `error =` stays the last handler.
   - Every error handler the code-reading test finds wrapping code that can reach the credential

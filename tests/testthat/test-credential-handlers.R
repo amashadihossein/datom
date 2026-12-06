@@ -2,13 +2,20 @@
 #
 # The code-reading test: reads datom's own functions in the loaded namespace,
 # marks every function that can reach .datom_cred_call() (the one place datom
-# calls a store's credential function), and fails on
-#   * a purrr loop whose mapped function can reach it: purrr re-raises an error
-#     from the mapped function as its own, so the caller would see a purrr
-#     error with the credential failure only as its cause;
-#   * a tryCatch() around code that can reach it, unless its `error =` handler
-#     starts with .datom_pass_credentials(e) and is the last handler listed;
-#   * a try() around such code, which swallows every error.
+# calls a store's credential function), and fails on, around code that can
+# reach it:
+#   * any purrr:: call, except the verbs checked to pass an error through
+#     unchanged; the rest (map() and its kin, safely(), possibly(), ...)
+#     re-raise or capture it, so the caller would see a purrr error with the
+#     credential failure only as its cause, or nothing;
+#   * a handler of tryCatch(), withCallingHandlers() or rlang::try_fetch() for
+#     any class a credential failure carries (error, condition, rlang_error,
+#     datom_credentials_error, ...) that does not start with
+#     .datom_pass_credentials(e); and a tryCatch() whose `error =` handler is
+#     not the last listed;
+#   * a try(), which swallows every error.
+# Fail-closed: a new catching form inside purrr is caught without editing the
+# list, and the classes come from a real credential failure.
 # It over-reports rather than under-reports: a call that reaches the function
 # only on some branch counts. A false alarm is fixed by the harmless safe form.
 # Blind spot: a function passed in as an argument; the sweep (task 9) covers
@@ -36,13 +43,18 @@ ch_reaching <- function(env = ch_ns_functions()) {
   }
   reaches
 }
-# The verbs that re-raise an error from the mapped function as their own
-# (checked on purrr 1.2.1, 2026-12-03). reduce(), accumulate(), detect() and
-# some() pass it through unchanged, so they are not listed.
-ch_purrr_verbs <- c("map", "map_lgl", "map_chr", "map_int", "map_dbl", "map2", "map2_chr",
-                    "map2_lgl", "imap", "imap_chr", "imap_lgl", "walk", "walk2", "iwalk",
-                    "keep", "discard", "compact", "pmap", "map_dfr", "map_dfc",
-                    "keep_at", "discard_at", "modify", "map_vec")
+# The purrr verbs checked to pass an error from the function they call through
+# unchanged (purrr 1.2.1, 2026-12-03). Every other purrr:: call around code
+# that can reach the credential function is flagged. Add a verb here only
+# after checking it.
+ch_purrr_pass_through <- c("reduce", "accumulate", "detect", "some")
+# Every class a credential failure carries, taken from a real one, so a
+# handler for any of them is held to the rule.
+ch_cred_classes <- function() {
+  e <- tryCatch(.datom_cred_call(function() stop("x")), error = function(e) e)
+  class(e)
+}
+ch_catchers <- c("tryCatch", "withCallingHandlers", "try_fetch")
 # Whether an expression can reach a marked function: the names it mentions.
 ch_expr_reaches <- function(expr, reaches) {
   nms <- intersect(all.names(expr), names(reaches))
@@ -67,6 +79,7 @@ ch_handler_passes <- function(handler) {
 ch_offenders <- function() {
   env <- ch_ns_functions()
   reaches <- ch_reaching(env)
+  cred_classes <- ch_cred_classes()
   rows <- list()
   add <- function(owner, kind, detail) {
     rows[[length(rows) + 1L]] <<- data.frame(
@@ -79,24 +92,25 @@ ch_offenders <- function() {
     args <- as.list(e)[-1L]
     if (is.call(head) && identical(head[[1L]], as.name("::")) &&
         identical(as.character(head[[2L]]), "purrr") &&
-        as.character(head[[3L]]) %in% ch_purrr_verbs) {
-      if (ch_expr_reaches(e, reaches)) add(owner, "purrr loop", as.character(head[[3L]]))
+        !as.character(head[[3L]]) %in% ch_purrr_pass_through) {
+      if (ch_expr_reaches(e, reaches)) add(owner, "purrr call", as.character(head[[3L]]))
     }
     head_name <- if (is.name(head)) as.character(head) else if (is.call(head) &&
       identical(head[[1L]], as.name("::"))) as.character(head[[3L]]) else ""
-    if (identical(head_name, "tryCatch")) {
+    if (head_name %in% ch_catchers) {
       nms <- names(args) %||% rep("", length(args))
-      handler_at <- which(nms %in% c("error", "condition"))
+      handler_at <- which(nms %in% cred_classes)
       body_at <- which(!nzchar(nms) | nms == "expr")
       guarded <- if (length(body_at)) args[[body_at[[1L]]]] else NULL
       if (length(handler_at) && !is.null(guarded) && ch_expr_reaches(guarded, reaches)) {
         for (h in handler_at) {
           if (!ch_handler_passes(args[[h]])) {
-            add(owner, "tryCatch", paste0(nms[[h]], " = handler does not pass it on"))
+            add(owner, head_name, paste0(nms[[h]], " = handler does not pass it on"))
           }
         }
         handler_names <- nms[nzchar(nms) & !nms %in% c("expr", "finally")]
-        if (!identical(utils::tail(handler_names, 1L), "error") && "error" %in% handler_names) {
+        if (identical(head_name, "tryCatch") && "error" %in% handler_names &&
+            !identical(utils::tail(handler_names, 1L), "error")) {
           add(owner, "tryCatch", "error = is not the last handler")
         }
       }
