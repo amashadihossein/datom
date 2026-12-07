@@ -954,6 +954,10 @@ datom_sync_manifest <- function(conn,
 #' On a product repo (`mode: product`) it applies a preview of the repo's set
 #' instead -- see "On a product repo" below.
 #'
+#' Each table's write raises the repo's writer floor in its own commit, and the
+#' sync stops when the installed datom is older than the floor; see
+#' "Which datom may write to a repo" in [datom_write()].
+#'
 #' @param conn A `datom_conn` object from [datom_get_conn()].
 #' @param manifest Data frame from [datom_sync_manifest()]. On an ordinary repo,
 #'   with columns `name`, `file`, `format`, `original_file_sha`, `status`. On a

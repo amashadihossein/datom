@@ -1220,6 +1220,23 @@ datom_read <- function(conn,
 #' capture a datom write halfway through. Two R sessions writing through one
 #' clone at the same time are not supported.
 #'
+#' @section Which datom may write to a repo:
+#' A repo records the oldest datom that may write to it, as `min_writer_version`
+#' in `.datom/project.yaml`. From 0.3.0, [datom_init_repo()] sets it to 0.3.0;
+#' the first write by datom 0.3.0 or later, or [datom_repo_set_data_store()],
+#' raises it to 0.3.0 in its own commit, and nothing lowers a higher one. Every
+#' command that commits or pushes first pulls, then stops, changing nothing,
+#' when the installed datom is older. Ask everyone who writes to a repo to
+#' upgrade together.
+#'
+#' Older releases are not all stopped. datom 0.2.0 checks the floor only in its
+#' writes, and only as it was when [datom_get_conn()] connected, so a session
+#' already connected keeps writing until R is restarted; its `datom_repo_*`
+#' commands are never stopped. Releases before 0.2.0 never read it. A write
+#' already running when a teammate raises the floor still lands; the next
+#' command stops. A repo made by 0.2.0 that no 0.3.0 build has written to or
+#' repointed has no floor yet.
+#'
 #' @param conn A `datom_conn` object from [datom_get_conn()].
 #' @param data Data frame to write. If `NULL` with `name`, publishes what is
 #'   committed for that table (its metadata and history, then the manifest),

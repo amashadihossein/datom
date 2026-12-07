@@ -194,6 +194,10 @@ another table or set has unfinished work, the write stops before changing
 anything, names it, and says to run \code{datom_validate(fix = TRUE)}, which
 finishes every table and set. As for tables (see \code{\link[=datom_write]{datom_write()}}), datom's own
 files are not edited by hand.
+
+Like \code{\link[=datom_write]{datom_write()}}, it raises the repo's writer floor in its own commit, and
+stops when the installed datom is older than the floor; see "Which datom may
+write to a repo" in \code{\link[=datom_write]{datom_write()}}.
 }
 
 \examples{

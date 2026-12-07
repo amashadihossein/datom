@@ -31,6 +31,17 @@
 #' progress, and when one of datom's own files for a table or set is already
 #' staged (a write stopped partway), since the commit would take it.
 #'
+#' When governance has moved the data, every write stops until `project.yaml`
+#' names the same location as `ref.json` and the connection. Reconnecting with
+#' [datom_get_conn()] pulls a real move; if `ref.json` changed alone and you
+#' expect it, this function approves it once: give it a store for the location
+#' `ref.json` names. It replaces the location fields of `storage.data` (bucket
+#' or folder, prefix, region and `endpoint`) as a set, keeping any other field.
+#'
+#' It pulls first, stops when the installed datom is older than the repo's
+#' writer floor, and raises the floor to 0.3.0 in its own commit; see
+#' "Which datom may write to a repo" in [datom_write()].
+#'
 #' @param conn A `datom_conn` object with `role = "developer"` and a local
 #'   repo path (`conn$path`).
 #' @param new_store A `datom_store_s3` or `datom_store_local` component
@@ -345,6 +356,10 @@ datom_repo_delete <- function(conn, confirm, force_gov_attached = FALSE) {
 #' progress, and when one of datom's own files for a table or set is already
 #' staged (a write stopped partway), since the commit would take it.
 #'
+#' It pulls first and stops, changing nothing, when the installed datom is older
+#' than the repo's writer floor. It never raises the floor; see
+#' "Which datom may write to a repo" in [datom_write()].
+#'
 #' @param conn A `datom_conn` object with `role = "developer"` and a local
 #'   data clone (`conn$path`).
 #' @param gov_repo_url HTTPS clone URL of the governance git repository to
@@ -634,6 +649,13 @@ datom_repo_attach_governance <- function(conn, gov_repo_url, gov_store,
 #' push would leave the remote behind forever, since every later call finds a
 #' clean tree and returns early.
 #'
+#' From datom 0.3.0 it pulls before committing, so local changes that clash with
+#' incoming commits stop it before the commit, where before they came up at the
+#' push. Then it stops, changing nothing, when the installed datom is older than
+#' the repo's writer floor. With `push = FALSE` it checks the clone as it is,
+#' without pulling. It never raises the floor; see "Which datom may write to a
+#' repo" in [datom_write()].
+#'
 #' @param conn A `datom_conn` object with `role = "developer"` and a local repo
 #'   path (`conn$path`).
 #' @param message Commit message. Required, and used only when a commit is
@@ -789,6 +811,10 @@ datom_repo_commit <- function(conn, message, paths = NULL, push = TRUE) {
 #' version (a write whose own push failed), it names the table or set, which
 #' readers cannot see until `datom_validate(fix = TRUE)`, or a write of it,
 #' publishes it. A write of any other table or set stops until then.
+#'
+#' It pulls first and stops, changing nothing, when the installed datom is older
+#' than the repo's writer floor. It never raises the floor; see
+#' "Which datom may write to a repo" in [datom_write()].
 #'
 #' @param conn A `datom_conn` object with `role = "developer"` and a local repo
 #'   path (`conn$path`).

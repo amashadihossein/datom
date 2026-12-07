@@ -337,6 +337,10 @@ print.datom_conn <- function(x, ...) {
 #' storage, and names both that repair and, labelled as abandoning the project,
 #' how to start over.
 #'
+#' The new repo accepts writes only from datom 0.3.0 or later (its
+#' `min_writer_version`); see "Which datom may write to a repo" in
+#' [datom_write()].
+#'
 #' @param path Path to the project folder. Defaults to current directory.
 #' @param project_name Project name, used for S3 namespace and git repo.
 #' @param store A `datom_store` object (from `datom_store()`). Must have role
@@ -1062,6 +1066,14 @@ datom_clone <- function(path, store, ...) {
 #' When governance gives the data's location, the region it names is checked
 #' here as the store's is when it is built: a region with no standard AWS
 #' address, or `AWS_ENDPOINT_URL*` set with no endpoint, stops the connection.
+#'
+#' When the location comes from governance's `ref.json` and is not standard AWS
+#' S3 (an `endpoint`, or a local folder), connecting says so. Readers have no
+#' second record to check it against, so keep write access to the governance
+#' store tight, with versioning and an audit log on it. A developer whose
+#' `.datom/project.yaml` names a different location than `ref.json`, even after
+#' the pull, is warned and connected; every write then stops until they agree
+#' (see [datom_repo_set_data_store()]).
 #'
 #' @return A `datom_conn` object.
 #' @export

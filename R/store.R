@@ -734,12 +734,18 @@ print.datom_store <- function(x, ...) {
 #' or data component of a `datom_store`. Validates credentials and bucket access
 #' at construction time (unless `validate = FALSE`).
 #'
+#' Give the credentials one of two ways: `credentials`, a function that returns
+#' them, or `access_key` and `secret_key` (and `session_token`). Never both.
+#' See "Credentials" below.
+#'
 #' @param bucket S3 bucket name.
 #' @param prefix S3 key prefix (e.g., `"project/"`). NULL for no prefix.
 #' @param region AWS region (default `"us-east-1"`).
-#' @param access_key AWS access key ID.
-#' @param secret_key AWS secret access key.
+#' @param access_key AWS access key ID. Leave out when you give `credentials`.
+#' @param secret_key AWS secret access key. Leave out when you give
+#'   `credentials`.
 #' @param session_token Optional AWS session token (for temporary credentials).
+#'   Leave out when you give `credentials`.
 #' @param validate If `TRUE` (default), validate credentials and bucket access
 #'   at construction time. Set to `FALSE` for tests or offline use.
 #' @param endpoint The address of an S3-compatible service, such as MinIO, or
@@ -767,6 +773,77 @@ print.datom_store <- function(x, ...) {
 #'     new content at the same moment both upload. The second file replaces
 #'     the first, and reads of one of the two versions are then refused by the
 #'     hash check.
+#' @param credentials A function that takes no arguments and returns the keys,
+#'   for single sign-on and other keys that expire. `NULL` (the default) to
+#'   give `access_key` and `secret_key` instead. See "Credentials" below.
+#'
+#' @section Credentials:
+#' A credential function returns a named list: `access_key`, `secret_key`,
+#' and optionally `session_token` and `expiration`, when the keys stop working
+#' (a date-time, or a string such as `"2026-12-06T18:00:00Z"` with its time
+#' zone). Leave `expiration` out for keys that do not expire.
+#'
+#' datom calls the function when it first needs keys: when the store checks
+#' the bucket (`validate = TRUE`), otherwise at the first request. It calls it
+#' again before a request once the keys it holds have 15 minutes or less left,
+#' so a long job renews as it goes. For keys kept in your system's keychain:
+#'
+#' ```r
+#' my_credentials <- function() {
+#'   list(
+#'     access_key = keyring::key_get("aws_access_key"),
+#'     secret_key = keyring::key_get("aws_secret_key")
+#'   )
+#' }
+#' store <- datom_store_s3("my-bucket", credentials = my_credentials)
+#' ```
+#'
+#' Write the function so it works on its own: call packages as
+#' `keyring::key_get()`, and use no variables from your session. A parallel
+#' worker started as a fresh R process calls it without them.
+#'
+#' **Requests are signed only with the keys the store gives.** datom never reads
+#' AWS environment variables (`AWS_ACCESS_KEY_ID`, `AWS_PROFILE` and the rest),
+#' `~/.aws/credentials`, `~/.aws/config` or instance metadata. To use one of
+#' those, read it inside your function.
+#'
+#' **What datom keeps.** With a function, the keys stay in memory inside datom,
+#' never in the store or the connection, so `saveRDS()`, a saved workspace
+#' (`.RData`) or a knitr cache writes no key; a new R session calls the
+#' function again. Keys passed directly are held in the store and the
+#' connection, so saving either writes them to disk. That form is the simplest,
+#' and the way out if a function misbehaves. Either way, it is safest never to
+#' save the workspace: `usethis::use_blank_slate()`.
+#'
+#' @section When credentials run out or leak:
+#' * **A login that has expired** (single sign-on, say) stops the command with
+#'   "The credential function failed", your function's own error attached. Log
+#'   in again (for example `aws sso login`) and re-run the command. With
+#'   `validate = TRUE` this already happens here.
+#' * **It expires partway through a command.** Readers keep seeing the version
+#'   they saw. Log in and run the same command again: it finishes what the
+#'   first run left (see "If a write stops partway" in [datom_write()]).
+#'   [datom_sync()] first says which tables it synced and which it did not
+#'   reach. For [datom_init_repo()], the re-run stops and names the repair.
+#' * **Unusable keys**: a result that is not a named list, lacks a key, has an
+#'   `expiration` without a time zone, or has already expired stops with
+#'   `datom_credentials_invalid`, naming the field and never its value. A
+#'   function that needs an argument is refused here.
+#' * **Keys that live 15 minutes or less**, or a source that hands back the
+#'   same keys until just before they expire: datom calls the function before
+#'   every request until it returns fresher keys. One that assumes a role on
+#'   each call may then be slowed down by AWS.
+#' * **A computer clock wrong by more than 15 minutes**: AWS refuses requests
+#'   signed with good keys. Correct the clock.
+#' * **Keys AWS no longer accepts** (revoked, or a session token passed directly
+#'   that has run out): datom only sees AWS's reply, so these are ordinary
+#'   storage errors.
+#' * **Parallel workers** started as fresh R processes call the function once
+#'   each; on macOS the keychain may ask in each one. A function that uses your
+#'   session's variables fails there with "object not found".
+#' * **Saved sessions**: with a function, no key is in the file. Keys passed
+#'   directly, keys you keep in your own variables, and keys written inside the
+#'   function are saved with the session.
 #'
 #' @return A `datom_store_s3` object.
 #' @export
@@ -791,6 +868,20 @@ print.datom_store <- function(x, ...) {
 #'   endpoint = "https://minio.example.org",
 #'   validate = FALSE
 #' )
+#'
+#' # Keys from a function, called when datom first needs them
+#' my_credentials <- function() {
+#'   list(
+#'     access_key = Sys.getenv("MY_AWS_KEY"),
+#'     secret_key = Sys.getenv("MY_AWS_SECRET")
+#'   )
+#' }
+#' fn_store <- datom_store_s3(
+#'   bucket = "my-datom-bucket",
+#'   credentials = my_credentials,
+#'   validate = FALSE
+#' )
+#' fn_store
 datom_store_s3 <- function(bucket,
                            prefix = NULL,
                            region = "us-east-1",
@@ -1045,9 +1136,20 @@ print.datom_store_s3 <- function(x, ...) {
 #' component inside `datom_store()`. Attempting to create a composite store
 #' without governance will abort with a clear message.
 #'
-#' @param access_key AWS access key ID.
-#' @param secret_key AWS secret access key.
+#' Give the credentials as `credentials`, a function that returns them, or as
+#' `access_key` and `secret_key`; never both. The function works as in
+#' [datom_store_s3()] (see "Credentials" and "When credentials run out or
+#' leak" there), except that it is first called at the first request: this
+#' component has no bucket to check. It takes no `endpoint`: everything about
+#' where the data lives comes from `ref.json`.
+#'
+#' @param access_key AWS access key ID. Leave out when you give `credentials`.
+#' @param secret_key AWS secret access key. Leave out when you give
+#'   `credentials`.
 #' @param session_token Optional AWS session token (for temporary credentials).
+#' @param credentials A function that takes no arguments and returns the keys;
+#'   see [datom_store_s3()]. `NULL` (the default) to give `access_key` and
+#'   `secret_key` instead.
 #'
 #' @return A `datom_store_s3_creds` object.
 #' @export

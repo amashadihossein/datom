@@ -49,7 +49,8 @@ Requirements approved 2026-10-27 and amended through 2026-11-12. Design approved
 list drafted 2026-11-19, reviewed twice the same day and three times on 2026-11-30 (below), and
 approved by the owner on 2026-11-30.** Tasks 1, 2 and 3 done 2026-11-30, tasks 4 and 5 on 2026-12-01, task 6 on
 2026-12-02, tasks 7 and 8 on 2026-12-03, the purity audit after task 8 on 2026-12-06,
-task 9 on 2026-12-06 (their entries below); next: task 10, after the owner's go-ahead.
+tasks 9 and 10 on 2026-12-06 (their entries below); next: the test coverage review
+flagged before task 11, then task 11, after the owner's go-ahead.
 
 ### Deferred: telling the user to run git (#143)
 
@@ -766,7 +767,28 @@ The same agent; both points of the fourth review found applied. Docs only.
     it; the list check reddens when one command is dropped.
   - Acceptance: AC8, AC11, correctness properties 6 and 7.
 
-- [ ] **10. Documentation** (R6; R4b's documented rows)
+- [x] **10. Documentation** (R6; R4b's documented rows)
+  - **Done 2026-12-06.** Suite 7671 expectations, unchanged. `R CMD check` without tests: 0
+    errors, 0 warnings, 0 notes. Differences from the list below:
+    - **The writer floor's shared explanation is on `?datom_write`** ("Which datom may write to a
+      repo", two short paragraphs, with R3.8's split by release), and each command that raises or
+      checks it has one line pointing there: `?datom_init_repo`, `?datom_write_set`,
+      `?datom_sync`, `?datom_validate`, `?datom_repo_set_data_store`, `?datom_repo_commit` (with
+      the earlier pull, from task 4's review), `?datom_repo_push`,
+      `?datom_repo_attach_governance`. The refusal itself does not point at `?datom_schema`, which
+      is about formats, so the floor was not put there.
+    - **R4b's documented rows**: the credential ones (FM2-FM4, FM7-FM14, FM16) are in
+      `?datom_store_s3`'s "Credentials" and "When credentials run out or leak"; the location ones
+      (FM17, FM18) in `?datom_get_conn`'s "The server address" and `?datom_repo_set_data_store`;
+      the floor ones (FM19-FM21) in `?datom_write`'s section. FM7 was already there from task 1.
+    - The keychain example is a code block in the "Credentials" section, not in `@examples`, so
+      the examples need no `keyring`; the runnable example reads two environment variables inside
+      the function, with `validate = FALSE`.
+    - **One new doc line tells the user to run git**: decision F's `NEWS.md` entry ("then commit
+      and push it"). It was decided before the rule against such lines, and is in #143's list;
+      raised at this task's checkpoint.
+    - The `.github/copilot-instructions.md` example under "Functional over loops" became a
+      `purrr::map_chr()` over plain data, with a note pointing at the new "Don'ts" line.
   - `?datom_store_s3` and `?datom_store_s3_creds`: `credentials`, the returned list, a keychain
     (`keyring`) example function written self-contained, the credential rule in plain words; the
     `endpoint` argument and its notes on S3-compatible services; the section "When credentials run

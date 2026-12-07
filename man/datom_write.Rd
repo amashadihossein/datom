@@ -100,6 +100,25 @@ capture a datom write halfway through. Two R sessions writing through one
 clone at the same time are not supported.
 }
 
+\section{Which datom may write to a repo}{
+
+A repo records the oldest datom that may write to it, as \code{min_writer_version}
+in \code{.datom/project.yaml}. From 0.3.0, \code{\link[=datom_init_repo]{datom_init_repo()}} sets it to 0.3.0;
+the first write by datom 0.3.0 or later, or \code{\link[=datom_repo_set_data_store]{datom_repo_set_data_store()}},
+raises it to 0.3.0 in its own commit, and nothing lowers a higher one. Every
+command that commits or pushes first pulls, then stops, changing nothing,
+when the installed datom is older. Ask everyone who writes to a repo to
+upgrade together.
+
+Older releases are not all stopped. datom 0.2.0 checks the floor only in its
+writes, and only as it was when \code{\link[=datom_get_conn]{datom_get_conn()}} connected, so a session
+already connected keeps writing until R is restarted; its \verb{datom_repo_*}
+commands are never stopped. Releases before 0.2.0 never read it. A write
+already running when a teammate raises the floor still lands; the next
+command stops. A repo made by 0.2.0 that no 0.3.0 build has written to or
+repointed has no floor yet.
+}
+
 \examples{
 # Offline, self-contained: a bare git repo stands in for GitHub and a
 # local directory for object storage.

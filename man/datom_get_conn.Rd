@@ -45,6 +45,14 @@ The address of an S3-compatible service is given to the store, as
 When governance gives the data's location, the region it names is checked
 here as the store's is when it is built: a region with no standard AWS
 address, or \verb{AWS_ENDPOINT_URL*} set with no endpoint, stops the connection.
+
+When the location comes from governance's \code{ref.json} and is not standard AWS
+S3 (an \code{endpoint}, or a local folder), connecting says so. Readers have no
+second record to check it against, so keep write access to the governance
+store tight, with versioning and an audit log on it. A developer whose
+\code{.datom/project.yaml} names a different location than \code{ref.json}, even after
+the pull, is warned and connected; every write then stops until they agree
+(see \code{\link[=datom_repo_set_data_store]{datom_repo_set_data_store()}}).
 }
 
 \examples{

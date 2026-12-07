@@ -23,11 +23,13 @@ datom_store_s3(
 
 \item{region}{AWS region (default \code{"us-east-1"}).}
 
-\item{access_key}{AWS access key ID.}
+\item{access_key}{AWS access key ID. Leave out when you give \code{credentials}.}
 
-\item{secret_key}{AWS secret access key.}
+\item{secret_key}{AWS secret access key. Leave out when you give
+\code{credentials}.}
 
-\item{session_token}{Optional AWS session token (for temporary credentials).}
+\item{session_token}{Optional AWS session token (for temporary credentials).
+Leave out when you give \code{credentials}.}
 
 \item{validate}{If \code{TRUE} (default), validate credentials and bucket access
 at construction time. Set to \code{FALSE} for tests or offline use.}
@@ -59,6 +61,10 @@ new content at the same moment both upload. The second file replaces
 the first, and reads of one of the two versions are then refused by the
 hash check.
 }}
+
+\item{credentials}{A function that takes no arguments and returns the keys,
+for single sign-on and other keys that expire. \code{NULL} (the default) to
+give \code{access_key} and \code{secret_key} instead. See "Credentials" below.}
 }
 \value{
 A \code{datom_store_s3} object.
@@ -68,6 +74,84 @@ Constructs a validated S3 storage component for use as either the governance
 or data component of a \code{datom_store}. Validates credentials and bucket access
 at construction time (unless \code{validate = FALSE}).
 }
+\details{
+Give the credentials one of two ways: \code{credentials}, a function that returns
+them, or \code{access_key} and \code{secret_key} (and \code{session_token}). Never both.
+See "Credentials" below.
+}
+\section{Credentials}{
+
+A credential function returns a named list: \code{access_key}, \code{secret_key},
+and optionally \code{session_token} and \code{expiration}, when the keys stop working
+(a date-time, or a string such as \code{"2026-12-06T18:00:00Z"} with its time
+zone). Leave \code{expiration} out for keys that do not expire.
+
+datom calls the function when it first needs keys: when the store checks
+the bucket (\code{validate = TRUE}), otherwise at the first request. It calls it
+again before a request once the keys it holds have 15 minutes or less left,
+so a long job renews as it goes. For keys kept in your system's keychain:
+
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{my_credentials <- function() \{
+  list(
+    access_key = keyring::key_get("aws_access_key"),
+    secret_key = keyring::key_get("aws_secret_key")
+  )
+\}
+store <- datom_store_s3("my-bucket", credentials = my_credentials)
+}\if{html}{\out{</div>}}
+
+Write the function so it works on its own: call packages as
+\code{keyring::key_get()}, and use no variables from your session. A parallel
+worker started as a fresh R process calls it without them.
+
+\strong{Requests are signed only with the keys the store gives.} datom never reads
+AWS environment variables (\code{AWS_ACCESS_KEY_ID}, \code{AWS_PROFILE} and the rest),
+\verb{~/.aws/credentials}, \verb{~/.aws/config} or instance metadata. To use one of
+those, read it inside your function.
+
+\strong{What datom keeps.} With a function, the keys stay in memory inside datom,
+never in the store or the connection, so \code{saveRDS()}, a saved workspace
+(\code{.RData}) or a knitr cache writes no key; a new R session calls the
+function again. Keys passed directly are held in the store and the
+connection, so saving either writes them to disk. That form is the simplest,
+and the way out if a function misbehaves. Either way, it is safest never to
+save the workspace: \code{usethis::use_blank_slate()}.
+}
+
+\section{When credentials run out or leak}{
+
+\itemize{
+\item \strong{A login that has expired} (single sign-on, say) stops the command with
+"The credential function failed", your function's own error attached. Log
+in again (for example \verb{aws sso login}) and re-run the command. With
+\code{validate = TRUE} this already happens here.
+\item \strong{It expires partway through a command.} Readers keep seeing the version
+they saw. Log in and run the same command again: it finishes what the
+first run left (see "If a write stops partway" in \code{\link[=datom_write]{datom_write()}}).
+\code{\link[=datom_sync]{datom_sync()}} first says which tables it synced and which it did not
+reach. For \code{\link[=datom_init_repo]{datom_init_repo()}}, the re-run stops and names the repair.
+\item \strong{Unusable keys}: a result that is not a named list, lacks a key, has an
+\code{expiration} without a time zone, or has already expired stops with
+\code{datom_credentials_invalid}, naming the field and never its value. A
+function that needs an argument is refused here.
+\item \strong{Keys that live 15 minutes or less}, or a source that hands back the
+same keys until just before they expire: datom calls the function before
+every request until it returns fresher keys. One that assumes a role on
+each call may then be slowed down by AWS.
+\item \strong{A computer clock wrong by more than 15 minutes}: AWS refuses requests
+signed with good keys. Correct the clock.
+\item \strong{Keys AWS no longer accepts} (revoked, or a session token passed directly
+that has run out): datom only sees AWS's reply, so these are ordinary
+storage errors.
+\item \strong{Parallel workers} started as fresh R processes call the function once
+each; on macOS the keychain may ask in each one. A function that uses your
+session's variables fails there with "object not found".
+\item \strong{Saved sessions}: with a function, no key is in the file. Keys passed
+directly, keys you keep in your own variables, and keys written inside the
+function are saved with the session.
+}
+}
+
 \examples{
 s3 <- datom_store_s3(
   bucket = "my-datom-bucket",
@@ -88,4 +172,18 @@ minio <- datom_store_s3(
   endpoint = "https://minio.example.org",
   validate = FALSE
 )
+
+# Keys from a function, called when datom first needs them
+my_credentials <- function() {
+  list(
+    access_key = Sys.getenv("MY_AWS_KEY"),
+    secret_key = Sys.getenv("MY_AWS_SECRET")
+  )
+}
+fn_store <- datom_store_s3(
+  bucket = "my-datom-bucket",
+  credentials = my_credentials,
+  validate = FALSE
+)
+fn_store
 }

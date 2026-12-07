@@ -103,6 +103,10 @@ and the message says how to finish: connect with
 folder that already holds a project refuses before touching the git repo or
 storage, and names both that repair and, labelled as abandoning the project,
 how to start over.
+
+The new repo accepts writes only from datom 0.3.0 or later (its
+\code{min_writer_version}); see "Which datom may write to a repo" in
+\code{\link[=datom_write]{datom_write()}}.
 }
 
 \examples{

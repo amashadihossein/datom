@@ -1,9 +1,50 @@
 # datom (development version)
+* **Breaking:** `datom_get_conn()` no longer takes `endpoint`. Give it to the
+  store instead, `datom_store_s3(endpoint = )`; data and governance can then
+  sit on different services (#134, `?datom_store_s3`).
+* **Breaking:** with no `endpoint` on the store, `datom_store_s3()` stops while
+  `AWS_ENDPOINT_URL_S3` or `AWS_ENDPOINT_URL` is set, rather than sending
+  requests there. Give the store `endpoint =`, or unset the variable (#134).
+* **Breaking:** a region with no standard AWS address, such as `cn-north-1`,
+  needs `datom_store_s3(endpoint = )` (#134).
+* **Breaking:** `endpoint_url` in `~/.aws/config` is ignored, so requests go to
+  standard AWS and fail there. datom never reads that file and cannot warn;
+  give the store `endpoint =` (#134).
+* A project on an S3-compatible service made before 0.3.0 has no `endpoint` in
+  its `.datom/project.yaml`, so connecting with a store that has one stops
+  with "Store/config mismatch". Add `endpoint: <url>` under `storage.data` in
+  that file, then commit and push it (#134).
+* **A repo refuses writes from datom older than 0.3.0** once datom 0.3.0 has
+  created it, written to it or repointed it (`min_writer_version` in
+  `.datom/project.yaml`). Every command that commits or pushes pulls, then
+  checks; `datom_repo_commit()`, `datom_repo_push()`,
+  `datom_repo_attach_governance()` and `datom_repo_set_data_store()` now pull
+  first too. Older releases are not all stopped: datom 0.2.0 is stopped only
+  at its first write after reconnecting, so ask teammates to upgrade and
+  restart R; its `datom_repo_*` commands and releases before 0.2.0 are never
+  stopped. A write already running when the floor rises lands (#134, "Which
+  datom may write to a repo" in `?datom_write`).
 * **Upgrade everyone who writes to a repo at the same time.** A write by datom
   0.2.0 or earlier that stops after its push leaves a version with no data
   file, and an upgraded teammate's next write then publishes it, so its reads
   fail. A project such a write has already broken is not rescued: a re-run or
   `datom_validate(fix = TRUE)` can still leave its readers failing (#155).
+* S3 keys can come from a function: `datom_store_s3(credentials = )` and
+  `datom_store_s3_creds(credentials = )`, for single sign-on and other keys
+  that expire. datom calls it again before the keys run out, and keeps them in
+  memory only, so a saved session or cache holds none. An expired login stops
+  any command with `datom_credentials_failed`, never reworded; log in and run
+  the same command again to finish it (#134, `?datom_store_s3`).
+* Every S3 request is signed only with the store's keys and sent only to the
+  store's address: datom never reads AWS environment variables, `~/.aws` files
+  or instance metadata (#134, `?datom_store_s3`).
+* With governance attached, a write stops, changing nothing, unless `ref.json`,
+  `.datom/project.yaml` and the connection name the same data location.
+  `datom_get_conn()` warns instead of stopping, and
+  `datom_repo_set_data_store()` approves an expected change. `ref.json` now
+  records the endpoint, a connection follows its whole location, and readers
+  are told when data comes from somewhere other than standard AWS (#134,
+  `?datom_repo_set_data_store`, `?datom_get_conn`).
 
 * **A command that stops partway now finishes when you run it again.** Before,
   a `datom_write()` that broke between its push and its upload left a version
@@ -79,7 +120,7 @@
 
 * Requires `paws.storage` 0.8.0 or later. Data files are uploaded only if
   absent, with a checksum; an S3-compatible service that rejects either stops
-  every write at its first step (#155, `endpoint` in `?datom_get_conn`).
+  every write at its first step (#155, `endpoint` in `?datom_store_s3`).
 
 * **Breaking:** `datom_store()` with an `https://` `data_repo_url` and no
   `github_pat` now stops; it used to make a read-only store. Leave out

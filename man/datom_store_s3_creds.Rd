@@ -12,11 +12,16 @@ datom_store_s3_creds(
 )
 }
 \arguments{
-\item{access_key}{AWS access key ID.}
+\item{access_key}{AWS access key ID. Leave out when you give \code{credentials}.}
 
-\item{secret_key}{AWS secret access key.}
+\item{secret_key}{AWS secret access key. Leave out when you give
+\code{credentials}.}
 
 \item{session_token}{Optional AWS session token (for temporary credentials).}
+
+\item{credentials}{A function that takes no arguments and returns the keys;
+see \code{\link[=datom_store_s3]{datom_store_s3()}}. \code{NULL} (the default) to give \code{access_key} and
+\code{secret_key} instead.}
 }
 \value{
 A \code{datom_store_s3_creds} object.
@@ -31,6 +36,13 @@ construction style for readers when a governance store is in place.
 A \code{datom_store_s3_creds} component \strong{must} be paired with a governance
 component inside \code{datom_store()}. Attempting to create a composite store
 without governance will abort with a clear message.
+
+Give the credentials as \code{credentials}, a function that returns them, or as
+\code{access_key} and \code{secret_key}; never both. The function works as in
+\code{\link[=datom_store_s3]{datom_store_s3()}} (see "Credentials" and "When credentials run out or
+leak" there), except that it is first called at the first request: this
+component has no bucket to check. It takes no \code{endpoint}: everything about
+where the data lives comes from \code{ref.json}.
 }
 \examples{
 creds <- datom_store_s3_creds(

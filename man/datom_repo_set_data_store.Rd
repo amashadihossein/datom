@@ -44,6 +44,17 @@ cannot see until \code{datom_validate(fix = TRUE)}, or a write of it, publishes 
 It stops before changing anything while a merge datom did not start is in
 progress, and when one of datom's own files for a table or set is already
 staged (a write stopped partway), since the commit would take it.
+
+When governance has moved the data, every write stops until \code{project.yaml}
+names the same location as \code{ref.json} and the connection. Reconnecting with
+\code{\link[=datom_get_conn]{datom_get_conn()}} pulls a real move; if \code{ref.json} changed alone and you
+expect it, this function approves it once: give it a store for the location
+\code{ref.json} names. It replaces the location fields of \code{storage.data} (bucket
+or folder, prefix, region and \code{endpoint}) as a set, keeping any other field.
+
+It pulls first, stops when the installed datom is older than the repo's
+writer floor, and raises the floor to 0.3.0 in its own commit; see
+"Which datom may write to a repo" in \code{\link[=datom_write]{datom_write()}}.
 }
 \examples{
 # Offline, self-contained: a bare git repo stands in for GitHub and a

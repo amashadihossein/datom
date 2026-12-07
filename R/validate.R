@@ -109,6 +109,10 @@ datom_repository_check <- function(path) {
 #' before its manifest upload. It compares storage with itself (no git read),
 #' and `fix = TRUE`, or the artifact's next write, clears it.
 #'
+#' With `fix = TRUE` it stops, as a write does, when the installed datom is older
+#' than the repo's writer floor; see "Which datom may write to a repo" in
+#' [datom_write()].
+#'
 #' @param conn A `datom_conn` object from [datom_get_conn()].
 #' @param fix If `TRUE`, runs the repair after the checks, whether or not they
 #'   found anything (the repair also finishes what they cannot see). In order:

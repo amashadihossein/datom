@@ -33,6 +33,10 @@ hold.
 version (a write whose own push failed), it names the table or set, which
 readers cannot see until \code{datom_validate(fix = TRUE)}, or a write of it,
 publishes it. A write of any other table or set stops until then.
+
+It pulls first and stops, changing nothing, when the installed datom is older
+than the repo's writer floor. It never raises the floor; see
+"Which datom may write to a repo" in \code{\link[=datom_write]{datom_write()}}.
 }
 \examples{
 # Offline, self-contained: a bare git repo stands in for GitHub and a

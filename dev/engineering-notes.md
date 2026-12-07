@@ -632,6 +632,37 @@ suite that only checks that *something* failed.
   `inherit = FALSE`. So the choice guarded nothing. The loop now uses `purrr::reduce()`, as the
   conventions ask. Probe the claim before writing a comment that depends on it.
 
+- **A credential failure is the case that cannot be lost** (s3-credential-function, 2026-12-03).
+  A store's credential function is called inside storage requests, deep under handlers written for
+  ordinary storage errors, and a user whose login expired must see "log in again", not "Could not
+  read the stored manifest". So the failure is labelled once, where datom calls the function
+  (`.datom_cred_call()`: `datom_credentials_failed` or `datom_credentials_invalid`, both
+  `datom_credentials_error`), and every handler around code that can reach the function passes it
+  on as its first line:
+  ```r
+  # WRONG: error = catches what the first handler raises, and rewords it.
+  tryCatch(
+    .datom_storage_read_json(conn, key),
+    datom_credentials_error = function(e) stop(e),
+    error = function(e) NULL
+  )
+  # RIGHT: the pass-on line first, and error = the last handler listed.
+  tryCatch(
+    .datom_storage_read_json(conn, key),
+    error = function(e) {
+      .datom_pass_credentials(e)
+      NULL
+    }
+  )
+  ```
+  Loops over such code use `lapply()` / `vapply()`, not `purrr` (the rule above), and a client is
+  got before the handler, not inside it (`.datom_s3_get_client()`). Two tests hold this:
+  `test-credential-handlers.R` reads the loaded namespace and fails on any `purrr::` call (except
+  `reduce`, `accumulate`, `detect`, `some`), `try()`, or handler of `tryCatch()`,
+  `withCallingHandlers()` or `rlang::try_fetch()` for a class a credential failure carries, around
+  code that can reach the function, without the pass-on line; `test-credential-sweep.R` forces the
+  failure at every storage request of every exported command and checks the caller gets it
+  unchanged. A false alarm from the first is fixed by the harmless safe form, not by an exemption.
 ### Adding a field to a metadata document is not the same size of change on each list
 
 Landed 2026-09-10 with `kind` (which kind of artifact the document describes) entering per-artifact
@@ -1296,6 +1327,28 @@ check 4b of `dev/check-spec.R` sees that. A closed spec's line citations are kep
 ("this line, on that day") and reported as a note. Function names in `dev/check-spec.R`'s check 4b
 are gated only in **ticked tasks of an open spec**: a requirement may name a function not yet
 written, and a closed spec legitimately names functions later renamed.
+
+### The writer floor
+
+`.datom_min_writer_version` (`R/forward-compat.R`) is the oldest datom a repo accepts writes from,
+once a build of this release has created it, written to it or repointed it. Added by
+s3-credential-function (2026-12-01).
+
+- **Whoever raises the constant bumps `DESCRIPTION`'s `Version` to at least the same number in the
+  same change.** The installed version is checked against the floor, so a `dev` build below it
+  refuses its own repos and the suite fails everywhere. `test-writer-floor.R` has a test that the
+  installed version meets the constant.
+- **Raise it only for a real incompatibility**, and only as a minor version: a CRAN fix of the
+  previous release is a patch bump made from `main` without the feature, and must not pass.
+- **It rises only in a command's own commit** (`datom_init_repo()`, `datom_write()`,
+  `datom_write_set()`, `datom_repo_set_data_store()`), never in a commit of its own: a commit takes
+  the whole index, so a separate one would carry the user's staged files, and `datom_sync()` reads
+  a moved HEAD as a write that failed partway. A write that stops after raising it and before its
+  commit leaves the edit uncommitted; every pull puts `project.yaml` back when that is its only
+  change (`.datom_reset_floor_leftover()`), and says so.
+- **Not every older build is stopped**: 0.2.0 checks a copy taken at connect, in its writes only,
+  and releases before 0.2.0 never read the field. Describe the floor with that split (the help's
+  "Which datom may write to a repo" in `?datom_write`).
 
 ### A probe that trips the writer's vocabulary check is too crude
 
