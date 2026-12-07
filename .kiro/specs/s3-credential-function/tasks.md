@@ -49,8 +49,8 @@ Requirements approved 2026-10-27 and amended through 2026-11-12. Design approved
 list drafted 2026-11-19, reviewed twice the same day and three times on 2026-11-30 (below), and
 approved by the owner on 2026-11-30.** Tasks 1, 2 and 3 done 2026-11-30, tasks 4 and 5 on 2026-12-01, task 6 on
 2026-12-02, tasks 7 and 8 on 2026-12-03, the purity audit after task 8 on 2026-12-06,
-tasks 9 and 10 on 2026-12-06 (their entries below); next: the test coverage review
-flagged before task 11, then task 11, after the owner's go-ahead.
+tasks 9 and 10 on 2026-12-06 (their entries below); the test coverage review flagged before
+task 11 on 2026-12-06; next: task 11, after the owner's go-ahead.
 
 ### Deferred: telling the user to run git (#143)
 
@@ -826,6 +826,24 @@ The same agent; both points of the fourth review found applied. Docs only.
   - Acceptance: AC9's documented half; `devtools::check()` clean of documentation notes.
 
 - [ ] **11. End to end, and spec completion** (conventions items 5 and 7)
+  - **Test coverage review, before this task** (Claude Code, of `0851341`, 2026-12-06): every
+    guarded failure mode in R4b, design section 10's two extra rows and the 14 correctness
+    properties have tests that check the right behaviour; none is missing. AC10 was short of seven
+    probes, now run (`research/coverage_review_probes.R`, each alone against its own test file,
+    with a control that reddened nothing; tree restored):
+    | Guard | Probe | Reddened |
+    |---|---|---|
+    | Keys got before the bucket check's handler | got inside a handler that rewords them | "a credential failure at the bucket check reaches the caller as itself" |
+    | The function's error labelled `datom_credentials_failed` (AC3) | raw error let through | that test, and the bucket-check test |
+    | No call at construction with `validate = FALSE` (AC5) | called anyway | "validate = FALSE calls the function at the first request" and 6 others |
+    | No call in `datom_store_s3_creds()` (AC5) | called there | its either/or test, and the DD1 rebuild test |
+    | No key in a saved store or connection (FM10, AC6) | the connection carries the held keys | "serialised and saved ... hold no key", and the no-client test |
+    | The sweep's re-run comparison (FM3, AC8) | a write's re-run skips heal's publish | `datom_write()`'s sweep: the re-run after failure 10 named other stored versions |
+    | The connection carries its function (FM12) | it drops `credentials` | the fresh-R-process test, and 11 others |
+    | DD1's address for the function form | the client built at a fixed address | "a function-form connection rebuilt at ref.json's location builds its client there" |
+
+    Traceability: this spec's AC1-AC7, AC14 and AC15 now name their main tests, qualified as
+    "(s3cf ACn)" because datom-sets' ids appear in older tests.
   - The test coverage review (escalation flag), before anything below.
   - `dev/e2e-solo-local.R`, run by the agent.
   - `dev/e2e-solo-s3.R`, run by the owner in two modes (owner, decision B, 2026-11-19): keys passed

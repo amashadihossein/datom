@@ -87,7 +87,7 @@ test_that(".datom_s3_check_address accepts AWS's standard regions and GovCloud",
   }
 })
 
-test_that(".datom_s3_check_address refuses a region with no standard address unless an endpoint is given", {
+test_that(".datom_s3_check_address refuses a region with no standard address unless an endpoint is given (s3cf AC7)", {
   for (region in c("cn-north-1", "cn-northwest-1", "us-iso-east-1",
                    "us-isob-east-1", "us-isof-south-1", "eu-isoe-west-1",
                    "eusc-de-east-1", "not-a-region")) {
@@ -99,7 +99,7 @@ test_that(".datom_s3_check_address refuses a region with no standard address unl
   }
 })
 
-test_that(".datom_s3_check_address refuses AWS_ENDPOINT_URL* with no endpoint, and ignores it with one", {
+test_that(".datom_s3_check_address refuses AWS_ENDPOINT_URL* with no endpoint, and ignores it with one (s3cf AC7)", {
   for (var in c("AWS_ENDPOINT_URL_S3", "AWS_ENDPOINT_URL")) {
     local({
       withr::local_envvar(stats::setNames("https://elsewhere.example", var))
@@ -146,7 +146,7 @@ test_that("a request goes to the endpoint, bucket in the path", {
   expect_match(got$path, "^/my-bucket")
 })
 
-test_that("nothing on the machine moves a request off the standard address (R3.4, FM7)", {
+test_that("nothing on the machine moves a request off the standard address (R3.4, FM7, s3cf AC7)", {
   # paws reads all three when it is given no address (research F6, probe case H).
   home <- withr::local_tempdir()
   fs::dir_create(fs::path(home, ".aws"))

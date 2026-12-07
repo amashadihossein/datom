@@ -185,7 +185,7 @@ cr_store <- function(fn, validate = FALSE, ...) {
                  validate = validate, ...)
 }
 # --- the store takes a function or keys, never both, never neither (R1.1, R1.3) --
-test_that("datom_store_s3() takes a credential function or keys, not both and not neither", {
+test_that("datom_store_s3() takes a credential function or keys, not both and not neither (s3cf AC1)", {
   f <- cr_fn()$fn
   expect_error(datom_store_s3("b", credentials = f, access_key = "A", secret_key = "S",
                               validate = FALSE),
@@ -210,7 +210,7 @@ test_that("datom_store_s3() takes a credential function or keys, not both and no
   expect_null(store$access_key)
   expect_null(store$secret_key)
 })
-test_that("datom_store_s3_creds() takes a credential function or keys, and never calls it", {
+test_that("datom_store_s3_creds() takes a credential function or keys, and never calls it (s3cf AC1, AC5)", {
   f <- cr_fn()
   expect_error(datom_store_s3_creds(credentials = f$fn, access_key = "A", secret_key = "S"),
                class = "datom_store_credentials_form")
@@ -253,12 +253,12 @@ cr_invalid <- function(x) {
   expect_s3_class(err, "datom_credentials_error")
   cli::ansi_strip(conditionMessage(err))
 }
-test_that("a result that is not a named list is refused", {
+test_that("a result that is not a named list is refused (s3cf AC2)", {
   expect_match(cr_invalid("AKIDOK"), "named list")
   expect_match(cr_invalid(list("AKIDOK", "sk")), "named list")
   expect_match(cr_invalid(NULL), "named list")
 })
-test_that("a missing or empty key is refused, naming the field and never the value", {
+test_that("a missing or empty key is refused, naming the field and never the value (s3cf AC2)", {
   expect_match(cr_invalid(list(secret_key = "sk-SECRET")), "access_key.{0,3} is missing")
   expect_match(cr_invalid(list(access_key = "AKIDOK")), "secret_key.{0,3} is missing")
   msg <- cr_invalid(list(access_key = "", secret_key = "sk-SECRET"))
@@ -268,13 +268,13 @@ test_that("a missing or empty key is refused, naming the field and never the val
   expect_match(msg, "access_key")
   expect_match(cr_invalid(list(access_key = "AKIDOK", secret_key = NA_character_)), "secret_key")
 })
-test_that("a session_token that is not a non-empty string is refused", {
+test_that("a session_token that is not a non-empty string is refused (s3cf AC2)", {
   msg <- cr_invalid(c(cr_ok, list(session_token = 98765)))
   expect_match(msg, "session_token")
   expect_false(grepl("98765", msg, fixed = TRUE))
   expect_match(cr_invalid(c(cr_ok, list(session_token = ""))), "session_token")
 })
-test_that("an expiration that is unreadable, a bare number, or has no time zone is refused", {
+test_that("an expiration that is unreadable, a bare number, or has no time zone is refused (s3cf AC2)", {
   msg <- cr_invalid(c(cr_ok, list(expiration = "tomorrow-SECRET")))
   expect_match(msg, "expiration")
   expect_false(grepl("tomorrow-SECRET", msg, fixed = TRUE))
@@ -284,7 +284,7 @@ test_that("an expiration that is unreadable, a bare number, or has no time zone 
   expect_match(cr_invalid(c(cr_ok, list(expiration = as.POSIXct(NA)))), "expiration")
   expect_match(cr_invalid(c(cr_ok, list(expiration = TRUE))), "expiration")
 })
-test_that("credentials that have already expired are refused", {
+test_that("credentials that have already expired are refused (s3cf AC2)", {
   expect_match(cr_invalid(c(cr_ok, list(expiration = Sys.time() - 1))), "already expired")
   expect_match(cr_invalid(c(cr_ok, list(expiration = "2001-01-01T00:00:00Z"))), "already expired")
 })
@@ -309,7 +309,7 @@ test_that("a field is read only under its exact name, never a partial match", {
   expect_null(got$session_token)
   expect_null(got$expiration)
 })
-test_that("an error from the function becomes datom_credentials_failed, the original as its parent", {
+test_that("an error from the function becomes datom_credentials_failed, the original as its parent (s3cf AC3)", {
   boom <- function() stop("sso session expired")
   err <- expect_error(.datom_cred_call(boom), class = "datom_credentials_failed")
   expect_s3_class(err, "datom_credentials_error")
@@ -338,7 +338,7 @@ test_that("validate = TRUE calls the function once, and its keys serve the first
   expect_identical(f$calls(), 1L)
   expect_identical(seen$keys, c("AKIDFUNC", "AKIDFUNC"))
 })
-test_that("validate = FALSE calls the function at the first request, not before", {
+test_that("validate = FALSE calls the function at the first request, not before (s3cf AC5)", {
   f <- cr_fn()
   cr_fake_clients()
   store <- cr_store(f$fn)
@@ -354,7 +354,7 @@ test_that("a credential failure at the bucket check reaches the caller as itself
   expect_error(cr_store(function() stop("no session"), validate = TRUE),
                class = "datom_credentials_failed", inherit = FALSE)
 })
-test_that("held keys are renewed with 15 minutes or less left, and not before (R5.4)", {
+test_that("held keys are renewed with 15 minutes or less left, and not before (R5.4, s3cf AC5)", {
   f <- cr_fn(expires_in = 3600)
   cr_fake_clients()
   conn <- cr_conn(cr_store(f$fn))
@@ -534,7 +534,7 @@ cr_signed_by <- function(cap) {
 cr_tokens <- function(cap) {
   vapply(cap$requests, function(r) r$header[["X-Amz-Security-Token"]] %||% "", character(1))
 }
-test_that("only the function's keys sign requests, from every client datom builds (R5.2)", {
+test_that("only the function's keys sign requests, from every client datom builds (R5.2, s3cf AC4)", {
   cr_plant_ambient()
   local_real_s3_client_factory()
   cap <- local_capture_s3_requests()
@@ -555,7 +555,7 @@ test_that("only the function's keys sign requests, from every client datom build
   expect_identical(cr_signed_by(cap), rep("AKIDFUNC", 4L))
   expect_identical(cr_tokens(cap), rep("fntoken", 4L))
 })
-test_that("only the store's keys sign requests when keys are passed directly (R5.2)", {
+test_that("only the store's keys sign requests when keys are passed directly (R5.2, s3cf AC4)", {
   cr_plant_ambient()
   local_real_s3_client_factory()
   cap <- local_capture_s3_requests()
@@ -575,7 +575,7 @@ test_that("only the store's keys sign requests when keys are passed directly (R5
   expect_identical(cr_tokens(cap), rep("", 4L))
 })
 # --- no key where a saved session can write it (R4.2) -----------------------------
-test_that("serialised and saved stores and connections hold no key, after requests", {
+test_that("serialised and saved stores and connections hold no key, after requests (s3cf AC6)", {
   # Keys built at run time, read by the function from the environment, so that
   # neither the function nor this file holds them.
   marker <- paste0("AKID", format(as.numeric(Sys.time()) * 1e6, scientific = FALSE))
@@ -610,7 +610,7 @@ test_that("serialised and saved stores and connections hold no key, after reques
   expect_false(holds(bytes, token))
 })
 # --- a fresh R process calls the function once (R4.1, R4.3) -----------------------
-test_that("a connection loaded in a fresh R process calls the function once there", {
+test_that("a connection loaded in a fresh R process calls the function once there (s3cf AC6)", {
   skip_on_cran()
   skip_if_not_installed("callr")
   skip_if_not_installed("pkgload")

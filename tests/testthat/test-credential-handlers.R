@@ -134,7 +134,7 @@ ch_offenders <- function() {
   out <- unique(do.call(rbind, rows))
   out[order(out$function_name, out$kind), , drop = FALSE]
 }
-test_that("no loop or handler can relabel, warn about or swallow a credential failure (R5.7)", {
+test_that("no loop or handler can relabel, warn about or swallow a credential failure (R5.7, s3cf AC14)", {
   skip_on_cran()
   skip_if_not_installed("codetools")
   offenders <- ch_offenders()

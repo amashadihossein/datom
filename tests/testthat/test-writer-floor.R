@@ -58,7 +58,7 @@ wf_commands <- list(
   push = wf_push
 )
 # --- init writes the floor ------------------------------------------------------
-test_that("datom_init_repo() writes the writer floor into the first project.yaml", {
+test_that("datom_init_repo() writes the writer floor into the first project.yaml (s3cf AC15)", {
   fx <- local_interrupt_project()
   expect_identical(wf_yaml(fx$repo)$min_writer_version, .datom_min_writer_version)
   expect_identical(.datom_min_writer_version, "0.3.0")
@@ -73,7 +73,7 @@ test_that("the installed datom satisfies the floor it writes", {
 })
 # --- every datom_repo_* command that commits or pushes checks it ----------------
 for (cmd in names(wf_commands)) {
-  test_that(paste0("datom_repo_", cmd, "() refuses below the writer floor, changing nothing"), {
+  test_that(paste0("datom_repo_", cmd, "() refuses below the writer floor, changing nothing (s3cf AC15)"), {
     fx <- local_interrupt_project()
     wf_set_floor(fx$repo, "99.0.0")
     # A commit the remote lacks, so the push has something to send.
@@ -136,7 +136,7 @@ test_that("datom_repo_set_data_store() raises a lower floor", {
   suppressMessages(wf_set_store(fx))
   expect_identical(wf_yaml(fx$repo)$min_writer_version, .datom_min_writer_version)
 })
-test_that("datom_repo_set_data_store() never lowers a higher floor", {
+test_that("datom_repo_set_data_store() never lowers a higher floor (s3cf AC15)", {
   # A floor above this build's own number, but one the installed datom still
   # meets: possible only by lowering the constant for the test.
   fx <- local_interrupt_project()
@@ -227,7 +227,7 @@ wf_edit_description <- function(path, text, push = TRUE) {
   yaml::write_yaml(cfg, yaml_path)
   git_commit_files(path, ".datom/project.yaml", "Describe the project", push = push)
 }
-test_that("datom_write() raises an absent floor in its own commit, with no commit of its own", {
+test_that("datom_write() raises an absent floor in its own commit, with no commit of its own (s3cf AC15)", {
   fx <- local_interrupt_project()
   wf_set_floor(fx$repo, NULL)
   head_before <- wf_head(fx$repo)
