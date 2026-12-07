@@ -708,9 +708,9 @@ The same agent; both points of the fourth review found applied. Docs only.
     to run git. **No command needed a fix**: every credential failure at every storage request
     reached the caller unchanged, and every write re-ran to an uninterrupted run's state, so
     task 8 left nothing for the sweep to find. Differences from the list below:
-    - `tests/testthat/test-credential-sweep.R`. 38 entries: the 32 commands, plus a reader's
+    - `tests/testthat/test-credential-sweep.R`. 36 entries: the 33 commands, plus a reader's
       `datom_get_conn()`, `datom_write(conn, name = )` and `datom_validate(fix = TRUE)` as entries
-      of their own. Each run gets a fresh project (about 0.4 s), with the command's setup done
+      of their own. (Task 9's commit message says 38 and 32; both counts are wrong there.) Each run gets a fresh project (about 0.4 s), with the command's setup done
       before the stand-in goes in, so the count covers the command alone. The read-only commands
       were not given a shared project: the whole file stays under a minute.
     - The stand-in's injection points are found from the namespace: every `.datom_storage_*`
@@ -732,6 +732,9 @@ The same agent; both points of the fourth review found applied. Docs only.
       the committed manifest) and `datom_structure_members()` (documented as pure). They are swept
       all the same, and the test asserts they make none, so a request added to one later fails it
       until it is looked at. Every other entry asserts at least one request.
+    - **Checkpoint review** (Claude Code, of `b90790c`, `3e32666` and `d9782ea`, 2026-12-06):
+      approved. One record fix, taken: the entry and command counts above. Reminder: the test
+      coverage review is flagged before task 11.
   - On the local backend, with governance attached (a local governance store and a planted
     `ref.json`) and a set with members, the storage dispatch functions in `R/utils-storage.R` and
     the three helpers in `R/storage.R` are replaced by a stand-in that raises a real
