@@ -53,6 +53,12 @@ store tight, with versioning and an audit log on it. A developer whose
 \code{.datom/project.yaml} names a different location than \code{ref.json}, even after
 the pull, is warned and connected; every write then stops until they agree
 (see \code{\link[=datom_repo_set_data_store]{datom_repo_set_data_store()}}).
+
+A reader on datom before 0.3.0 ignores an \code{endpoint} that \code{ref.json} records
+and goes to standard AWS. After governance moves data to another service
+that kept the bucket name, such a reader can read the old copy, until its
+sunset, with only the "Data was migrated" warning. Upgrade readers before
+such a move.
 }
 
 \examples{

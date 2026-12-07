@@ -24,6 +24,11 @@
   restart R; its `datom_repo_*` commands and releases before 0.2.0 are never
   stopped. A write already running when the floor rises lands (#134, "Which
   datom may write to a repo" in `?datom_write`).
+* **Upgrade readers too, before governance moves data to another service.** A
+  reader on datom before 0.3.0 ignores a recorded `endpoint` and goes to
+  standard AWS. After a move that kept the bucket name, it can read the old
+  copy, until its sunset, with only the "Data was migrated" warning (#134,
+  `?datom_get_conn`).
 * **Upgrade everyone who writes to a repo at the same time.** A write by datom
   0.2.0 or earlier that stops after its push leaves a version with no data
   file, and an upgraded teammate's next write then publishes it, so its reads

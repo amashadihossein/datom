@@ -789,6 +789,14 @@ The same agent; both points of the fourth review found applied. Docs only.
       raised at this task's checkpoint.
     - The `.github/copilot-instructions.md` example under "Functional over loops" became a
       `purrr::map_chr()` over plain data, with a note pointing at the new "Don'ts" line.
+    - **Checkpoint review** (Claude Code, of `d6195dd`, 2026-12-06): approved after two docs fixes,
+      both verified and taken in one commit. (1) FM19's read half: a reader on datom before 0.3.0
+      ignores a recorded `endpoint` and can read the old copy after a move that kept the bucket
+      name; now in `NEWS.md` (upgrade readers too, before governance moves data to another
+      service) and `?datom_get_conn`. (2) AC9 as written: "When credentials run out or leak" in
+      `?datom_store_s3` ends with a bullet pointing at where FM17-FM21 are documented. Suite 7671,
+      unchanged; `R CMD check` without tests clean. The owner's answer on decision F's git line was
+      not given; the line stays, as the checkpoint's default said.
   - `?datom_store_s3` and `?datom_store_s3_creds`: `credentials`, the returned list, a keychain
     (`keyring`) example function written self-contained, the credential rule in plain words; the
     `endpoint` argument and its notes on S3-compatible services; the section "When credentials run

@@ -149,6 +149,11 @@ session's variables fails there with "object not found".
 \item \strong{Saved sessions}: with a function, no key is in the file. Keys passed
 directly, keys you keep in your own variables, and keys written inside the
 function are saved with the session.
+\item \strong{Where the data lives, and which datom may write}: a location from
+governance that is not standard AWS, or that disagrees with the clone's,
+is described in \code{\link[=datom_get_conn]{datom_get_conn()}} and \code{\link[=datom_repo_set_data_store]{datom_repo_set_data_store()}}; the
+oldest datom a repo accepts writes from, and what older releases still
+do, in "Which datom may write to a repo" in \code{\link[=datom_write]{datom_write()}}.
 }
 }
 

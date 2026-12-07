@@ -1075,6 +1075,12 @@ datom_clone <- function(path, store, ...) {
 #' the pull, is warned and connected; every write then stops until they agree
 #' (see [datom_repo_set_data_store()]).
 #'
+#' A reader on datom before 0.3.0 ignores an `endpoint` that `ref.json` records
+#' and goes to standard AWS. After governance moves data to another service
+#' that kept the bucket name, such a reader can read the old copy, until its
+#' sunset, with only the "Data was migrated" warning. Upgrade readers before
+#' such a move.
+#'
 #' @return A `datom_conn` object.
 #' @export
 #'

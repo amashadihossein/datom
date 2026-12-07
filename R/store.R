@@ -844,6 +844,11 @@ print.datom_store <- function(x, ...) {
 #' * **Saved sessions**: with a function, no key is in the file. Keys passed
 #'   directly, keys you keep in your own variables, and keys written inside the
 #'   function are saved with the session.
+#' * **Where the data lives, and which datom may write**: a location from
+#'   governance that is not standard AWS, or that disagrees with the clone's,
+#'   is described in [datom_get_conn()] and [datom_repo_set_data_store()]; the
+#'   oldest datom a repo accepts writes from, and what older releases still
+#'   do, in "Which datom may write to a repo" in [datom_write()].
 #'
 #' @return A `datom_store_s3` object.
 #' @export
