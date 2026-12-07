@@ -171,7 +171,7 @@
 #' @return A named list with `root`, `prefix`, `region` for the current
 #'   data location.
 #' @keywords internal
-.datom_resolve_ref <- function(gov_conn, project_name = NULL) {
+.datom_resolve_ref <- function(gov_conn, project_name = NULL, warn_migrated = TRUE) {
   project_name <- project_name %||% gov_conn$project_name
   if (is.null(project_name) || !nzchar(project_name)) {
     cli::cli_abort("{.arg project_name} is required to resolve ref.json.")
@@ -196,7 +196,7 @@
     }
   )
 
-  .datom_parse_ref(ref, gov_conn$root)
+  .datom_parse_ref(ref, gov_conn$root, warn_migrated = warn_migrated)
 }
 
 
@@ -260,7 +260,7 @@
 #' @return A location record (`type`, `root`, `prefix`, and for S3 `region` and
 #'   `endpoint`).
 #' @keywords internal
-.datom_parse_ref <- function(ref, source) {
+.datom_parse_ref <- function(ref, source, warn_migrated = TRUE) {
   current <- ref$current
   if (is.null(current) || is.null(current$root)) {
     cli::cli_abort(c(
@@ -269,9 +269,11 @@
     ))
   }
 
-  # Emit warning if there are previous migration entries
+  # Emit warning if there are previous migration entries. Shown at connect;
+  # the write-time check reads ref.json again and passes FALSE, or every write
+  # of a governed project that once moved would repeat it.
   previous <- ref$previous
-  if (length(previous) > 0L) {
+  if (isTRUE(warn_migrated) && length(previous) > 0L) {
     last_migration <- previous[[1L]]
     sunset <- last_migration$sunset_at %||% "unknown"
     old_bucket <- last_migration$root %||% "unknown"
@@ -657,7 +659,8 @@
 #' @keywords internal
 .datom_check_location_agrees <- function(conn) {
   ref_location <- tryCatch(
-    .datom_resolve_ref(.datom_conn_for(conn, "gov"), conn$project_name),
+    .datom_resolve_ref(.datom_conn_for(conn, "gov"), conn$project_name,
+                       warn_migrated = FALSE),
     error = function(e) {
       .datom_pass_credentials(e)
       cli::cli_abort(

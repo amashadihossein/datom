@@ -282,8 +282,10 @@ print.datom_conn <- function(x, ...) {
   if (!is.null(x$endpoint)) {
     cli::cli_li("Endpoint: {.val {x$endpoint}}")
   }
-  if (!is.null(x$cred_id) || !is.null(x$gov_cred_id)) {
-    cli::cli_li("Credentials: from a function")
+  fn_parts <- c(data = !is.null(x$cred_id), governance = !is.null(x$gov_cred_id))
+  if (any(fn_parts)) {
+    parts <- names(fn_parts)[fn_parts]
+    cli::cli_li("Credentials ({paste(parts, collapse = ' and ')}): from a function")
   }
   if (!is.null(x$path)) {
     cli::cli_li("Path: {.path {normalizePath(x$path, mustWork = FALSE)}}")

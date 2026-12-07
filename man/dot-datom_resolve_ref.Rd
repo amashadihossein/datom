@@ -4,7 +4,7 @@
 \alias{.datom_resolve_ref}
 \title{Resolve Data Location from Governance Store}
 \usage{
-.datom_resolve_ref(gov_conn, project_name = NULL)
+.datom_resolve_ref(gov_conn, project_name = NULL, warn_migrated = TRUE)
 }
 \arguments{
 \item{gov_conn}{A \code{datom_conn}-like object scoped to the governance store

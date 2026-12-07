@@ -479,7 +479,7 @@ test_that("developer with a governance clone reads ref.json from governance stor
   storage_called <- FALSE
   local_mocked_bindings(
     .datom_s3_client = function(...) list(),
-    .datom_resolve_ref = function(gov_conn, project_name = NULL) {
+    .datom_resolve_ref = function(gov_conn, project_name = NULL, ...) {
       storage_called <<- TRUE
       list(root = "WRONG", prefix = "WRONG/", region = "us-east-1")
     }
@@ -515,7 +515,7 @@ test_that("developer reads the governance clone only when governance storage can
                            role = "developer")
   local_mocked_bindings(
     .datom_s3_client = function(...) list(),
-    .datom_resolve_ref = function(gov_conn, project_name = NULL) {
+    .datom_resolve_ref = function(gov_conn, project_name = NULL, ...) {
       stop("governance storage unreachable")
     }
   )
@@ -541,7 +541,7 @@ test_that("with neither storage nor the clone readable, the store's own location
                            role = "developer")
   local_mocked_bindings(
     .datom_s3_client = function(...) list(),
-    .datom_resolve_ref = function(gov_conn, project_name = NULL) {
+    .datom_resolve_ref = function(gov_conn, project_name = NULL, ...) {
       stop("governance storage unreachable")
     }
   )
@@ -562,7 +562,7 @@ test_that("reader (no gov_local_path) reads ref from storage", {
   storage_called <- FALSE
   local_mocked_bindings(
     .datom_s3_client = function(...) list(),
-    .datom_resolve_ref = function(gov_conn, project_name = NULL) {
+    .datom_resolve_ref = function(gov_conn, project_name = NULL, ...) {
       storage_called <<- TRUE
       list(root = "data-bucket", prefix = "data/", region = "us-east-1")
     }
@@ -588,7 +588,7 @@ test_that("developer reads governance storage when the clone has no ref.json", {
   storage_called <- FALSE
   local_mocked_bindings(
     .datom_s3_client = function(...) list(),
-    .datom_resolve_ref = function(gov_conn, project_name = NULL) {
+    .datom_resolve_ref = function(gov_conn, project_name = NULL, ...) {
       storage_called <<- TRUE
       list(root = "data-bucket", prefix = "data/", region = "us-east-1")
     }
@@ -636,7 +636,7 @@ test_that("returns ref location when no migration (S3)", {
 
   local_mocked_bindings(
     .datom_s3_client = function(...) list(),
-    .datom_resolve_ref = function(gov_conn, project_name = NULL) list(root = "data-bucket", prefix = "data/", region = "us-east-1")
+    .datom_resolve_ref = function(gov_conn, project_name = NULL, ...) list(root = "data-bucket", prefix = "data/", region = "us-east-1")
   )
 
   result <- .datom_resolve_data_location(store, role = "reader", project_name = "p")
@@ -651,7 +651,7 @@ test_that("reader: warns on migration mismatch", {
 
   local_mocked_bindings(
     .datom_s3_client = function(...) list(),
-    .datom_resolve_ref = function(gov_conn, project_name = NULL) list(root = "new-bucket", prefix = "new/", region = "us-east-1")
+    .datom_resolve_ref = function(gov_conn, project_name = NULL, ...) list(root = "new-bucket", prefix = "new/", region = "us-east-1")
   )
 
   expect_warning(
@@ -668,7 +668,7 @@ test_that("warns with store root in migration warning", {
 
   local_mocked_bindings(
     .datom_s3_client = function(...) list(),
-    .datom_resolve_ref = function(gov_conn, project_name = NULL) list(root = "new-bucket", prefix = "new/", region = "us-east-1")
+    .datom_resolve_ref = function(gov_conn, project_name = NULL, ...) list(root = "new-bucket", prefix = "new/", region = "us-east-1")
   )
 
   expect_warning(
@@ -698,7 +698,7 @@ test_that("developer: auto-pulls and succeeds when project.yaml agrees after pul
 
   local_mocked_bindings(
     .datom_s3_client = function(...) list(),
-    .datom_resolve_ref = function(gov_conn, project_name = NULL) list(root = "new-bucket", prefix = "new/", region = "us-east-1"),
+    .datom_resolve_ref = function(gov_conn, project_name = NULL, ...) list(root = "new-bucket", prefix = "new/", region = "us-east-1"),
     .datom_git_pull = function(path, pat = NULL) invisible(NULL)
   )
 
@@ -744,7 +744,7 @@ test_that("developer: the config arriving in the migration pull is format-checke
 
   local_mocked_bindings(
     .datom_s3_client = function(...) list(),
-    .datom_resolve_ref = function(gov_conn, project_name = NULL) {
+    .datom_resolve_ref = function(gov_conn, project_name = NULL, ...) {
       list(root = "new-bucket", prefix = "new/", region = "us-east-1")
     },
     # What a pull from a collaborator on a newer datom looks like.
@@ -786,7 +786,7 @@ test_that("developer: warns, not stops, when project.yaml still disagrees after 
 
   local_mocked_bindings(
     .datom_s3_client = function(...) list(),
-    .datom_resolve_ref = function(gov_conn, project_name = NULL) list(root = "new-bucket", prefix = "data/", region = "us-east-1"),
+    .datom_resolve_ref = function(gov_conn, project_name = NULL, ...) list(root = "new-bucket", prefix = "data/", region = "us-east-1"),
     .datom_git_pull = function(path, pat = NULL) invisible(NULL)
   )
 
@@ -809,7 +809,7 @@ test_that("warns (not errors) when ref.json is unreadable at conn time", {
 
   local_mocked_bindings(
     .datom_s3_client = function(...) list(),
-    .datom_resolve_ref = function(gov_conn, project_name = NULL) cli::cli_abort("Network timeout")
+    .datom_resolve_ref = function(gov_conn, project_name = NULL, ...) cli::cli_abort("Network timeout")
   )
 
   expect_warning(
@@ -846,7 +846,7 @@ agree_conn <- function(root = "data-bucket", prefix = "data/", region = "us-east
 }
 
 agreeing_ref <- function(...) {
-  function(gov_conn, project_name = NULL) {
+  function(gov_conn, project_name = NULL, ...) {
     utils::modifyList(list(type = "s3", root = "data-bucket", prefix = "data/",
                            region = "us-east-1"), list(...))
   }
@@ -890,7 +890,7 @@ test_that("stops when project.yaml differs from ref.json and the connection", {
 test_that("stops on any ref failure at write time, saying why", {
   conn <- agree_conn()
   local_mocked_bindings(
-    .datom_resolve_ref = function(gov_conn, project_name = NULL) cli::cli_abort("timeout")
+    .datom_resolve_ref = function(gov_conn, project_name = NULL, ...) cli::cli_abort("timeout")
   )
   err <- expect_error(.datom_check_location_agrees(conn),
                       class = "datom_location_unverified")

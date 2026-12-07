@@ -304,7 +304,7 @@
   keys_code <- if (is.null(component$cred_id)) {
     'access_key = "...", secret_key = "..."'
   } else {
-    "credentials = <your function>"
+    "credentials = my_credentials"
   }
   if (inherits(component, "datom_store_s3_creds")) {
     return(paste0("datom_store_s3_creds(", keys_code, ")"))

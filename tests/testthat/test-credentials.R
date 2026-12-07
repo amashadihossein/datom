@@ -195,6 +195,15 @@ test_that("datom_store_s3() takes a credential function or keys, not both and no
   expect_error(datom_store_s3("b", validate = FALSE), class = "datom_store_credentials_form")
   expect_error(datom_store_s3("b", credentials = "not a function", validate = FALSE),
                class = "datom_store_credentials_form")
+  # datom calls it with no arguments: one it needs is refused now, not at the
+  # first request as a login failure.
+  expect_error(datom_store_s3("b", credentials = function(profile) list(), validate = FALSE),
+               class = "datom_store_credentials_form")
+  expect_error(datom_store_s3_creds(credentials = function(x, y = 1) list()),
+               class = "datom_store_credentials_form")
+  expect_no_error(datom_store_s3("b", credentials = function(profile = "x") list(),
+                                 validate = FALSE))
+  expect_no_error(datom_store_s3("b", credentials = function(...) list(), validate = FALSE))
   store <- datom_store_s3("b", credentials = f, validate = FALSE)
   expect_true(is.character(store$cred_id) && nzchar(store$cred_id))
   expect_identical(store$credentials, f)
@@ -212,6 +221,7 @@ test_that("datom_store_s3_creds() takes a credential function or keys, and never
   expect_identical(f$calls(), 0L)
 })
 test_that("a function-built store and connection print that credentials come from a function", {
+  cr_fake_clients()
   store <- cr_store(cr_fn()$fn)
   out <- cli::cli_fmt(print(store))
   expect_true(any(grepl("Credentials: from a function", out, fixed = TRUE)))
@@ -219,7 +229,16 @@ test_that("a function-built store and connection print that credentials come fro
   out <- cli::cli_fmt(print(datom_store_s3_creds(credentials = cr_fn()$fn)))
   expect_true(any(grepl("Credentials: from a function", out, fixed = TRUE)))
   out <- cli::cli_fmt(print(cr_conn(store)))
-  expect_true(any(grepl("Credentials: from a function", out, fixed = TRUE)))
+  expect_true(any(grepl("Credentials (data): from a function", out, fixed = TRUE)))
+  gov <- datom_store_s3(bucket = "g", credentials = cr_fn()$fn, validate = FALSE)
+  out <- cli::cli_fmt(print(cr_conn(store, gov_store = gov)))
+  expect_true(any(grepl("Credentials (data and governance): from a function", out,
+                        fixed = TRUE)))
+  keys <- datom_store_s3(bucket = "k", access_key = "A", secret_key = "S", validate = FALSE)
+  out <- cli::cli_fmt(print(cr_conn(keys, gov_store = gov)))
+  expect_true(any(grepl("Credentials (governance): from a function", out, fixed = TRUE)))
+  out <- cli::cli_fmt(print(cr_conn(keys)))
+  expect_false(any(grepl("from a function", out, fixed = TRUE)))
 })
 test_that("each store gets its own id, and ids are unique", {
   f <- cr_fn()$fn
@@ -473,15 +492,17 @@ test_that("a function-form connection rebuilt at ref.json's location builds its 
                                     endpoint = "https://moved.example.org")))
   expect_identical(f$calls(), 1L)
 })
-test_that("the README snippet shows credentials = <your function> for a function-built store", {
+test_that("the README snippet shows credentials = my_credentials for a function-built store", {
+  s3 <- .datom_store_constructor_snippet(cr_store(cr_fn()$fn, endpoint = "https://m.example.org"))
   expect_identical(
-    .datom_store_constructor_snippet(cr_store(cr_fn()$fn, endpoint = "https://m.example.org")),
-    'datom_store_s3("b", NULL, "us-east-1", credentials = <your function>, endpoint = "https://m.example.org")'
+    s3,
+    'datom_store_s3("b", NULL, "us-east-1", credentials = my_credentials, endpoint = "https://m.example.org")'
   )
-  expect_identical(
-    .datom_store_constructor_snippet(datom_store_s3_creds(credentials = cr_fn()$fn)),
-    "datom_store_s3_creds(credentials = <your function>)"
-  )
+  creds <- .datom_store_constructor_snippet(datom_store_s3_creds(credentials = cr_fn()$fn))
+  expect_identical(creds, "datom_store_s3_creds(credentials = my_credentials)")
+  # The README shows code a teammate can paste: it must parse.
+  expect_no_error(parse(text = s3))
+  expect_no_error(parse(text = creds))
 })
 # --- nothing ambient signs a request (R3.1-R3.3, R5.2) ----------------------------
 # Wrong credentials in every source paws reads: the environment and stand-in

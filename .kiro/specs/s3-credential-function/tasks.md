@@ -48,8 +48,8 @@ Requirements approved 2026-10-27 and amended through 2026-11-12. Design approved
 2026-11-12 and amended on 2026-11-19 (design section 14, "Found while planning the tasks"). **Task
 list drafted 2026-11-19, reviewed twice the same day and three times on 2026-11-30 (below), and
 approved by the owner on 2026-11-30.** Tasks 1, 2 and 3 done 2026-11-30, tasks 4 and 5 on 2026-12-01, task 6 on
-2026-12-02, tasks 7 and 8 on 2026-12-03 (their entries below); next: the purity audit
-flagged after task 8, then task 9, after the owner's go-ahead.
+2026-12-02, tasks 7 and 8 on 2026-12-03, the purity audit after task 8 on 2026-12-06
+(their entries below); next: task 9.
 
 ### Deferred: telling the user to run git (#143)
 
@@ -667,6 +667,22 @@ The same agent; both points of the fourth review found applied. Docs only.
       `map_if`, `pwalk`, `safely`, `possibly`, `quietly`, a `tryCatch()` handler for `rlang_error`
       and one for `datom_credentials_error`, `withCallingHandlers()` with `error` and with
       `condition`, `rlang::try_fetch()`: each red; the control, with no catching form, green.
+    - **Purity audit** (Claude Code, the whole branch against `dev` at `8a93630`, fixes 2026-12-06): no
+      blocking bug; the accessor is the only reader of a stored client, every handler around code
+      that can reach the function passes the failure on, the nine loops are converted. Six points,
+      each verified against the code. (1) The fail-closed code-reading test: already done in
+      `b90790c`, after the previous review. The other five in one commit, each probed
+      (`research/audit_guard_probes.R`): (2) the "Data was migrated from ..." warning fired on every
+      write of a governed project, through the write check's read of `ref.json`; that read now
+      passes `warn_migrated = FALSE` to `.datom_resolve_ref()` and `.datom_parse_ref()`, and connect
+      still warns. (3) A credential function with an argument that has no default was accepted and
+      failed at the first request as a login failure; it is refused when the store is built (`...`
+      is allowed). (4) The README placeholder `credentials = <your function>` did not parse; it is
+      `credentials = my_credentials`, and the snippet test parses the function form too. (5)
+      `.datom_git_pull()` ran the floor reset before its remote check; it now runs just after it,
+      still before the fetch, so a pull that cannot run changes nothing. (6) A connection's print
+      says which component's credentials come from a function: `Credentials (data)`,
+      `(governance)` or `(data and governance)`. Suite 6984 -> 7000.
   - `R/credentials.R`: `.datom_pass_credentials(e)`, with its comment: the first line of the
     catch-all, and `error =` stays the last handler.
   - Every error handler the code-reading test finds wrapping code that can reach the credential

@@ -451,3 +451,15 @@ test_that(".datom_reset_floor_leftover() leaves a project.yaml that does not par
   expect_false(.datom_reset_floor_leftover(fx$repo))
   expect_identical(readLines(yaml_path), broken)
 })
+test_that("a pull that stops for want of a remote leaves a floor edit alone", {
+  # The floor reset runs after the remote check: a pull that cannot run
+  # changes nothing.
+  fx <- local_interrupt_project()
+  wf_write(fx$conn)
+  wf_set_floor(fx$repo, NULL)
+  wf_break_after_floor(fx)
+  git2r::remote_remove(git2r::repository(fx$repo), "origin")
+  before <- snapshot_clone(fx$repo)
+  expect_error(suppressMessages(.datom_git_pull(fx$repo)), "No remote configured")
+  expect_identical(snapshot_clone(fx$repo), before)
+})

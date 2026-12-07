@@ -250,3 +250,25 @@ test_that("after a move off MinIO, from S3 to a local folder, or onto MinIO, app
     })
   }
 })
+test_that("the 'Data was migrated' warning shows at connect, not at every write", {
+  # ref.json records an earlier location: connecting says so once; the write
+  # check reads ref.json again and must not repeat it on every write.
+  fx <- local_governed_project()
+  path <- write_governed_ref(fx, .datom_location_record(fx$store$data))
+  ref <- jsonlite::read_json(path)
+  ref$previous <- list(list(type = "local", root = "/old/place", sunset_at = "2099-01-01"))
+  jsonlite::write_json(ref, path, auto_unbox = TRUE, pretty = TRUE)
+  expect_warning(
+    conn <- suppressMessages(datom_get_conn(fx$repo, fx$store)),
+    "Data was migrated from"
+  )
+  warned <- character()
+  withCallingHandlers(
+    suppressMessages(datom_write(conn, data = data.frame(id = 1:3), name = "dm")),
+    warning = function(w) {
+      warned <<- c(warned, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  expect_false(any(grepl("Data was migrated", warned, fixed = TRUE)))
+})

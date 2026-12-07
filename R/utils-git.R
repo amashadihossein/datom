@@ -777,12 +777,6 @@
   # and nothing below may touch the clone while it lasts.
   .datom_check_merge(path, finish_merge = finish_merge)
 
-  # A floor edit a stopped write left uncommitted, put back so a teammate's
-  # change to project.yaml can merge and the re-run commits the floor itself.
-  # After the merge check: nothing may touch the clone during a merge, and a
-  # conflicted project.yaml must give the merge message, not a parse failure.
-  .datom_reset_floor_leftover(path)
-
   remotes <- git2r::remotes(repo)
   if (length(remotes) == 0L) {
     cli::cli_abort(c(
@@ -790,6 +784,14 @@
       "i" = "Add a remote with {.code git remote add origin <url>}"
     ))
   }
+
+  # A floor edit a stopped write left uncommitted, put back so a teammate's
+  # change to project.yaml can merge and the re-run commits the floor itself.
+  # After the merge check: nothing may touch the clone during a merge, and a
+  # conflicted project.yaml must give the merge message, not a parse failure.
+  # After the remote check, so a pull that cannot run changes nothing; before
+  # the fetch.
+  .datom_reset_floor_leftover(path)
 
   remote_name <- remotes[[1L]]
   remote_url <- git2r::remote_url(repo, remote_name)

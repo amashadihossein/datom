@@ -4,7 +4,7 @@
 \alias{.datom_parse_ref}
 \title{Parse a ref.json structure into a location list}
 \usage{
-.datom_parse_ref(ref, source)
+.datom_parse_ref(ref, source, warn_migrated = TRUE)
 }
 \arguments{
 \item{ref}{Parsed ref.json content (R list).}

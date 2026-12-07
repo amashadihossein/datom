@@ -920,7 +920,15 @@ datom_store_s3 <- function(bucket,
       class = "datom_store_credentials_form", call = NULL
     )
   }
-  if (!is.null(credentials) && !is.function(credentials)) {
+  # datom calls it with no arguments: refuse one with an argument that has no
+  # default now, rather than at the first request, where the failure would
+  # read as a login problem.
+  required <- if (is.function(credentials)) {
+    f <- formals(credentials)
+    names(f)[vapply(f, function(v) identical(v, quote(expr = )), logical(1)) &
+               names(f) != "..."]
+  }
+  if (!is.null(credentials) && (!is.function(credentials) || length(required) > 0L)) {
     cli::cli_abort(
       c("{.arg credentials} must be a function that takes no arguments.", forms),
       class = "datom_store_credentials_form", call = NULL
