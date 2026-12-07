@@ -48,8 +48,8 @@ Requirements approved 2026-10-27 and amended through 2026-11-12. Design approved
 2026-11-12 and amended on 2026-11-19 (design section 14, "Found while planning the tasks"). **Task
 list drafted 2026-11-19, reviewed twice the same day and three times on 2026-11-30 (below), and
 approved by the owner on 2026-11-30.** Tasks 1, 2 and 3 done 2026-11-30, tasks 4 and 5 on 2026-12-01, task 6 on
-2026-12-02, tasks 7 and 8 on 2026-12-03, the purity audit after task 8 on 2026-12-06
-(their entries below); next: task 9.
+2026-12-02, tasks 7 and 8 on 2026-12-03, the purity audit after task 8 on 2026-12-06,
+task 9 on 2026-12-06 (their entries below); next: task 10, after the owner's go-ahead.
 
 ### Deferred: telling the user to run git (#143)
 
@@ -701,7 +701,37 @@ The same agent; both points of the fourth review found applied. Docs only.
     must redden the code-reading test, AC14).
   - Acceptance: AC14, correctness property 12. Purity audit follows (escalation flag).
 
-- [ ] **9. The sweep** (R5.6, R4a.1; AC8, AC11; design section 5)
+- [x] **9. The sweep** (R5.6, R4a.1; AC8, AC11; design section 5)
+  - **Done 2026-12-06.** Suite 7000 -> 7671 expectations, 0 failed, 0 skipped, 0 warnings. The sweep
+    file takes about 50 s. Guards probed against `credential-sweep`, with a control
+    (`research/task9_guard_probes.R`; commit message). No new message or doc line tells the user
+    to run git. **No command needed a fix**: every credential failure at every storage request
+    reached the caller unchanged, and every write re-ran to an uninterrupted run's state, so
+    task 8 left nothing for the sweep to find. Differences from the list below:
+    - `tests/testthat/test-credential-sweep.R`. 38 entries: the 32 commands, plus a reader's
+      `datom_get_conn()`, `datom_write(conn, name = )` and `datom_validate(fix = TRUE)` as entries
+      of their own. Each run gets a fresh project (about 0.4 s), with the command's setup done
+      before the stand-in goes in, so the count covers the command alone. The read-only commands
+      were not given a shared project: the whole file stays under a minute.
+    - The stand-in's injection points are found from the namespace: every `.datom_storage_*`
+      function that calls a backend function (`.datom_s3_*` or `.datom_local_*`), which is the
+      dispatch file's eight plus `.datom_storage_byte_size()` and `.datom_storage_content_hash()`,
+      and `.datom_copy_one()`.
+    - "Compared with an uninterrupted run" compares what a reader and the next writer see: every
+      key in storage, the versions the stored and the committed manifest name, the clone level
+      with the remote, and no unfinished datom work. Version ids are content-addressed, so two
+      fresh projects agree; commit SHAs and timestamps would not.
+    - The sync commands run on the same project without the set, since a product repo refuses
+      them. A teammate's clone of the governed project needs a governance clone at the store's
+      path (an empty repo with the recorded remote), since datom clones the governance repo
+      otherwise and the test's GitHub URL is not real.
+    - **Six commands make no storage request in any state tried**, though the call graph says
+      they can: `datom_pull()`, `datom_repo_commit()`, `datom_repo_push()` and
+      `datom_repo_set_data_store()` (their only path is the repair of a manifest-only merge
+      conflict, which reads the clone's copy), `datom_sync_manifest()` (compares input files with
+      the committed manifest) and `datom_structure_members()` (documented as pure). They are swept
+      all the same, and the test asserts they make none, so a request added to one later fails it
+      until it is looked at. Every other entry asserts at least one request.
   - On the local backend, with governance attached (a local governance store and a planted
     `ref.json`) and a set with members, the storage dispatch functions in `R/utils-storage.R` and
     the three helpers in `R/storage.R` are replaced by a stand-in that raises a real
