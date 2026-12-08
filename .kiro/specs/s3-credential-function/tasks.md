@@ -835,7 +835,18 @@ The same agent; both points of the fourth review found applied. Docs only.
     their guards"); the store's credential forms, the client accessor, the address rule, the
     location check and the writer floor into `dev/datom_specification.md`; the location route
     and a new "Given a storage request, get an S3 client" card into `dev/datom_pathways.md`. The
-    datom-py parity issue is drafted for the owner's ok. `devtools::check()` with tests: 0 errors, 0 warnings, 0 notes.
+    datom-py parity issue is drafted (`research/datom-py-parity-issue-draft.md`), to file with the owner's ok. `devtools::check()` with tests: 0 errors, 0 warnings, 0 notes.
+  - **CI on PR #161**: the noSuggests job failed on one test in `test-conn.R` that reaches git
+    through `datom_get_conn()` with no `skip_if_no_git2r()` (fixed, `4558f90`); the coverage
+    workflow failed on the code-reading test, since covr wraps every statement of every function
+    in its counter, so no handler starts with the pass-on line; it skips under covr (`16b2fdf`).
+  - **PR review** (Claude Code, of `16b2fdf`): approved to merge after a docs-only cleanup, taken
+    in one commit: four stale entries in `dev/engineering-notes.md` (how `ref.json` is read, how a
+    move is detected, the write-time check, where a client comes from); the datomanager docs'
+    references to `.datom_check_ref_current()`, the clone-first read and `datom_get_conn(endpoint
+    = )`; the datom-py draft saved under `research/`; and, optional, `dev/e2e-solo-s3.R` puts the
+    environment back if it stops before its main block (checked by forcing a stop at the store
+    build). Merge with a merge commit, not a squash: commits are cited by id here.
   - **Test coverage review, before this task** (Claude Code, of `0851341`, 2026-12-06): every
     guarded failure mode in R4b, design section 10's two extra rows and the 14 correctness
     properties have tests that check the right behaviour; none is missing. AC10 was short of seven

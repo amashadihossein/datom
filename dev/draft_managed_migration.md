@@ -123,8 +123,9 @@ Single call with `dry_run`, not a two-call `plan()`/`execute()` -- follows the
 ## The eight steps (and who owns each)
 
 1. **Precondition checks** [datomanager]: gov attached (`!is.null(conn$gov_root)`); conn
-   is developer; ref + project.yaml in sync (`datom::.datom_check_ref_current()` -- already
-   exported? if not, promote in Phase 22); `new_data_store` reachable (probe via
+   is developer; ref + project.yaml in sync (`datom:::.datom_check_location_agrees()`, which
+   replaced `.datom_check_ref_current()` in 0.3.0 and also compares the connection, on every
+   location field; not exported -- see #160); `new_data_store` reachable (probe via
    `datom::datom_storage_list()` on a conn built against it); namespace at new location is
    free; new store != current (else no-op with message).
 2. **Plan** [datomanager orchestrates; `datom::datom_storage_list()` provides objects]:
@@ -226,7 +227,7 @@ ran.)
 ## Open questions (decide at activation)
 
 - Does datomanager's step-1 precondition need a thin exported probe from datom, or can
-  it call `.datom_check_ref_current()` directly? Lean: add a narrow exported probe rather
+  it call `.datom_check_location_agrees()` directly? Lean: add a narrow exported probe rather
   than exposing the internal guard.
 - In-flight reader conns after switch: today's stale-conn behavior covers it (read-time
   check fails clean, user rebuilds). Confirm no extra work needed.

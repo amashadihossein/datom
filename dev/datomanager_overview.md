@@ -329,18 +329,16 @@ datom_get_parents <- function(conn, name, version = NULL) {
 
 **File:** Create in `R/query.R` or `R/read_write.R` (wherever lineage-related reads best fit).
 
-### 4. Endpoint Override in Connection — REQUIRED
-
-datomanager will route reads through S3 access points. datom_conn needs to accept an optional endpoint.
-
-**Files to modify:**
-
-- `R/conn.R`: `new_datom_conn()` — add `endpoint = NULL` parameter, store in conn object
-- `R/conn.R`: `datom_get_conn()` — add `endpoint = NULL` parameter, pass through
-- `R/conn.R`: `.datom_get_conn_reader()` — accept and forward `endpoint`
-- `R/utils-s3.R`: `.datom_s3_client()` — when `endpoint` is provided, pass as `endpoint` config to `paws.storage::s3()`
-
-When `endpoint` is NULL (default), everything works exactly as today. datomanager sets this when loaded.
+### 4. Endpoint — DONE in datom 0.3.0, on the store and in `ref.json`
+datomanager will route reads through S3 access points, which need an endpoint. datom 0.3.0
+(s3-credential-function) gives each store component its own: `datom_store_s3(endpoint = )`; the
+argument of `datom_get_conn()` it once had is removed. With governance attached, the data
+location's `endpoint` comes from `ref.json`'s `current`, which datomanager writes, and the
+connection follows `ref.json`'s whole location. Every client gets an explicit address
+(`.datom_s3_client()`), so no ambient setting moves a request. A reader is told at connect when the
+location is not standard AWS; a developer's writes stop until `project.yaml` agrees, which
+`datom_repo_set_data_store()` records. What datomanager still needs from datom (an exported way to
+read a connection's location and client, among others) is #160.
 
 ### 5. Reserved Namespace — CONVENTION ONLY
 

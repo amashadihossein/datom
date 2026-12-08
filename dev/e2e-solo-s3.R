@@ -69,15 +69,19 @@ real_tok <- Sys.getenv("AWS_SESSION_TOKEN")
 real_tok <- if (nzchar(real_tok)) real_tok else NULL
 stopifnot("AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY must be set" =
             nzchar(real_ak) && nzchar(real_sk))
-Sys.setenv(AWS_ACCESS_KEY_ID = "AKIAPLANTEDWRONGKEY0",
-           AWS_SECRET_ACCESS_KEY = "planted-wrong-secret")
-if (!is.null(real_tok)) Sys.setenv(AWS_SESSION_TOKEN = "planted-wrong-token")
 .e2e_restore_env <- function() {
   for (nm in .e2e_env_names) {
     v <- .e2e_env_before[[nm]]
     if (is.na(v)) Sys.unsetenv(nm) else do.call(Sys.setenv, stats::setNames(list(v), nm))
   }
 }
+Sys.setenv(AWS_ACCESS_KEY_ID = "AKIAPLANTEDWRONGKEY0",
+           AWS_SECRET_ACCESS_KEY = "planted-wrong-secret")
+if (!is.null(real_tok)) Sys.setenv(AWS_SESSION_TOKEN = "planted-wrong-token")
+# Everything from here to the main block puts the environment back if it stops;
+# the main block's `finally` does so after it.
+.e2e_setup_ok <- FALSE
+tryCatch({
 # --- the credential function (function mode) ---------------------------------
 cred_calls <- new.env()
 cred_calls$times <- as.POSIXct(character())
@@ -121,9 +125,11 @@ try(.sandbox_wipe_storage(store, "data"), silent = FALSE)
 if (fs::dir_exists(base_dir)) fs::dir_delete(base_dir)
 fs::dir_create(base_dir)
 
+.e2e_setup_ok <- TRUE
+}, finally = if (!.e2e_setup_ok) .e2e_restore_env())
+
 env <- NULL
 ok  <- FALSE
-
 tryCatch({
   # ---- INIT + WRITE (populate two months of example data) ----
   cat("\n=== INIT + WRITE (sandbox_up, solo S3, populate) ===\n")
