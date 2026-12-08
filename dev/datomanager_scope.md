@@ -6,7 +6,7 @@
 > `dev/datomanager_overview.md`.
 >
 > **Status**: Pre-creation. No code exists yet. datom still owns the full GOV_SEAM surface.
-> See `dev/README.md` Backlog for activation priority.
+> See `dev/backlog.md` for activation priority.
 
 ---
 
