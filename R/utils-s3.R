@@ -5,15 +5,145 @@
 # `prefix/datom/`. The full key is built internally via `.datom_build_storage_key()`.
 
 
+#' Regions With a Standard AWS S3 Address
+#'
+#' The region patterns of AWS's standard partition and of GovCloud, whose S3
+#' address is `s3.<region>.amazonaws.com`. Copied from the region patterns in
+#' botocore's `endpoints.json` (partitions `aws` and `aws-us-gov`), which
+#' paws.common's endpoint table follows. Every other partition (China,
+#' `amazonaws.com.cn`; the US government secret clouds, `us-iso*`; `eu-isoe`;
+#' the EU Sovereign Cloud, `amazonaws.eu`) has another address, so a region
+#' from one needs an explicit `endpoint`. A region AWS adds under a new prefix
+#' is refused, with the same way out, until it is added here.
+#'
+#' @keywords internal
+.datom_s3_standard_regions <- c(
+  "^(us|eu|ap|sa|ca|me|af|il|mx)-[a-z]+-[0-9]+$",
+  "^us-gov-[a-z]+-[0-9]+$"
+)
+
+#' Check Where an S3 Store's Requests Would Go
+#'
+#' Two checks, made where datom first knows a location: in
+#' [datom_store_s3()], and at connect for a location taken from `ref.json`.
+#' Neither runs when a client is built, so no command that changes things meets
+#' one partway.
+#'
+#' - With no `endpoint`, the region must have a standard AWS S3 address
+#'   ([.datom_s3_standard_regions]); datom builds that address itself.
+#' - With no `endpoint`, `AWS_ENDPOINT_URL_S3` and `AWS_ENDPOINT_URL` must be
+#'   unset. datom always gives paws the address explicitly, so the variable
+#'   would be ignored; the refusal says so rather than let requests go to
+#'   standard AWS while the user meant another server. With an `endpoint` the
+#'   variable has no effect and is not refused: the AWS command line may need
+#'   it.
+#'
+#' **The way out depends on where the location came from.** For a store's own
+#' location it is `datom_store_s3(endpoint = )`. For one governance's `ref.json`
+#' gave, the store's endpoint plays no part (the connection uses `ref.json`'s
+#' location, and a credentials-only store takes no endpoint, decision 13), so
+#' the messages say what does: `ref.json` records no endpoint for this
+#' location, which only governance can change; and the variable must be unset.
+#'
+#' @param region The region the location names.
+#' @param endpoint The location's endpoint, or `NULL`.
+#' @param source Where the location came from: `"store"` (the store's own
+#'   arguments) or `"ref.json"` (governance, at connect).
+#' @return Invisibly `NULL`. Aborts on either refusal.
+#' @keywords internal
+.datom_s3_check_address <- function(region, endpoint = NULL,
+                                    source = c("store", "ref.json")) {
+  source <- match.arg(source)
+  if (!is.null(endpoint)) return(invisible(NULL))
+  from_ref <- identical(source, "ref.json")
+
+  vars <- c("AWS_ENDPOINT_URL_S3", "AWS_ENDPOINT_URL")
+  set <- vars[nzchar(Sys.getenv(vars))]
+  if (length(set) > 0L) {
+    var <- set[[1L]]
+    msg <- if (from_ref) {
+      c(
+        "{.envvar {var}} is set, but the data location governance's \\
+         {.file ref.json} names has no endpoint.",
+        "x" = "datom never takes the server address from the environment, so \\
+               requests would go to standard AWS S3.",
+        "i" = "Unset {.envvar {var}}."
+      )
+    } else {
+      c(
+        "{.envvar {var}} is set, but this S3 location has no endpoint.",
+        "x" = "datom never takes the server address from the environment, so \\
+               requests would go to standard AWS S3.",
+        "i" = "To use another S3-compatible service, pass its address as \\
+               {.code datom_store_s3(endpoint = )}; otherwise unset \\
+               {.envvar {var}}."
+      )
+    }
+    cli::cli_abort(msg, class = "datom_s3_endpoint_from_env")
+  }
+
+  standard <- any(vapply(.datom_s3_standard_regions, grepl, logical(1), x = region))
+  if (!standard) {
+    msg <- if (from_ref) {
+      c(
+        "Region {.val {region}}, named by governance's {.file ref.json}, has \\
+         no standard AWS S3 address, and {.file ref.json} records no endpoint \\
+         for this location.",
+        "i" = "datom builds the address itself only for AWS's standard \\
+               regions and GovCloud.",
+        "i" = "The endpoint must be recorded in {.file ref.json}; ask whoever \\
+               manages the project's governance."
+      )
+    } else {
+      c(
+        "Region {.val {region}} has no standard AWS S3 address.",
+        "i" = "datom builds the address itself only for AWS's standard \\
+               regions and GovCloud.",
+        "i" = "Pass the service's address as {.code datom_store_s3(endpoint = )}."
+      )
+    }
+    cli::cli_abort(msg, class = "datom_s3_region_unsupported")
+  }
+  invisible(NULL)
+}
+
+#' The Standard AWS S3 Address for a Region
+#'
+#' @param region A region that passes [.datom_s3_check_address()].
+#' @return `"https://s3.<region>.amazonaws.com"`. Stops for any other region,
+#'   which the checks above make unreachable.
+#' @keywords internal
+.datom_s3_standard_address <- function(region) {
+  standard <- any(vapply(.datom_s3_standard_regions, grepl, logical(1), x = region))
+  if (!standard) {
+    cli::cli_abort("Region {.val {region}} has no standard AWS S3 address.")
+  }
+  paste0("https://s3.", region, ".amazonaws.com")
+}
+
 #' Create an S3 Client from Credentials
 #'
 #' Constructs a `paws.storage::s3()` client from credential values.
 #' Never stores raw credentials beyond the paws client object.
 #'
+#' **The one place datom builds a paws S3 client.** The test suite's egress
+#' guard (`tests/testthat/setup.R`) replaces this function, so it covers every
+#' S3 request only while every client comes from here.
+#'
+#' **Always an explicit address**, so nothing on the machine can choose the
+#' server: the `endpoint` when there is one, kept in path style as paws gives
+#' any custom address; otherwise [.datom_s3_standard_address()] with
+#' `s3_virtual_address = TRUE`, which keeps the bucket in the hostname as paws's
+#' own default address does. Without an explicit address paws would read
+#' `AWS_ENDPOINT_URL_S3`, `AWS_ENDPOINT_URL` or `endpoint_url` in
+#' `~/.aws/config`. Keys are given with no expiry time, so paws never searches
+#' the machine for others.
+#'
 #' @param access_key AWS access key ID string.
 #' @param secret_key AWS secret access key string.
 #' @param region AWS region string (e.g. `"us-east-1"`).
-#' @param endpoint Optional S3 endpoint URL. NULL for default AWS endpoint.
+#' @param endpoint Optional S3 endpoint URL. NULL for the standard AWS address
+#'   of `region`.
 #' @param session_token Optional AWS session token for temporary credentials.
 #' @return A `paws.storage` S3 client.
 #' @keywords internal
@@ -44,6 +174,9 @@
 
   if (!is.null(endpoint)) {
     config$endpoint <- endpoint
+  } else {
+    config$endpoint <- .datom_s3_standard_address(region)
+    config$s3_virtual_address <- TRUE
   }
 
   paws.storage::s3(config = config)
@@ -69,9 +202,10 @@
   full_key <- .datom_build_storage_key(conn$prefix, s3_key)
   body <- readBin(local_path, what = "raw", n = fs::file_size(local_path))
 
+  client <- .datom_s3_get_client(conn)
   tryCatch(
     {
-      conn$client$put_object(
+      client$put_object(
         Bucket = conn$root,
         Key = full_key,
         Body = body
@@ -140,9 +274,10 @@
   }
   checksum <- jsonlite::base64_enc(digest_raw)
 
+  client <- .datom_s3_get_client(conn)
   tryCatch(
     {
-      conn$client$put_object(
+      client$put_object(
         Bucket = conn$root,
         Key = full_key,
         Body = body,
@@ -196,8 +331,9 @@
 .datom_s3_object_sha256 <- function(conn, s3_key) {
   full_key <- .datom_build_storage_key(conn$prefix, s3_key)
 
+  client <- .datom_s3_get_client(conn)
   head <- tryCatch(
-    conn$client$head_object(
+    client$head_object(
       Bucket = conn$root,
       Key = full_key,
       ChecksumMode = "ENABLED"
@@ -219,7 +355,7 @@
   if (!is.null(stored)) return(stored)
 
   resp <- tryCatch(
-    conn$client$get_object(Bucket = conn$root, Key = full_key),
+    client$get_object(Bucket = conn$root, Key = full_key),
     error = function(e) {
       cli::cli_abort(
         c(
@@ -282,9 +418,10 @@
   full_key <- .datom_build_storage_key(conn$prefix, s3_key)
   fs::dir_create(fs::path_dir(local_path))
 
+  client <- .datom_s3_get_client(conn)
   tryCatch(
     {
-      resp <- conn$client$get_object(
+      resp <- client$get_object(
         Bucket = conn$root,
         Key = full_key
       )
@@ -319,9 +456,10 @@
 .datom_s3_exists <- function(conn, s3_key) {
   full_key <- .datom_build_storage_key(conn$prefix, s3_key)
 
+  client <- .datom_s3_get_client(conn)
   tryCatch(
     {
-      conn$client$head_object(
+      client$head_object(
         Bucket = conn$root,
         Key = full_key
       )
@@ -359,8 +497,9 @@
 .datom_s3_read_json <- function(conn, s3_key) {
   full_key <- .datom_build_storage_key(conn$prefix, s3_key)
 
+  client <- .datom_s3_get_client(conn)
   resp <- tryCatch(
-    conn$client$get_object(
+    client$get_object(
       Bucket = conn$root,
       Key = full_key
     ),
@@ -411,9 +550,10 @@
     jsonlite::toJSON(data, auto_unbox = TRUE, pretty = TRUE)
   )
 
+  client <- .datom_s3_get_client(conn)
   tryCatch(
     {
-      conn$client$put_object(
+      client$put_object(
         Bucket = conn$root,
         Key = full_key,
         Body = json_raw,
@@ -462,11 +602,12 @@
 
   all_keys <- character()
   continuation <- NULL
-
   repeat {
     args <- list(Bucket = conn$root, Prefix = full_prefix, MaxKeys = 1000L)
     if (!is.null(continuation)) args$ContinuationToken <- continuation
-    resp <- do.call(conn$client$list_objects_v2, args)
+    # A client per page: keys can run out during a long listing, and the
+    # accessor renews them when due.
+    resp <- do.call(.datom_s3_get_client(conn)$list_objects_v2, args)
     keys <- purrr::map_chr(resp$Contents %||% list(), "Key")
     all_keys <- c(all_keys, keys)
     if (!isTRUE(resp$IsTruncated)) break
@@ -477,7 +618,8 @@
 
   batches <- split(all_keys, ceiling(seq_along(all_keys) / 1000))
   for (batch in batches) {
-    conn$client$delete_objects(
+    # A client per batch, for the same reason as per page above.
+    .datom_s3_get_client(conn)$delete_objects(
       Bucket = conn$root,
       Delete = list(
         Objects = purrr::map(batch, ~ list(Key = .x)),
@@ -513,11 +655,12 @@
 
   all_keys <- character()
   continuation <- NULL
-
   repeat {
     args <- list(Bucket = conn$root, Prefix = full_prefix, MaxKeys = 1000L)
     if (!is.null(continuation)) args$ContinuationToken <- continuation
-    resp <- do.call(conn$client$list_objects_v2, args)
+    # A client per page: keys can run out during a long listing, and the
+    # accessor renews them when due.
+    resp <- do.call(.datom_s3_get_client(conn)$list_objects_v2, args)
     keys <- purrr::map_chr(resp$Contents %||% list(), "Key")
     all_keys <- c(all_keys, keys)
     if (!isTRUE(resp$IsTruncated)) break

@@ -169,14 +169,14 @@ in the R temp directory, then check `usethis:::get_release_data()` parses it.
 - **Storage abstraction**: Business logic must call `.datom_storage_*()`, never `.datom_s3_*()` or `.datom_local_*()` directly. The dispatch layer in `R/utils-storage.R` routes based on `conn$backend`.
 - **Two key shapes, and mixing them double-prefixes silently**: `.datom_build_storage_key(prefix, ...)` returns a **FULL** key (`{prefix}/datom/{...}`) and is **backend-internal** -- called only from `.datom_s3_*()` / `.datom_local_*()`, which prepend the prefix themselves. The `.datom_storage_*()` dispatch layer takes **RELATIVE** keys (everything after `{prefix}/datom/`). So business logic must never pass `.datom_build_storage_key()` output to `.datom_storage_*()`: the result is `{prefix}/datom/{prefix}/datom/...`, and because the write succeeds at a wrong location nothing errors. Build relative keys with the helpers in `R/utils-path.R`: `.datom_artifact_payload_key(name, sha, kind)`, `.datom_artifact_meta_key(name, which)`, `.datom_artifact_snapshot_key(name, metadata_sha)`. They also apply the `.datom_validate_name()` / `.datom_validate_sha()` guards -- several former call sites omitted them, and an unvalidated value spliced into a key escapes the namespace on the local backend via `fs::path()`.
 - **Payload key vs snapshot key are different directories**: `{name}/{data_sha}.{parquet|json}` is the payload, addressed by **content**; `{name}/.metadata/{metadata_sha}.json` is the versioned metadata snapshot, addressed by **version**. For a set both end in `.json`, which is precisely why they are easy to confuse -- use the two distinct helpers rather than assembling either by hand.
-- **`datom_conn` has two clients**: `client` (data store) and `gov_client` (governance store). Use `.datom_conn_for(conn, "gov")` to create a sub-connection for governance operations (this replaced the former `.datom_gov_conn()` helper).
+- **Never read a connection's client; ask for one**: get it with `.datom_s3_get_client(conn)` (data) or `.datom_s3_get_client(.datom_conn_for(conn, "gov"))` (governance), before any `tryCatch()` around the request. A keys-form connection holds `client` and `gov_client`; a function-built one holds neither, only `cred_id`/`credentials` (and `gov_cred_id`/`gov_credentials`), and the accessor builds a client per request (s3-credential-function). `test-credentials.R` fails if anything else reads `$client` or `$gov_client`. `.datom_conn_for(conn, "gov")` replaced the former `.datom_gov_conn()` helper.
 - **`conn$root` is backend-neutral**: S3: root = bucket name. Local: root = directory path.
-- **`conn$client` is NULL for local backend**: `.datom_local_*()` functions use `conn$root` + `conn$prefix` directly via `fs::`. Never check `is.null(conn$client)` to determine backend — use `conn$backend` instead.
+- **`conn$client` is NULL for the local backend, and for a function-built S3 connection**: `.datom_local_*()` functions use `conn$root` + `conn$prefix` directly via `fs::`. Never check `is.null(conn$client)` to determine backend, or to decide whether to make a request — use `conn$backend`, and get a client through `.datom_s3_get_client()`.
 - **`datom_store_local$path` vs `datom_store_s3$bucket`**: Store components have backend-specific field names. Use `.datom_store_root()` accessor for backend-neutral access.
 - **`.datom_storage_delete_prefix()` local backend returns `1L`, not object count**: The local backend removes the directory and returns `1L` (removed) or `0L` (not found). The S3 backend returns the count of deleted objects. Tests and callers that expect a file count will fail -- use structural checks (`dir_exists`) to verify deletion on local.
 - **`ref.json` lives at governance store**: Created by `datom_init_repo()`, resolved by `.datom_resolve_ref()`. Contains `current` data location (bucket/prefix/region).
-- **Ref resolution asymmetry**: Conn-time ref failure is **warn-only** (governance informs, does not gate). Write-time ref failure is a **hard abort for any reason** (`.datom_check_ref_current()`) — writing without a verified location risks orphaning data, there is no safe fallback. Reads don't re-check — stale conn fails cleanly and the user rebuilds.
-- **Migration detection is role-aware**: `.datom_resolve_data_location()` compares `store$data` location vs ref location. Developer mismatch → auto-pull git and re-read `project.yaml` (errors if still disagrees). Reader mismatch → warn + proceed with ref-resolved location using the reader's existing credentials.
+- **Ref resolution asymmetry**: Conn-time ref failure is **warn-only** (governance informs, does not gate). At write time, `.datom_check_location_agrees()`, inside `.datom_check_write_entry()` and so on every write route, re-reads `ref.json` from storage and **stops** when it cannot be read (`datom_location_unverified`) or when it, the clone's `project.yaml` and the connection name different locations on any field (`datom_location_disagrees`) — writing without a verified location risks orphaning data. Reads don't re-check — a stale conn fails cleanly and the user rebuilds. (Replaced `.datom_check_ref_current()`, s3-credential-function.)
+- **Migration detection is role-aware**: `.datom_resolve_data_location()` compares whole location records (`.datom_location_same()`). Developer: `ref.json` vs the clone's `project.yaml`, for every store kind; a difference → pull and compare again; still different → **warn** and connect at `ref.json`'s location (writes then stop until they agree; `datom_repo_set_data_store()` approves). A developer's store is compared with `project.yaml` only when the store's own location is used. Reader: `ref.json` vs the store decides whether the connection is rebuilt at `ref.json`'s location, with the reader's own keys or credential function.
 - **Backend labels should be lookup-based, not binary**: Prefer `c(s3 = "S3", local = "local")[conn$backend] %||% conn$backend` over `if (conn$backend == "s3") ... else ...`. New backends (GCS, etc.) become one-line additions. Applies to UI strings; dispatch still uses `switch()` in `utils-storage.R`.
 - **`datom_init_repo()` validates before side effects**: All store/repo validation happens before any filesystem or git operations. On failure, nothing is left behind.
 - **`project.yaml` two-component structure**: `storage.governance` + `storage.data` — each has its own `type`, `bucket`, `prefix`, `region`. Secrets are never persisted.
@@ -186,7 +186,7 @@ in the R temp directory, then check `usethis:::get_release_data()` parses it.
 - **`datom_init_repo()` is data-only (post-lift-out)**: it initializes the data repo and leaves the project a Solo_Project — no gov clone bootstrap, no `projects/{name}/*.json`, no `.datom/governance.json`, no gov namespace check. A `store$governance` component is silently ignored for registration. Governance attaches later via `datomanager::gov_attach()`, which calls `datom_repo_attach_governance()` for the data-side pointer.
 - **`datom_repo_attach_governance()` writes the data->gov pointer (C4)**: it is the only exported, C4-compliant way to write `.datom/governance.json` (git canonical) + its data-storage mirror. `datomanager::gov_attach()` MUST route the data-repo write through it (datomanager never mutates the data repo directly). Mirror failure warns but does not abort — the git copy is canonical. Guards abort before any write: non-developer conn, NULL `conn$path`, empty `gov_repo_url`, invalid `gov_store`, missing `.datom/project.yaml`.
 - **`.datom_sync_data_metadata()` is the data-only half of the old `datom_sync_dispatch()`**: `datom_sync_dispatch()` (removed) did gov-write AND data-side metadata sync. The data-side half (mirror manifest + per-table metadata to the data store; no gov) was kept as this internal helper. Callers: `datom_validate(fix = TRUE)` and `datom_write(data = NULL, name = NULL)`. The gov-write half is `datomanager::gov_sync_dispatch()`.
-- **Role-aware ref reads**: `.datom_resolve_data_location()` branches on presence of `conn$gov_local_path`. Developer (clone present) reads `projects/{name}/ref.json` from local gov clone (offline-friendly, reflects last gov pull — now `datomanager::gov_pull()`). Reader reads via `gov_client` from storage. Write-time guard `.datom_check_ref_current()` ALWAYS reads from storage (no clone fallback) to catch stale clones.
+- **`ref.json` is read from governance storage first, by every role**: `.datom_read_ref_location()` reads storage; a developer's governance clone is read only when storage cannot be, with its own warning (writes then stop, since the write check reads storage too). A clone datom cannot update (`datom_pull()` pulls the data repo only) must not decide where a connection points. The write check `.datom_check_location_agrees()` always reads storage.
 - **`datom_repo_delete()` requires literal confirm**: `confirm = "{project_name}"` must match exactly (case-sensitive, no trimming). No interactive prompts (must be scriptable). It deletes the data GitHub repo + local clone only — NOT the data store namespace (use `datom_storage_delete_prefix()` for that) and NOT the caller-owned store root. Refuses governed projects (`gov_root` non-NULL) unless `force_gov_attached = TRUE` — solo teardown is the normal path; governed teardown goes through `datomanager::gov_decommission()`, which passes the force flag.
 - **`datom_repo_delete()` ownership boundary**: it owns the GitHub repo + local clone, nothing in storage. For solo local-backend sandboxes the data store directory must be mopped up separately (see `.sandbox_wipe_local_component()` in `dev/dev-sandbox.R`). `datom_storage_delete_prefix()` removes the `datom/` namespace inside the store root but never the root itself (caller-owned).
 - **NA-safe optional-string guards**: `nzchar(NA)` returns `NA`, which propagates into `if(...)` as "missing value where TRUE/FALSE needed". For optional fields that may round-trip through yaml/json (e.g. `conn$prefix`), guard with `!is.null(x) && !is.na(x) && nzchar(x)` and wrap the `if` predicate in `isTRUE(...)`. Pattern is in `.datom_local_delete_prefix` / `.datom_s3_delete_prefix`.
@@ -492,8 +492,8 @@ matter whenever a test needs to prove something did *not* happen.
   `.datom_git_push()` works -- it does `git2r::remotes(repo)[[1L]]`, which subscript-errors
   without a remote, the reason older tests mocked the push) + a real `backend = "local"` store.
   `.datom_check_git_current()` needs no mock either (early-returns with no remote, works
-  normally with one), and a conn with `gov_root = NULL` makes `.datom_check_ref_current()` take
-  its legacy-conn skip. See `local_identity_project()`, and `dev/e2e-cv1-identity.R` for the
+  normally with one), and a conn with `gov_root = NULL` makes the location check
+  (`.datom_check_location_agrees()`, called only when `conn$gov_root` is set) skip. See `local_identity_project()`, and `dev/e2e-cv1-identity.R` for the
   same fixture as a runnable walkthrough.
 - **Prove "no upload" by counting calls to the data-file upload, not with a backdated mtime.**
   From #155 a table's data file goes through `.datom_storage_upload_absent()`, which never
@@ -632,6 +632,37 @@ suite that only checks that *something* failed.
   `inherit = FALSE`. So the choice guarded nothing. The loop now uses `purrr::reduce()`, as the
   conventions ask. Probe the claim before writing a comment that depends on it.
 
+- **A credential failure is the case that cannot be lost** (s3-credential-function, 2026-12-03).
+  A store's credential function is called inside storage requests, deep under handlers written for
+  ordinary storage errors, and a user whose login expired must see "log in again", not "Could not
+  read the stored manifest". So the failure is labelled once, where datom calls the function
+  (`.datom_cred_call()`: `datom_credentials_failed` or `datom_credentials_invalid`, both
+  `datom_credentials_error`), and every handler around code that can reach the function passes it
+  on as its first line:
+  ```r
+  # WRONG: error = catches what the first handler raises, and rewords it.
+  tryCatch(
+    .datom_storage_read_json(conn, key),
+    datom_credentials_error = function(e) stop(e),
+    error = function(e) NULL
+  )
+  # RIGHT: the pass-on line first, and error = the last handler listed.
+  tryCatch(
+    .datom_storage_read_json(conn, key),
+    error = function(e) {
+      .datom_pass_credentials(e)
+      NULL
+    }
+  )
+  ```
+  Loops over such code use `lapply()` / `vapply()`, not `purrr` (the rule above), and a client is
+  got before the handler, not inside it (`.datom_s3_get_client()`). Two tests hold this:
+  `test-credential-handlers.R` reads the loaded namespace and fails on any `purrr::` call (except
+  `reduce`, `accumulate`, `detect`, `some`), `try()`, or handler of `tryCatch()`,
+  `withCallingHandlers()` or `rlang::try_fetch()` for a class a credential failure carries, around
+  code that can reach the function, without the pass-on line; `test-credential-sweep.R` forces the
+  failure at every storage request of every exported command and checks the caller gets it
+  unchanged. A false alarm from the first is fixed by the harmless safe form, not by an exemption.
 ### Adding a field to a metadata document is not the same size of change on each list
 
 Landed 2026-09-10 with `kind` (which kind of artifact the document describes) entering per-artifact
@@ -829,6 +860,14 @@ Three cheap habits remove it:
   clean preview warned about one blank artifact. No unit test saw it (they checked the warning
   fired when it should); the vignette dry run did. `sprintf()` returns `character(0)` for empty
   input, and a test that a clean call prints only its summary line pins it.
+
+### The restore must run inside a function
+
+A probe script that edits a file and puts it back with `on.exit()` must do so inside a function. At
+the top level of `Rscript`, `on.exit()` never fires. The script exits with the edit still in place,
+and each later probe stacks its edit on top. On #134 that left five probe edits in two source files,
+found only by checking the files against a saved copy. Wrap the edit, load and test in
+`main <- function() {...}`, and check with `diff` against the saved copy after the run.
 
 ### A closure leaks a connection only once the connection has been FORCED
 
@@ -1288,6 +1327,61 @@ check 4b of `dev/check-spec.R` sees that. A closed spec's line citations are kep
 ("this line, on that day") and reported as a note. Function names in `dev/check-spec.R`'s check 4b
 are gated only in **ticked tasks of an open spec**: a requirement may name a function not yet
 written, and a closed spec legitimately names functions later renamed.
+
+### S3 credentials and the data location: failure modes and their guards
+
+From the s3-credential-function spec (requirements R4b, design section 10), copied here at its
+completion so later changes keep the guards. "Help" is where the user is told.
+
+| # | Failure mode | Guard (test file) | Help |
+|---|---|---|---|
+| FM1 | Keys expire during a session; datom renews them | `test-credentials.R` (renewal at 15 minutes) | |
+| FM2 | A single sign-on login expired before a command | `test-credentials.R`, `test-credential-sweep.R` | `?datom_store_s3` |
+| FM3 | The login expires partway through a write; a re-run finishes it | `test-credential-sweep.R` (re-run compared with an uninterrupted run) | `?datom_store_s3` |
+| FM4 | The login expires during `datom_sync()`; it says what it synced | `test-credential-handlers.R` | `?datom_store_s3` |
+| FM5 | Code reads a function-built connection's client directly and skips in silence | `test-credentials.R` (no read of `$client` outside the accessor) | |
+| FM6 | paws starts searching the machine even when handed keys | `test-credentials.R` (wrong keys planted; requests seen at paws's HTTP step) | |
+| FM7 | `AWS_ENDPOINT_URL*` or `endpoint_url` in `~/.aws/config` redirects requests | `test-utils-s3.R`, `test-store.R` | `?datom_store_s3` |
+| FM8 | The function returns malformed or expired keys, or raises | `test-credentials.R` | `?datom_store_s3` |
+| FM9 | The local clock is off by more than 15 minutes | | `?datom_store_s3` |
+| FM10 | A saved session holds a function-built store or connection: no key in it | `test-credentials.R` (serialise and `.RData`, marker search) | `?datom_store_s3` |
+| FM11 | A saved session holds keys passed directly | | `?datom_store_s3` |
+| FM12 | A connection sent to a fresh-process worker calls the function there | `test-credentials.R` (`callr`) | `?datom_store_s3` |
+| FM13 | Keys kept in the user's own variables or written inside the function | | `?datom_store_s3` |
+| FM14 | The function returns keys with 15 minutes or less left: called before every request | `test-credentials.R` | `?datom_store_s3` |
+| FM15 | A handler or `purrr` loop added later rewords or swallows a credential failure | `test-credential-handlers.R` (code-reading, fail-closed), `test-credential-sweep.R` | |
+| FM16 | The login expires during `datom_init_repo()` after its push | `test-credential-sweep.R`, `test-init-interrupted.R` | `?datom_store_s3` |
+| FM17 | `ref.json` and `project.yaml` name different locations | `test-location-agrees.R` | `?datom_get_conn`, `?datom_repo_set_data_store` |
+| FM18 | `ref.json` sends readers somewhere other than standard AWS | `test-location-agrees.R` (the message) | `?datom_get_conn` |
+| FM19 | An older datom meets a location with an `endpoint` | `test-writer-floor.R` (writes); reads not stopped | `?datom_write`, `?datom_get_conn`, NEWS |
+| FM20 | A teammate raises the floor while this clone's write runs; it lands | | `?datom_write` |
+| FM21 | A repo no 0.3.0 build has touched has no floor | | `?datom_write` |
+
+Each guard's probe result is in the commit message that ran it. The probe scripts were removed
+after the spec, except `research/coverage_review_probes.R`, kept as the template; each removed
+one is in the commit that added it, named in that spec's `tasks.md`.
+
+### The writer floor
+
+`.datom_min_writer_version` (`R/forward-compat.R`) is the oldest datom a repo accepts writes from,
+once a build of this release has created it, written to it or repointed it. Added by
+s3-credential-function (2026-12-01).
+
+- **Whoever raises the constant bumps `DESCRIPTION`'s `Version` to at least the same number in the
+  same change.** The installed version is checked against the floor, so a `dev` build below it
+  refuses its own repos and the suite fails everywhere. `test-writer-floor.R` has a test that the
+  installed version meets the constant.
+- **Raise it only for a real incompatibility**, and only as a minor version: a CRAN fix of the
+  previous release is a patch bump made from `main` without the feature, and must not pass.
+- **It rises only in a command's own commit** (`datom_init_repo()`, `datom_write()`,
+  `datom_write_set()`, `datom_repo_set_data_store()`), never in a commit of its own: a commit takes
+  the whole index, so a separate one would carry the user's staged files, and `datom_sync()` reads
+  a moved HEAD as a write that failed partway. A write that stops after raising it and before its
+  commit leaves the edit uncommitted; every pull puts `project.yaml` back when that is its only
+  change (`.datom_reset_floor_leftover()`), and says so.
+- **Not every older build is stopped**: 0.2.0 checks a copy taken at connect, in its writes only,
+  and releases before 0.2.0 never read the field. Describe the floor with that split (the help's
+  "Which datom may write to a repo" in `?datom_write`).
 
 ### A probe that trips the writer's vocabulary check is too crude
 

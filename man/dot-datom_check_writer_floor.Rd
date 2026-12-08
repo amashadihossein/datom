@@ -27,12 +27,11 @@ right currency for both -- the schema number cannot carry them, since it does
 not move for a change that is reader-safe, and a package version directly
 answers the question a refusal raises.
 
-\strong{The reading half ships even though nothing sets the field yet}, and that
-ordering is the whole point: a build that does not look for the field can
-never be bound by it. This is exactly why no released datom can be stopped
-from writing -- the looking has to be inside the build being stopped. Setting
-the field is a separate, later mechanism, and it owns the guard that whoever
-raises a floor must already satisfy it.
+\strong{The reading half shipped in 0.2.0, before anything set the field}, and
+that ordering is the whole point: a build that does not look for the field
+can never be bound by it, which is why releases before 0.2.0 cannot be
+stopped. From 0.3.0, \code{\link[=.datom_floor_raised]{.datom_floor_raised()}} sets it to
+\link{.datom_min_writer_version} (R3.8).
 
 A value that will not parse as a version \strong{aborts} rather than being ignored.
 Treating a malformed floor as no floor would turn a typo in a policy field

@@ -217,7 +217,8 @@
                                 prefix,
                                 region = NULL,
                                 remote_url,
-                                gov = NULL) {
+                                gov = NULL,
+                                data = NULL) {
   template_path <- system.file(
     "templates", "README.md",
     package = "datom",
@@ -230,8 +231,11 @@
   prefix_code <- if (is.null(prefix)) "NULL" else paste0('"', prefix, '"')
   region_display <- region %||% "*(n/a)*"
 
-  # Store constructor snippet for README
-  if (backend == "local") {
+  # Store constructor snippet for README: from the data component when given,
+  # so a function-built store shows `credentials =` and an endpoint shows.
+  if (!is.null(data)) {
+    store_constructor <- .datom_store_constructor_snippet(data)
+  } else if (backend == "local") {
     store_constructor <- paste0('datom_store_local("', root, '", ', prefix_code, ')')
   } else {
     store_constructor <- paste0(
@@ -297,11 +301,19 @@
   }
 
   # s3 / s3_creds
+  keys_code <- if (is.null(component$cred_id)) {
+    'access_key = "...", secret_key = "..."'
+  } else {
+    "credentials = my_credentials"
+  }
   if (inherits(component, "datom_store_s3_creds")) {
-    return('datom_store_s3_creds(access_key = "...", secret_key = "...")')
+    return(paste0("datom_store_s3_creds(", keys_code, ")"))
   }
 
   region <- .datom_store_region(component) %||% "us-east-1"
+  endpoint_code <- if (is.null(component$endpoint)) "" else {
+    paste0(', endpoint = "', component$endpoint, '"')
+  }
   paste0('datom_store_s3("', .datom_store_root(component), '", ', prefix_code,
-         ', "', region, '", access_key = "...", secret_key = "...")')
+         ', "', region, '", ', keys_code, endpoint_code, ')')
 }

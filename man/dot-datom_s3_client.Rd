@@ -19,7 +19,8 @@
 
 \item{region}{AWS region string (e.g. \code{"us-east-1"}).}
 
-\item{endpoint}{Optional S3 endpoint URL. NULL for default AWS endpoint.}
+\item{endpoint}{Optional S3 endpoint URL. NULL for the standard AWS address
+of \code{region}.}
 
 \item{session_token}{Optional AWS session token for temporary credentials.}
 }
@@ -29,5 +30,19 @@ A \code{paws.storage} S3 client.
 \description{
 Constructs a \code{paws.storage::s3()} client from credential values.
 Never stores raw credentials beyond the paws client object.
+}
+\details{
+\strong{The one place datom builds a paws S3 client.} The test suite's egress
+guard (\code{tests/testthat/setup.R}) replaces this function, so it covers every
+S3 request only while every client comes from here.
+
+\strong{Always an explicit address}, so nothing on the machine can choose the
+server: the \code{endpoint} when there is one, kept in path style as paws gives
+any custom address; otherwise \code{\link[=.datom_s3_standard_address]{.datom_s3_standard_address()}} with
+\code{s3_virtual_address = TRUE}, which keeps the bucket in the hostname as paws's
+own default address does. Without an explicit address paws would read
+\code{AWS_ENDPOINT_URL_S3}, \code{AWS_ENDPOINT_URL} or \code{endpoint_url} in
+\verb{~/.aws/config}. Keys are given with no expiry time, so paws never searches
+the machine for others.
 }
 \keyword{internal}

@@ -1017,7 +1017,9 @@ datom_update_members <- function(x, conn, member = NULL, tags = NULL,
   changes$to <- targets[moves]
 
   if (nrow(changes) > 0L) {
-    repointed <- purrr::map(
+    # lapply(), not purrr: purrr re-raises an error from the mapped function as
+    # its own, so a credential failure would reach the caller only as its cause.
+    repointed <- lapply(
       seq_len(nrow(changes)),
       function(k) {
         .datom_repoint_member(

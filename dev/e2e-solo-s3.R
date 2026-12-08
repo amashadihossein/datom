@@ -15,7 +15,18 @@
 #   source("~/projects/dev/datom/dev/e2e-solo-s3.R")
 # Ensure credentials are visible first, e.g.:
 #   Sys.setenv(GITHUB_PAT = system("gh auth token", intern = TRUE))
-#   # AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY in the environment or keyring
+#   # AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY (and AWS_SESSION_TOKEN for
+#   # single sign-on keys) in the environment
+#
+# Two modes (s3-credential-function, decision B):
+#   - keys passed directly to the store (the default);
+#   - Sys.setenv(DATOM_E2E_CREDENTIALS = "function"): the store is built from
+#     a credential function that returns the same keys with an expiration
+#     15 min 10 s after each call. datom renews once 15 minutes or less are
+#     left, so the run waits ~10 s and asserts the function was called again.
+# In both modes the script reads the real keys first, then plants WRONG keys in
+# the AWS_* variables for the whole run, to show on real S3 that a key in the
+# environment never signs a request. The originals are put back at the end.
 #
 # Prerequisites:
 #   - GITHUB_PAT (repo create/delete scope)
@@ -46,12 +57,49 @@ proj      <- "SOLO_E2E_S3"
 repo_name <- "datom-solo-e2e-s3"
 bucket    <- "datom-test"
 prefix    <- "solo-e2e-s3/"
-store <- sandbox_store(
-  bucket     = bucket,
-  prefix     = prefix,
-  region     = "us-east-1",
-  github_org = NULL
-)
+mode <- Sys.getenv("DATOM_E2E_CREDENTIALS", "keys")
+stopifnot("DATOM_E2E_CREDENTIALS must be 'keys' or 'function'" =
+            mode %in% c("keys", "function"))
+# --- the real keys, read once; then wrong ones planted for the whole run -----
+.e2e_env_names <- c("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN")
+.e2e_env_before <- Sys.getenv(.e2e_env_names, unset = NA)
+real_ak  <- Sys.getenv("AWS_ACCESS_KEY_ID")
+real_sk  <- Sys.getenv("AWS_SECRET_ACCESS_KEY")
+real_tok <- Sys.getenv("AWS_SESSION_TOKEN")
+real_tok <- if (nzchar(real_tok)) real_tok else NULL
+stopifnot("AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY must be set" =
+            nzchar(real_ak) && nzchar(real_sk))
+.e2e_restore_env <- function() {
+  for (nm in .e2e_env_names) {
+    v <- .e2e_env_before[[nm]]
+    if (is.na(v)) Sys.unsetenv(nm) else do.call(Sys.setenv, stats::setNames(list(v), nm))
+  }
+}
+Sys.setenv(AWS_ACCESS_KEY_ID = "AKIAPLANTEDWRONGKEY0",
+           AWS_SECRET_ACCESS_KEY = "planted-wrong-secret")
+if (!is.null(real_tok)) Sys.setenv(AWS_SESSION_TOKEN = "planted-wrong-token")
+# Everything from here to the main block puts the environment back if it stops;
+# the main block's `finally` does so after it.
+.e2e_setup_ok <- FALSE
+tryCatch({
+# --- the credential function (function mode) ---------------------------------
+cred_calls <- new.env()
+cred_calls$times <- as.POSIXct(character())
+e2e_credentials <- function() {
+  cred_calls$times <- c(cred_calls$times, Sys.time())
+  list(access_key = real_ak, secret_key = real_sk, session_token = real_tok,
+       expiration = Sys.time() + 15 * 60 + 10)
+}
+store <- if (identical(mode, "function")) {
+  sandbox_store(bucket = bucket, prefix = prefix, region = "us-east-1",
+                github_org = NULL, credentials = e2e_credentials)
+} else {
+  sandbox_store(bucket = bucket, prefix = prefix, region = "us-east-1",
+                github_org = NULL, access_key = real_ak, secret_key = real_sk,
+                session_token = real_tok %||% "")
+}
+cat("\nMode:", if (identical(mode, "function")) "credential function" else "keys passed directly",
+    "| AWS_ACCESS_KEY_ID in the environment:", Sys.getenv("AWS_ACCESS_KEY_ID"), "\n")
 stopifnot("store unexpectedly has governance" = is.null(store$governance))
 
 # --- PRE-CLEAN: make a failed previous run harmless --------------------------
@@ -77,9 +125,11 @@ try(.sandbox_wipe_storage(store, "data"), silent = FALSE)
 if (fs::dir_exists(base_dir)) fs::dir_delete(base_dir)
 fs::dir_create(base_dir)
 
+.e2e_setup_ok <- TRUE
+}, finally = if (!.e2e_setup_ok) .e2e_restore_env())
+
 env <- NULL
 ok  <- FALSE
-
 tryCatch({
   # ---- INIT + WRITE (populate two months of example data) ----
   cat("\n=== INIT + WRITE (sandbox_up, solo S3, populate) ===\n")
@@ -161,10 +211,24 @@ tryCatch({
               identical(sort(vapply(recomputed, key3, character(1))),
                         sort(vapply(src, key3, character(1)))))
 
+  # ---- KEY RENEWAL (function mode) ----
+  # The function's keys are due for renewal 10 s after each call; wait until
+  # that has passed since the first call, so the requests below renew them.
+  if (identical(mode, "function")) {
+    cat("\n=== KEY RENEWAL: waiting until the first keys are due ===\n")
+    first <- cred_calls$times[[1L]]
+    wait <- 11 - as.numeric(difftime(Sys.time(), first, units = "secs"))
+    if (wait > 0) Sys.sleep(wait)
+  }
   # ---- VALIDATE / STATUS ----
   cat("\n=== VALIDATE + STATUS ===\n")
   datom_validate(conn)
   datom_status(conn)
+  if (identical(mode, "function")) {
+    cat("credential function calls so far:", length(cred_calls$times), "\n")
+    stopifnot("the credential function should have been called again" =
+                length(cred_calls$times) > 1L)
+  }
 
   # ---- datom_projects must fail cleanly on a solo conn (no governance) ----
   # By design (.datom_require_gov), the guard names datomanager as guidance --
@@ -187,7 +251,13 @@ tryCatch({
   cat("\n=== TEARDOWN (sandbox_down -> datom_repo_delete + S3 namespace wipe) ===\n")
   if (!is.null(env)) try(sandbox_down(env, confirm = FALSE), silent = FALSE)
   if (fs::dir_exists(base_dir)) try(fs::dir_delete(base_dir), silent = TRUE)
+  .e2e_restore_env()
 })
-
-if (!ok) stop("SOLO_E2E_S3_RESULT: FAILED (see messages above; teardown attempted).")
-cat("\nSOLO_E2E_S3_RESULT: SUCCESS\n")
+.e2e_mode_label <- if (identical(mode, "function")) {
+  paste0("credential function, called ", length(cred_calls$times), " times")
+} else {
+  "keys passed directly"
+}
+if (!ok) stop("SOLO_E2E_S3_RESULT: FAILED (", .e2e_mode_label,
+              "; see messages above; teardown attempted).")
+cat("\nSOLO_E2E_S3_RESULT: SUCCESS (", .e2e_mode_label, ")\n", sep = "")

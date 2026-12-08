@@ -734,14 +734,121 @@ print.datom_store <- function(x, ...) {
 #' or data component of a `datom_store`. Validates credentials and bucket access
 #' at construction time (unless `validate = FALSE`).
 #'
+#' Give the credentials one of two ways: `credentials`, a function that returns
+#' them, or `access_key` and `secret_key` (and `session_token`). Never both.
+#' See "Credentials" below.
+#'
 #' @param bucket S3 bucket name.
 #' @param prefix S3 key prefix (e.g., `"project/"`). NULL for no prefix.
 #' @param region AWS region (default `"us-east-1"`).
-#' @param access_key AWS access key ID.
-#' @param secret_key AWS secret access key.
+#' @param access_key AWS access key ID. Leave out when you give `credentials`.
+#' @param secret_key AWS secret access key. Leave out when you give
+#'   `credentials`.
 #' @param session_token Optional AWS session token (for temporary credentials).
+#'   Leave out when you give `credentials`.
 #' @param validate If `TRUE` (default), validate credentials and bucket access
 #'   at construction time. Set to `FALSE` for tests or offline use.
+#' @param endpoint The address of an S3-compatible service, such as MinIO, or
+#'   of an AWS region with no standard address, such as `cn-north-1`, e.g.
+#'   `"https://minio.example.org"`. `NULL` (the default) for standard AWS S3,
+#'   whose address datom builds from `region`. With an endpoint any region is
+#'   accepted; keep the one the service signs with (MinIO accepts
+#'   `"us-east-1"`).
+#'
+#'   **Where requests go is decided by the store alone.** datom never takes the
+#'   address from `AWS_ENDPOINT_URL_S3`, `AWS_ENDPOINT_URL` or `endpoint_url` in
+#'   `~/.aws/config`. With no endpoint, the store refuses to build while either
+#'   variable is set, and refuses a region with no standard AWS address; both
+#'   messages name `endpoint` as the way out. (Before datom 0.3.0 the endpoint
+#'   was an argument of [datom_get_conn()].)
+#'
+#'   A data file is uploaded only if nothing is stored at its key (S3's
+#'   conditional write, `If-None-Match`), with a whole-file SHA-256 checksum.
+#'   On an S3-compatible service:
+#'   * one that rejects either header (400 or 501) stops every write at its
+#'     first step, the data file upload, with the service's own error, and
+#'     nothing changes. paws alone can cause this: from `paws.common` 0.9.0
+#'     every upload carries a checksum by default, metadata uploads included;
+#'   * one that ignores conditional writes lets two writers storing the same
+#'     new content at the same moment both upload. The second file replaces
+#'     the first, and reads of one of the two versions are then refused by the
+#'     hash check.
+#' @param credentials A function that takes no arguments and returns the keys,
+#'   for single sign-on and other keys that expire. `NULL` (the default) to
+#'   give `access_key` and `secret_key` instead. See "Credentials" below.
+#'
+#' @section Credentials:
+#' A credential function returns a named list: `access_key`, `secret_key`,
+#' and optionally `session_token` and `expiration`, when the keys stop working
+#' (a date-time, or a string such as `"2026-12-06T18:00:00Z"` with its time
+#' zone). Leave `expiration` out for keys that do not expire.
+#'
+#' datom calls the function when it first needs keys: when the store checks
+#' the bucket (`validate = TRUE`), otherwise at the first request. It calls it
+#' again before a request once the keys it holds have 15 minutes or less left,
+#' so a long job renews as it goes. For keys kept in your system's keychain:
+#'
+#' ```r
+#' my_credentials <- function() {
+#'   list(
+#'     access_key = keyring::key_get("aws_access_key"),
+#'     secret_key = keyring::key_get("aws_secret_key")
+#'   )
+#' }
+#' store <- datom_store_s3("my-bucket", credentials = my_credentials)
+#' ```
+#'
+#' Write the function so it works on its own: call packages as
+#' `keyring::key_get()`, and use no variables from your session. A parallel
+#' worker started as a fresh R process calls it without them.
+#'
+#' **Requests are signed only with the keys the store gives.** datom never reads
+#' AWS environment variables (`AWS_ACCESS_KEY_ID`, `AWS_PROFILE` and the rest),
+#' `~/.aws/credentials`, `~/.aws/config` or instance metadata. To use one of
+#' those, read it inside your function.
+#'
+#' **What datom keeps.** With a function, the keys stay in memory inside datom,
+#' never in the store or the connection, so `saveRDS()`, a saved workspace
+#' (`.RData`) or a knitr cache writes no key; a new R session calls the
+#' function again. Keys passed directly are held in the store and the
+#' connection, so saving either writes them to disk. That form is the simplest,
+#' and the way out if a function misbehaves. Either way, it is safest never to
+#' save the workspace: `usethis::use_blank_slate()`.
+#'
+#' @section When credentials run out or leak:
+#' * **A login that has expired** (single sign-on, say) stops the command with
+#'   "The credential function failed", your function's own error attached. Log
+#'   in again (for example `aws sso login`) and re-run the command. With
+#'   `validate = TRUE` this already happens here.
+#' * **It expires partway through a command.** Readers keep seeing the version
+#'   they saw. Log in and run the same command again: it finishes what the
+#'   first run left (see "If a write stops partway" in [datom_write()]).
+#'   [datom_sync()] first says which tables it synced and which it did not
+#'   reach. For [datom_init_repo()], the re-run stops and names the repair.
+#' * **Unusable keys**: a result that is not a named list, lacks a key, has an
+#'   `expiration` without a time zone, or has already expired stops with
+#'   `datom_credentials_invalid`, naming the field and never its value. A
+#'   function that needs an argument is refused here.
+#' * **Keys that live 15 minutes or less**, or a source that hands back the
+#'   same keys until just before they expire: datom calls the function before
+#'   every request until it returns fresher keys. One that assumes a role on
+#'   each call may then be slowed down by AWS.
+#' * **A computer clock wrong by more than 15 minutes**: AWS refuses requests
+#'   signed with good keys. Correct the clock.
+#' * **Keys AWS no longer accepts** (revoked, or a session token passed directly
+#'   that has run out): datom only sees AWS's reply, so these are ordinary
+#'   storage errors.
+#' * **Parallel workers** started as fresh R processes call the function once
+#'   each; on macOS the keychain may ask in each one. A function that uses your
+#'   session's variables fails there with "object not found".
+#' * **Saved sessions**: with a function, no key is in the file. Keys passed
+#'   directly, keys you keep in your own variables, and keys written inside the
+#'   function are saved with the session.
+#' * **Where the data lives, and which datom may write**: a location from
+#'   governance that is not standard AWS, or that disagrees with the clone's,
+#'   is described in [datom_get_conn()] and [datom_repo_set_data_store()]; the
+#'   oldest datom a repo accepts writes from, and what older releases still
+#'   do, in "Which datom may write to a repo" in [datom_write()].
 #'
 #' @return A `datom_store_s3` object.
 #' @export
@@ -757,14 +864,44 @@ print.datom_store <- function(x, ...) {
 #' )
 #' s3
 #' is_datom_store_s3(s3)
+#'
+#' # An S3-compatible service
+#' minio <- datom_store_s3(
+#'   bucket = "my-datom-bucket",
+#'   access_key = "AKIAIOSFODNN7EXAMPLE",
+#'   secret_key = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+#'   endpoint = "https://minio.example.org",
+#'   validate = FALSE
+#' )
+#'
+#' # Keys from a function, called when datom first needs them
+#' my_credentials <- function() {
+#'   list(
+#'     access_key = Sys.getenv("MY_AWS_KEY"),
+#'     secret_key = Sys.getenv("MY_AWS_SECRET")
+#'   )
+#' }
+#' fn_store <- datom_store_s3(
+#'   bucket = "my-datom-bucket",
+#'   credentials = my_credentials,
+#'   validate = FALSE
+#' )
+#' fn_store
 datom_store_s3 <- function(bucket,
                            prefix = NULL,
                            region = "us-east-1",
                            access_key,
                            secret_key,
                            session_token = NULL,
-                           validate = TRUE) {
-
+                           validate = TRUE,
+                           endpoint = NULL,
+                           credentials = NULL) {
+  # --- Either a function or keys ----------------------------------------------
+  .datom_check_cred_form(
+    credentials,
+    keys_given = !missing(access_key) || !missing(secret_key) || !is.null(session_token),
+    fn = "datom_store_s3"
+  )
 
   # --- Structural validation --------------------------------------------------
   if (!is.character(bucket) || length(bucket) != 1L ||
@@ -782,33 +919,57 @@ datom_store_s3 <- function(bucket,
       is.na(region) || !nzchar(region)) {
     cli::cli_abort("{.arg region} must be a single non-empty string.")
   }
-
-  if (!is.character(access_key) || length(access_key) != 1L ||
-      is.na(access_key) || !nzchar(access_key)) {
-    cli::cli_abort("{.arg access_key} must be a single non-empty string.")
-  }
-
-  if (!is.character(secret_key) || length(secret_key) != 1L ||
-      is.na(secret_key) || !nzchar(secret_key)) {
-    cli::cli_abort("{.arg secret_key} must be a single non-empty string.")
-  }
-
-  if (!is.null(session_token)) {
-    if (!is.character(session_token) || length(session_token) != 1L ||
-        is.na(session_token) || !nzchar(session_token)) {
-      cli::cli_abort("{.arg session_token} must be a single non-empty string or NULL.")
+  if (is.null(credentials)) .datom_check_store_keys(access_key, secret_key, session_token)
+  if (!is.null(endpoint)) {
+    if (!is.character(endpoint) || length(endpoint) != 1L || is.na(endpoint) ||
+        !grepl("^https?://[^/]", endpoint)) {
+      cli::cli_abort(c(
+        "{.arg endpoint} must be a single URL starting with {.val https://} or {.val http://}, or NULL.",
+        "i" = "For example {.val https://minio.example.org}."
+      ))
     }
+  }
+
+  # --- Where requests go ------------------------------------------------------
+  # Before the bucket check, which is the first request: a refused address
+  # sends nothing.
+  .datom_s3_check_address(region, endpoint)
+
+  # --- Function form: an id, and the first call only to check the bucket ------
+  # The keys go under the id, never into the store, and are kept for the first
+  # request. Got before the bucket check's handler, so a credential failure
+  # reaches the caller as itself.
+  if (!is.null(credentials)) {
+    cred_id <- .datom_cred_new_id()
+    if (isTRUE(validate)) {
+      keys <- .datom_cred_keys(cred_id, credentials)
+      client <- .datom_s3_client(
+        keys$access_key, keys$secret_key,
+        region = region, endpoint = endpoint, session_token = keys$session_token
+      )
+      .datom_validate_s3_store(client, bucket)
+    }
+    return(structure(
+      list(
+        bucket = bucket,
+        prefix = prefix,
+        region = region,
+        endpoint = endpoint,
+        cred_id = cred_id,
+        credentials = credentials,
+        validated = isTRUE(validate)
+      ),
+      class = "datom_store_s3"
+    ))
   }
 
   # --- Connectivity validation ------------------------------------------------
   if (isTRUE(validate)) {
-    .datom_validate_s3_store(
-      access_key = access_key,
-      secret_key = secret_key,
-      session_token = session_token,
-      region = region,
-      bucket = bucket
+    client <- .datom_s3_client(
+      access_key, secret_key,
+      region = region, endpoint = endpoint, session_token = session_token
     )
+    .datom_validate_s3_store(client, bucket)
   }
 
   structure(
@@ -816,6 +977,7 @@ datom_store_s3 <- function(bucket,
       bucket = bucket,
       prefix = prefix,
       region = region,
+      endpoint = endpoint,
       access_key = access_key,
       secret_key = secret_key,
       session_token = session_token,
@@ -823,6 +985,73 @@ datom_store_s3 <- function(bucket,
     ),
     class = "datom_store_s3"
   )
+}
+
+
+#' A Store Takes Either a Credential Function or Keys
+#'
+#' R1.1, R1.3: never both, never neither.
+#'
+#' @param credentials The `credentials` argument.
+#' @param keys_given Whether any of `access_key`, `secret_key` or
+#'   `session_token` was given.
+#' @param fn The constructor's name, for the message.
+#' @return Invisibly `NULL`.
+#' @keywords internal
+.datom_check_cred_form <- function(credentials, keys_given, fn) {
+  forms <- c(
+    "i" = "Give either {.code credentials = <a function returning keys>}, or \\
+           {.arg access_key} and {.arg secret_key} (and optionally \\
+           {.arg session_token})."
+  )
+  if (!is.null(credentials) && keys_given) {
+    cli::cli_abort(
+      c("{.fn {fn}} takes a credential function or keys, not both.", forms),
+      class = "datom_store_credentials_form", call = NULL
+    )
+  }
+  if (is.null(credentials) && !keys_given) {
+    cli::cli_abort(
+      c("{.fn {fn}} needs credentials: none were given.", forms),
+      class = "datom_store_credentials_form", call = NULL
+    )
+  }
+  # datom calls it with no arguments: refuse one with an argument that has no
+  # default now, rather than at the first request, where the failure would
+  # read as a login problem.
+  required <- if (is.function(credentials)) {
+    f <- formals(credentials)
+    names(f)[vapply(f, function(v) identical(v, quote(expr = )), logical(1)) &
+               names(f) != "..."]
+  }
+  if (!is.null(credentials) && (!is.function(credentials) || length(required) > 0L)) {
+    cli::cli_abort(
+      c("{.arg credentials} must be a function that takes no arguments.", forms),
+      class = "datom_store_credentials_form", call = NULL
+    )
+  }
+  invisible(NULL)
+}
+
+
+# The keys form's argument checks, shared by both S3 constructors.
+.datom_check_store_keys <- function(access_key, secret_key, session_token) {
+  if (!is.character(access_key) || length(access_key) != 1L ||
+      is.na(access_key) || !nzchar(access_key)) {
+    cli::cli_abort("{.arg access_key} must be a single non-empty string.", call = NULL)
+  }
+  if (!is.character(secret_key) || length(secret_key) != 1L ||
+      is.na(secret_key) || !nzchar(secret_key)) {
+    cli::cli_abort("{.arg secret_key} must be a single non-empty string.", call = NULL)
+  }
+  if (!is.null(session_token)) {
+    if (!is.character(session_token) || length(session_token) != 1L ||
+        is.na(session_token) || !nzchar(session_token)) {
+      cli::cli_abort("{.arg session_token} must be a single non-empty string or NULL.",
+                     call = NULL)
+    }
+  }
+  invisible(NULL)
 }
 
 
@@ -873,16 +1102,29 @@ print.datom_store_s3 <- function(x, ...) {
   }
 
   cli::cli_li("Region: {.val {x$region}}")
-  cli::cli_li("Access key: {.val {(.datom_mask_secret(x$access_key))}}")
-  cli::cli_li("Secret key: {.val {(.datom_mask_secret(x$secret_key, reveal_prefix = FALSE))}}")
-
-  if (!is.null(x$session_token)) {
-    cli::cli_li("Session token: {.val {(.datom_mask_secret(x$session_token, reveal_prefix = FALSE))}}")
+  if (!is.null(x$endpoint)) {
+    cli::cli_li("Endpoint: {.val {x$endpoint}}")
   }
-
+  .datom_print_store_credentials(x)
   cli::cli_li("Validated: {.val {x$validated}}")
   cli::cli_end()
   invisible(x)
+}
+
+
+# The credential lines of an S3 component's print: masked keys, or a note that
+# they come from a function.
+.datom_print_store_credentials <- function(x) {
+  if (!is.null(x$cred_id)) {
+    cli::cli_li("Credentials: from a function")
+    return(invisible(NULL))
+  }
+  cli::cli_li("Access key: {.val {(.datom_mask_secret(x$access_key))}}")
+  cli::cli_li("Secret key: {.val {(.datom_mask_secret(x$secret_key, reveal_prefix = FALSE))}}")
+  if (!is.null(x$session_token)) {
+    cli::cli_li("Session token: {.val {(.datom_mask_secret(x$session_token, reveal_prefix = FALSE))}}")
+  }
+  invisible(NULL)
 }
 
 
@@ -899,9 +1141,20 @@ print.datom_store_s3 <- function(x, ...) {
 #' component inside `datom_store()`. Attempting to create a composite store
 #' without governance will abort with a clear message.
 #'
-#' @param access_key AWS access key ID.
-#' @param secret_key AWS secret access key.
+#' Give the credentials as `credentials`, a function that returns them, or as
+#' `access_key` and `secret_key`; never both. The function works as in
+#' [datom_store_s3()] (see "Credentials" and "When credentials run out or
+#' leak" there), except that it is first called at the first request: this
+#' component has no bucket to check. It takes no `endpoint`: everything about
+#' where the data lives comes from `ref.json`.
+#'
+#' @param access_key AWS access key ID. Leave out when you give `credentials`.
+#' @param secret_key AWS secret access key. Leave out when you give
+#'   `credentials`.
 #' @param session_token Optional AWS session token (for temporary credentials).
+#' @param credentials A function that takes no arguments and returns the keys;
+#'   see [datom_store_s3()]. `NULL` (the default) to give `access_key` and
+#'   `secret_key` instead.
 #'
 #' @return A `datom_store_s3_creds` object.
 #' @export
@@ -915,25 +1168,22 @@ print.datom_store_s3 <- function(x, ...) {
 #' is_datom_store_s3_creds(creds)
 datom_store_s3_creds <- function(access_key,
                                  secret_key,
-                                 session_token = NULL) {
-
-  if (!is.character(access_key) || length(access_key) != 1L ||
-      is.na(access_key) || !nzchar(access_key)) {
-    cli::cli_abort("{.arg access_key} must be a single non-empty string.")
+                                 session_token = NULL,
+                                 credentials = NULL) {
+  .datom_check_cred_form(
+    credentials,
+    keys_given = !missing(access_key) || !missing(secret_key) || !is.null(session_token),
+    fn = "datom_store_s3_creds"
+  )
+  # Function form: an id, and no call. This component has no bucket to check,
+  # so the function is first called at the first storage request.
+  if (!is.null(credentials)) {
+    return(structure(
+      list(cred_id = .datom_cred_new_id(), credentials = credentials),
+      class = "datom_store_s3_creds"
+    ))
   }
-
-  if (!is.character(secret_key) || length(secret_key) != 1L ||
-      is.na(secret_key) || !nzchar(secret_key)) {
-    cli::cli_abort("{.arg secret_key} must be a single non-empty string.")
-  }
-
-  if (!is.null(session_token)) {
-    if (!is.character(session_token) || length(session_token) != 1L ||
-        is.na(session_token) || !nzchar(session_token)) {
-      cli::cli_abort("{.arg session_token} must be a single non-empty string or NULL.")
-    }
-  }
-
+  .datom_check_store_keys(access_key, secret_key, session_token)
   structure(
     list(
       access_key    = access_key,
@@ -983,11 +1233,7 @@ print.datom_store_s3_creds <- function(x, ...) {
   cli::cli_h3("datom S3 credentials-only store component")
   cli::cli_ul()
   cli::cli_li("Bucket / prefix / region: {.emph <resolved from ref.json>}")
-  cli::cli_li("Access key: {.val {(.datom_mask_secret(x$access_key))}}")
-  cli::cli_li("Secret key: {.val {(.datom_mask_secret(x$secret_key, reveal_prefix = FALSE))}}")
-  if (!is.null(x$session_token)) {
-    cli::cli_li("Session token: {.val {(.datom_mask_secret(x$session_token, reveal_prefix = FALSE))}}")
-  }
+  .datom_print_store_credentials(x)
   cli::cli_end()
   invisible(x)
 }
@@ -1155,33 +1401,19 @@ print.datom_store_local <- function(x, ...) {
 #' Checks bucket access via HeadBucket. This validates both credentials and
 #' bucket existence/permissions in a single call.
 #'
-#' @param access_key AWS access key ID.
-#' @param secret_key AWS secret access key.
-#' @param session_token Optional session token.
-#' @param region AWS region.
+#' Takes a client built by [.datom_s3_client()] rather than building its own,
+#' so the bucket check goes to the store's address like every other request
+#' (it used to pass paws no address at all, leaving paws to read one from the
+#' machine), and comes under the test suite's egress guard.
+#'
+#' @param client A paws S3 client.
 #' @param bucket Bucket name.
 #' @return Invisible TRUE on success.
 #' @keywords internal
-.datom_validate_s3_store <- function(access_key, secret_key, session_token,
-                                     region, bucket) {
-
-  creds <- list(
-    access_key_id = access_key,
-    secret_access_key = secret_key
-  )
-  if (!is.null(session_token)) {
-    creds$session_token <- session_token
-  }
-
-  config <- list(
-    credentials = list(creds = creds),
-    region = region
-  )
-
+.datom_validate_s3_store <- function(client, bucket) {
   # --- HeadBucket (validates credentials + bucket access) ---------------------
   tryCatch({
-    s3 <- paws.storage::s3(config = config)
-    s3$head_bucket(Bucket = bucket)
+    client$head_bucket(Bucket = bucket)
   }, error = function(e) {
     msg <- conditionMessage(e)
     if (grepl("403|Forbidden|AccessDenied", msg)) {

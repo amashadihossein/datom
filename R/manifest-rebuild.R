@@ -182,7 +182,10 @@
     .datom_storage_read_json(
       conn, .datom_artifact_payload_key(name, data_sha, "set")
     ),
-    error = function(e) NULL
+    error = function(e) {
+      .datom_pass_credentials(e)
+      NULL
+    }
   )
 
   if (!is.list(payload) || !is.list(payload$members)) return(NULL)
@@ -217,7 +220,10 @@
 
   history <- tryCatch(
     .datom_storage_read_json(conn, .datom_artifact_meta_key(name, "version_history")),
-    error = function(e) NULL
+    error = function(e) {
+      .datom_pass_credentials(e)
+      NULL
+    }
   )
 
   # A payload that cannot be read leaves the count out rather than guessing at

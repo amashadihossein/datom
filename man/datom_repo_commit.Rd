@@ -62,6 +62,13 @@ can be called twice. With \code{push = TRUE} the push still runs when the branch
 ahead of the remote, even though no commit was created -- otherwise one failed
 push would leave the remote behind forever, since every later call finds a
 clean tree and returns early.
+
+From datom 0.3.0 it pulls before committing, so local changes that clash with
+incoming commits stop it before the commit, where before they came up at the
+push. Then it stops, changing nothing, when the installed datom is older than
+the repo's writer floor. With \code{push = FALSE} it checks the clone as it is,
+without pulling. It never raises the floor; see "Which datom may write to a
+repo" in \code{\link[=datom_write]{datom_write()}}.
 }
 \examples{
 # Offline, self-contained: a bare git repo stands in for GitHub and a

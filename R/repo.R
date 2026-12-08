@@ -31,6 +31,17 @@
 #' progress, and when one of datom's own files for a table or set is already
 #' staged (a write stopped partway), since the commit would take it.
 #'
+#' When governance has moved the data, every write stops until `project.yaml`
+#' names the same location as `ref.json` and the connection. Reconnecting with
+#' [datom_get_conn()] pulls a real move; if `ref.json` changed alone and you
+#' expect it, this function approves it once: give it a store for the location
+#' `ref.json` names. It replaces the location fields of `storage.data` (bucket
+#' or folder, prefix, region and `endpoint`) as a set, keeping any other field.
+#'
+#' It pulls first, stops when the installed datom is older than the repo's
+#' writer floor, and raises the floor to 0.3.0 in its own commit; see
+#' "Which datom may write to a repo" in [datom_write()].
+#'
 #' @param conn A `datom_conn` object with `role = "developer"` and a local
 #'   repo path (`conn$path`).
 #' @param new_store A `datom_store_s3` or `datom_store_local` component
@@ -98,6 +109,11 @@ datom_repo_set_data_store <- function(conn, new_store, message = NULL) {
   # message.
   .datom_check_before_commit(conn, ".datom/project.yaml")
 
+  # The writer floor (R3.8): pull, then check, before anything changes. After
+  # the checks above, which change nothing, and before the read below, so the
+  # file read is the pulled one.
+  .datom_writer_floor_gate(conn)
+
   # --- Read full yaml (read-modify-write: never reconstruct from conn) --------
   # Checked before the merge below, and NOT covered by the connection-time gate:
   # this verb edits, commits and pushes the file, so a shape this build cannot
@@ -117,24 +133,21 @@ datom_repo_set_data_store <- function(conn, new_store, message = NULL) {
   cfg <- yaml::read_yaml(yaml_path)
   .datom_check_project_schema(cfg, source = yaml_path, operation = "write")
 
-  # --- Build new storage.data block from new_store ---------------------------
-  backend <- .datom_store_backend(new_store)
-  root    <- .datom_store_root(new_store)
-  prefix  <- new_store$prefix
-  region  <- .datom_store_region(new_store)
+  # --- Replace storage.data's location fields as a set ----------------------
+  # Every location field goes, then the new record goes in (R3.9). Merging the
+  # new block over the old one, as utils::modifyList() did, kept a field the new
+  # location lacks -- an endpoint after a move off MinIO, a region after a move
+  # to a local folder -- so project.yaml went on disagreeing with ref.json and
+  # every write stopped. Any other key in storage.data, which a newer datom may
+  # have put there, is kept; storage.governance and the rest of the file are
+  # untouched.
+  old_block <- cfg$storage$data %||% list()
+  kept <- old_block[setdiff(names(old_block), .datom_location_fields)]
+  cfg$storage$data <- c(.datom_location_record(new_store), kept)
 
-  new_data_block <- list(
-    type   = backend,
-    root   = root,
-    prefix = prefix
-  )
-  if (backend == "s3") new_data_block$region <- region
-
-  # modifyList touches only storage.data; storage.governance (if present) is untouched
-  cfg$storage <- utils::modifyList(
-    cfg$storage %||% list(),
-    list(data = new_data_block)
-  )
+  # The floor rises in this command's own commit (R3.8, decision 19): a repoint
+  # is where data moves, and the file is rewritten here anyway. Never lowered.
+  cfg <- .datom_floor_raised(cfg)
 
   # --- Atomic write (tmp + rename) -------------------------------------------
   tmp_path <- fs::path(conn$path, ".datom", "project.yaml.tmp")
@@ -343,6 +356,10 @@ datom_repo_delete <- function(conn, confirm, force_gov_attached = FALSE) {
 #' progress, and when one of datom's own files for a table or set is already
 #' staged (a write stopped partway), since the commit would take it.
 #'
+#' It pulls first and stops, changing nothing, when the installed datom is older
+#' than the repo's writer floor. It never raises the floor; see
+#' "Which datom may write to a repo" in [datom_write()].
+#'
 #' @param conn A `datom_conn` object with `role = "developer"` and a local
 #'   data clone (`conn$path`).
 #' @param gov_repo_url HTTPS clone URL of the governance git repository to
@@ -423,6 +440,10 @@ datom_repo_attach_governance <- function(conn, gov_repo_url, gov_store,
   # Before governance.json is written, so either stop changes nothing.
   .datom_check_before_commit(conn, ".datom/governance.json")
 
+  # The writer floor (R3.8): pull, then check, before anything changes. This
+  # command never raises the floor: it writes no data (decision 19).
+  .datom_writer_floor_gate(conn)
+
   # --- Build + write governance.json (git canonical) -------------------------
   gov_json <- .datom_create_governance_json(
     gov_repo_url = gov_repo_url,
@@ -443,6 +464,7 @@ datom_repo_attach_governance <- function(conn, gov_repo_url, gov_store,
   tryCatch(
     .datom_storage_write_governance_json(conn, gov_json),
     error = function(e) {
+      .datom_pass_credentials(e)
       cli::cli_warn(c(
         "governance.json storage upload failed.",
         "x" = conditionMessage(e),
@@ -627,6 +649,13 @@ datom_repo_attach_governance <- function(conn, gov_repo_url, gov_store,
 #' push would leave the remote behind forever, since every later call finds a
 #' clean tree and returns early.
 #'
+#' From datom 0.3.0 it pulls before committing, so local changes that clash with
+#' incoming commits stop it before the commit, where before they came up at the
+#' push. Then it stops, changing nothing, when the installed datom is older than
+#' the repo's writer floor. With `push = FALSE` it checks the clone as it is,
+#' without pulling. It never raises the floor; see "Which datom may write to a
+#' repo" in [datom_write()].
+#'
 #' @param conn A `datom_conn` object with `role = "developer"` and a local repo
 #'   path (`conn$path`).
 #' @param message Commit message. Required, and used only when a commit is
@@ -705,6 +734,12 @@ datom_repo_commit <- function(conn, message, paths = NULL, push = TRUE) {
   # Before anything is staged, so either stop changes nothing.
   .datom_check_before_commit(conn, paths)
 
+  # The writer floor (R3.8), before anything is staged. With `push = FALSE` the
+  # clone is checked as it is, without a pull: a local commit should not need
+  # the network, and its later push goes through datom_repo_push(), which pulls
+  # and checks. This command never raises the floor (decision 19).
+  .datom_writer_floor_gate(conn, pull = isTRUE(push))
+
   # Nothing-to-do is detected here rather than read off the helper's return
   # value. `.datom_git_commit()` returns HEAD's SHA when nothing ends up staged
   # (tests/testthat/test-utils-git.R "returns HEAD SHA when files are
@@ -777,6 +812,10 @@ datom_repo_commit <- function(conn, message, paths = NULL, push = TRUE) {
 #' readers cannot see until `datom_validate(fix = TRUE)`, or a write of it,
 #' publishes it. A write of any other table or set stops until then.
 #'
+#' It pulls first and stops, changing nothing, when the installed datom is older
+#' than the repo's writer floor. It never raises the floor; see
+#' "Which datom may write to a repo" in [datom_write()].
+#'
 #' @param conn A `datom_conn` object with `role = "developer"` and a local repo
 #'   path (`conn$path`).
 #' @return Invisibly `TRUE`.
@@ -812,6 +851,10 @@ datom_repo_push <- function(conn) {
   .datom_check_git2r()
   .datom_check_git_verb_conn(conn, "datom_repo_push")
   .datom_check_git_remote(conn$path, "datom_repo_push")
+
+  # The writer floor (R3.8): pull, then check, before anything is pushed. This
+  # command makes no commit, so it cannot raise the floor (decision 19).
+  .datom_writer_floor_gate(conn)
 
   ahead <- .datom_git_ahead(conn$path)
 

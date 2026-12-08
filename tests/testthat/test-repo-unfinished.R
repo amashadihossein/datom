@@ -357,11 +357,11 @@ test_that("datom_repo_set_data_store() with project.yaml itself conflicted gives
   # then stops on the conflict in project.yaml, and the command is run again:
   # the merge check must run before the file is read, or the read fails on the
   # conflict markers with a parser error (task 8's checkpoint review).
+  # The other clone pushes AFTER this clone's interrupted run: the writer-floor
+  # check pulls before the command writes, so a change pushed earlier is merged
+  # cleanly and never collides.
   fx <- local_interrupt_project()
   b <- local_second_clone(fx)
-  suppressMessages(datom_repo_set_data_store(
-    b$conn, datom_store_local(file.path(fx$root, "storage-b"))
-  ))
   local({
     local_break_at("push")
     expect_error(
@@ -371,6 +371,9 @@ test_that("datom_repo_set_data_store() with project.yaml itself conflicted gives
       class = "datom_test_break"
     )
   })
+  suppressMessages(datom_repo_set_data_store(
+    b$conn, datom_store_local(file.path(fx$root, "storage-b"))
+  ))
   expect_error(suppressMessages(datom_pull(fx$conn)), class = "datom_merge_conflict")
   before <- ru_snapshot(fx)
   expect_true(before$clone$merging)

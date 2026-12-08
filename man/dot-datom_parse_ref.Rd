@@ -4,7 +4,7 @@
 \alias{.datom_parse_ref}
 \title{Parse a ref.json structure into a location list}
 \usage{
-.datom_parse_ref(ref, source)
+.datom_parse_ref(ref, source, warn_migrated = TRUE)
 }
 \arguments{
 \item{ref}{Parsed ref.json content (R list).}
@@ -12,9 +12,14 @@
 \item{source}{Identifier for error messages (root, key, or path).}
 }
 \value{
-A named list with \code{root}, \code{prefix}, \code{region}.
+A location record (\code{type}, \code{root}, \code{prefix}, and for S3 \code{region} and
+\code{endpoint}).
 }
 \description{
 Common parsing logic shared by storage-backed and clone-backed ref readers.
+Returns the same record shape as \code{\link[=.datom_location_record]{.datom_location_record()}}: until 0.3.0
+this returned no \code{type} and gave every location a region, a local folder
+included, which the comparer would read as a difference from every local
+store.
 }
 \keyword{internal}

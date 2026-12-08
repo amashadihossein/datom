@@ -93,8 +93,9 @@ datom_write <- function(conn, data, name, metadata = NULL) {
   # ... flat logic continues
 }
 
-# Functional over loops
-purrr::map(tables, .datom_sync_one)
+# Functional over loops -- but lapply(), not purrr, over anything that can
+# reach storage (see "Don'ts")
+purrr::map_chr(rows, "name")
 
 # Glue for strings
 cli::cli_alert_success("Wrote {name} ({sha})")
@@ -104,7 +105,7 @@ cli::cli_alert_success("Wrote {name} ({sha})")
 - `fs::` for filesystem
 - `glue::glue()` for strings
 - `cli::` for user messages
-- `purrr::` for iteration
+- `purrr::` for iteration that cannot reach storage; `lapply()` / `vapply()` for iteration that can (see "Don'ts")
 - `arrow::` for parquet I/O
 - `digest::` for SHA computation
 - `yaml::` for config files
@@ -239,8 +240,8 @@ and refuses it -- blocking the **upgrade** direction, the one direction that mus
 so the check cannot fire on the upgrade path. A guard for that case would be dead code protecting an
 unreachable state.
 
-**All write-side refusals bind from 0.1.1 forward only.** 0.1.0 has no schema check, no vocabulary
-check and no floor read, and none can be added to a released build. When describing these refusals,
+**All write-side refusals bind from 0.2.0 forward only.** 0.1.0 to 0.1.2 have no schema check, no
+vocabulary check and no floor read, and none can be added to a released build. When describing these refusals,
 separate the population that can be stopped from the one that cannot -- "an older build writing into a
 newer repo" hides that distinction.
 
@@ -323,7 +324,8 @@ there (not here).
 ## Don'ts
 
 - No nested if-else chains
-- No for loops (use purrr)
+- No for loops (use purrr, or `lapply()` where the loop can reach storage)
+- No `purrr` loop, `try()`, or error handler (`tryCatch()`, `withCallingHandlers()`, `rlang::try_fetch()`) around code that can reach storage unless a credential failure passes through unchanged: loop with `lapply()` / `vapply()`, and make `.datom_pass_credentials(e)` the first line of the `error =` handler, which stays the last handler listed. `test-credential-handlers.R` fails otherwise. Why, and the wrong form beside the right one: `dev/engineering-notes.md`, "Two ways a condition's class silently disappears".
 - No credentials in code, docs examples, committed files, git remotes, logs, or unmasked print output
 - No `access.json` (renamed to `dispatch.json`)
 - No direct `.datom_s3_*()` calls from business logic (use `.datom_storage_*()` dispatch)

@@ -74,8 +74,12 @@
 #' @param bucket S3 bucket name.
 #' @param prefix S3 prefix.
 #' @param region AWS region.
-#' @param access_key AWS access key ID.
-#' @param secret_key AWS secret access key.
+#' @param access_key AWS access key ID. Ignored when `credentials` is given.
+#' @param secret_key AWS secret access key. Ignored when `credentials` is given.
+#' @param session_token AWS session token (single sign-on keys need one); an
+#'   empty value means none. Ignored when `credentials` is given.
+#' @param credentials Optional credential function, for a store built from a
+#'   function instead of keys (see `?datom_store_s3`).
 #' @param github_pat GitHub PAT.
 #' @param github_org GitHub org for repo creation (NULL = personal).
 #' @param data_repo_url Pre-existing data repo URL (NULL = create_repo in sandbox_up).
@@ -86,17 +90,30 @@ sandbox_store <- function(bucket = .sandbox_defaults()$bucket,
                           region = .sandbox_defaults()$region,
                           access_key = Sys.getenv("AWS_ACCESS_KEY_ID"),
                           secret_key = Sys.getenv("AWS_SECRET_ACCESS_KEY"),
+                          session_token = Sys.getenv("AWS_SESSION_TOKEN"),
                           github_pat = Sys.getenv("GITHUB_PAT"),
                           github_org = .sandbox_defaults()$github_org,
-                          data_repo_url = NULL) {
-  data_comp <- datom::datom_store_s3(
-    bucket     = bucket,
-    prefix     = prefix,
-    region     = region,
-    access_key = access_key,
-    secret_key = secret_key,
-    validate   = FALSE
-  )
+                          data_repo_url = NULL,
+                          credentials = NULL) {
+  data_comp <- if (is.null(credentials)) {
+    datom::datom_store_s3(
+      bucket        = bucket,
+      prefix        = prefix,
+      region        = region,
+      access_key    = access_key,
+      secret_key    = secret_key,
+      session_token = if (nzchar(session_token %||% "")) session_token,
+      validate      = FALSE
+    )
+  } else {
+    datom::datom_store_s3(
+      bucket      = bucket,
+      prefix      = prefix,
+      region      = region,
+      credentials = credentials,
+      validate    = FALSE
+    )
+  }
 
   datom::datom_store(
     governance    = NULL,
@@ -229,11 +246,13 @@ sandbox_store_local <- function(path,
     return(invisible(0L))
   }
 
-  s3 <- datom:::.datom_s3_client(
-    access_key = store_component$access_key,
-    secret_key = store_component$secret_key,
-    region     = store_component$region
+  # A storage-only connection, and its client through datom's accessor: a
+  # store built from a credential function holds no keys to build one from.
+  # (The first wipe runs before init, so there is no project connection yet.)
+  wipe_conn <- datom:::.datom_build_init_conn(
+    "sandbox-wipe", store_component, path = NULL, role = "reader"
   )
+  s3 <- datom:::.datom_s3_get_client(wipe_conn)
 
   full_prefix <- paste0(
     if (!is.null(store_component$prefix)) paste0(gsub("/+$", "", store_component$prefix), "/") else "",

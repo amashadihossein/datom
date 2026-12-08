@@ -248,3 +248,65 @@ write_product_config <- function(repo_dir, project_name, set_name) {
 
   invisible(path)
 }
+
+
+#' Restore the Real S3 Client Factory Past the Egress Guard
+#'
+#' `setup.R` replaces `.datom_s3_client()` with a function that aborts, so a
+#' test that forgets to mock it cannot send a request. A test that needs a real
+#' paws client (to see what paws would send, never to send it) restores the
+#' original for its own scope with this helper. `setup.R` keeps the original
+#' as `.datom_s3_client_orig` only while the guard is on; with
+#' `DATOM_ALLOW_REAL_NETWORK` set the real factory is already in place, so
+#' there is nothing to restore and a bare reference would fail with "object not
+#' found".
+#'
+#' Pair it with [local_capture_s3_requests()], so the client is built for real
+#' but nothing leaves the machine.
+#'
+#' @param env Environment whose exit undoes the restore.
+#' @return Invisibly `NULL`.
+local_real_s3_client_factory <- function(env = parent.frame()) {
+  # Looked up from the calling test's frame: setup.R's objects are not on this
+  # helper's own search path, so a lookup from here finds nothing and the
+  # guard stays on for every call datom makes internally (found in task 7;
+  # task 1's tests passed only because they call the factory by name).
+  orig <- get0(".datom_s3_client_orig", envir = env, inherits = TRUE)
+  if (is.null(orig)) {
+    if (!nzchar(Sys.getenv("DATOM_ALLOW_REAL_NETWORK"))) {
+      stop("local_real_s3_client_factory(): the saved factory was not found.")
+    }
+    return(invisible(NULL))
+  }
+  testthat::local_mocked_bindings(.datom_s3_client = orig, .package = "datom",
+                                  .env = env)
+  invisible(NULL)
+}
+
+
+#' Capture the Requests paws Would Send, and Send None
+#'
+#' Replaces paws.common's `issue()`, the last step before paws sends a request:
+#' by then the request is built and signed. The stand-in records the request and
+#' raises an error, so nothing is sent. A test must first check that a request
+#' was captured (`length(cap$requests) > 0`): an error from anything earlier --
+#' the egress guard, a change in paws -- is also an error, and a handler in datom
+#' may turn it into a warning, so without that check a test could pass having
+#' captured nothing.
+#'
+#' @param env Environment whose exit restores paws.common.
+#' @return An environment whose `requests` holds each captured request, in order.
+local_capture_s3_requests <- function(env = parent.frame()) {
+  testthat::skip_if_not_installed("paws.common")
+  cap <- new.env(parent = emptyenv())
+  cap$requests <- list()
+  testthat::local_mocked_bindings(
+    issue = function(http_request) {
+      cap$requests[[length(cap$requests) + 1L]] <- http_request
+      stop("datom test: request captured and not sent")
+    },
+    .package = "paws.common",
+    .env = env
+  )
+  cap
+}

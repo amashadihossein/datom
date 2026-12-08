@@ -296,10 +296,15 @@ datom_pull <- function(conn, finish_merge = FALSE) {
 #' @return Invisibly, the storage keys uploaded.
 #' @keywords internal
 .datom_repair_restore_payloads <- function(conn, names) {
-  keys <- purrr::map(names, function(nm) {
+  # lapply(), not purrr: purrr re-raises an error from the mapped function as
+  # its own, so a credential failure would reach the caller only as its cause.
+  keys <- lapply(names, function(nm) {
     tryCatch(
       .datom_restore_set_payload(conn, nm),
-      error = function(e) .datom_stop_payload_restore_failed(nm, e)
+      error = function(e) {
+        .datom_pass_credentials(e)
+        .datom_stop_payload_restore_failed(nm, e)
+      }
     )
   })
   invisible(unlist(keys) %||% character())
@@ -949,6 +954,10 @@ datom_sync_manifest <- function(conn,
 #' On a product repo (`mode: product`) it applies a preview of the repo's set
 #' instead -- see "On a product repo" below.
 #'
+#' Each table's write raises the repo's writer floor in its own commit, and the
+#' sync stops when the installed datom is older than the floor; see
+#' "Which datom may write to a repo" in [datom_write()].
+#'
 #' @param conn A `datom_conn` object from [datom_get_conn()].
 #' @param manifest Data frame from [datom_sync_manifest()]. On an ordinary repo,
 #'   with columns `name`, `file`, `format`, `original_file_sha`, `status`. On a
@@ -1234,6 +1243,11 @@ datom_sync <- function(conn,
       }
 
     }, error = function(e) {
+      # A credential failure goes on unchanged, after saying which tables were
+      # synced and which were not attempted (R4a.2).
+      .datom_pass_credentials(
+        e, on_pass = function() .datom_inform_sync_credentials(manifest, todo_idx, i)
+      )
       manifest$result[i] <<- "error"
       # ansi_strip: this is a data frame column the caller prints, so cli's
       # colour and hyperlink escape codes would show up as literal text.
@@ -1292,6 +1306,31 @@ datom_sync <- function(conn,
   )
 
   manifest
+}
+
+
+#' Say What a Sync Finished Before a Credential Failure
+#'
+#' Run just before the failure passes on (R4a.2): the tables synced so far,
+#' and the ones after it, not attempted. A re-run after logging in finishes
+#' the failing table and syncs the rest.
+#'
+#' @param manifest The sync's working table.
+#' @param todo_idx The rows the sync writes, in order.
+#' @param i The row whose write met the failure.
+#' @return Invisibly `NULL`.
+#' @keywords internal
+.datom_inform_sync_credentials <- function(manifest, todo_idx, i) {
+  synced <- manifest$name[manifest$result %in% "success"]
+  not_run <- manifest$name[todo_idx[todo_idx > i]]
+  bullets <- c(
+    "x" = "Stopped the sync at {.val {manifest$name[i]}}: the credential \\
+           function failed."
+  )
+  if (length(synced)) bullets <- c(bullets, "i" = "Synced: {.val {synced}}.")
+  if (length(not_run)) bullets <- c(bullets, "i" = "Not attempted: {.val {not_run}}.")
+  cli::cli_inform(bullets, class = "datom_sync_credentials_stopped")
+  invisible(NULL)
 }
 
 
@@ -1704,6 +1743,7 @@ datom_sync <- function(conn,
       declared = NA_integer_
     ),
     error = function(e) {
+      .datom_pass_credentials(e)
       list(
         ok = FALSE, absent = FALSE, manifest = NULL, error = e,
         declared = NA_integer_
@@ -1773,7 +1813,10 @@ datom_sync <- function(conn,
 
   attempt <- tryCatch(
     list(ok = TRUE, manifest = .datom_rebuild_manifest(conn, read$manifest)),
-    error = function(e) list(ok = FALSE, manifest = NULL, error = e)
+    error = function(e) {
+      .datom_pass_credentials(e)
+      list(ok = FALSE, manifest = NULL, error = e)
+    }
   )
 
   # A per-artifact document this build cannot read stops the rebuild rather than

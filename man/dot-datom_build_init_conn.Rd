@@ -9,7 +9,6 @@
   data_store,
   path,
   role,
-  endpoint = NULL,
   gov_store = NULL,
   gov_local_path = NULL,
   data_repo_url = NULL,
@@ -26,9 +25,10 @@
 
 \item{role}{One of "developer" or "reader".}
 
-\item{endpoint}{Optional S3 endpoint URL.}
-
-\item{gov_store}{A store component for governance (can be NULL).}
+\item{gov_store}{A store component for governance (can be NULL). Each
+component's endpoint is its own (\code{data_store$endpoint},
+\code{gov_store$endpoint}), so data and governance can sit on different
+services; a local component has none.}
 }
 \value{
 A \code{datom_conn} object.

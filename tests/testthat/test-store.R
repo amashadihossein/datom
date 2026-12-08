@@ -336,79 +336,111 @@ test_that(".datom_mask_secret() shows 5-char secret partially", {
 # --- Connectivity validation (mocked) ----------------------------------------
 
 test_that(".datom_validate_s3_store() succeeds with valid mocks", {
-  mockery::stub(
-    .datom_validate_s3_store, "paws.storage::s3",
-    function(...) {
-      list(
-        head_bucket = function(Bucket) list()
-      )
-    }
-  )
-
-  result <- .datom_validate_s3_store(
-    access_key = "AKIAEXAMPLE1",
-    secret_key = "secret",
-    session_token = NULL,
-    region = "us-east-1",
-    bucket = "my-bucket"
-  )
-
-  expect_true(result)
+  client <- list(head_bucket = function(Bucket) list())
+  expect_true(.datom_validate_s3_store(client, "my-bucket"))
 })
 
 test_that(".datom_validate_s3_store() errors on 403 HeadBucket", {
-  mockery::stub(
-    .datom_validate_s3_store, "paws.storage::s3",
-    function(...) {
-      list(
-        head_bucket = function(Bucket) stop("403 Forbidden AccessDenied")
-      )
-    }
-  )
-
-  expect_error(
-    .datom_validate_s3_store(
-      access_key = "AKIA", secret_key = "secret",
-      session_token = NULL, region = "us-east-1", bucket = "locked-bucket"
-    ),
-    "lack access"
-  )
+  client <- list(head_bucket = function(Bucket) stop("403 Forbidden AccessDenied"))
+  expect_error(.datom_validate_s3_store(client, "locked-bucket"), "lack access")
 })
 
 test_that(".datom_validate_s3_store() errors on 404 HeadBucket", {
-  mockery::stub(
-    .datom_validate_s3_store, "paws.storage::s3",
-    function(...) {
-      list(
-        head_bucket = function(Bucket) stop("404 NoSuchBucket")
-      )
+  client <- list(head_bucket = function(Bucket) stop("404 NoSuchBucket"))
+  expect_error(.datom_validate_s3_store(client, "nonexistent"), "does not exist")
+})
+
+test_that("datom_store_s3() with validate = TRUE checks the bucket through the one client builder, at the store's address", {
+  # The bucket check used to build its own client with paws.storage::s3() and
+  # no address. Built by .datom_s3_client() it goes where every other request
+  # goes, and comes under the suite's egress guard.
+  seen <- list()
+  local_mocked_bindings(
+    .datom_s3_client = function(access_key, secret_key, region = "us-east-1",
+                                endpoint = NULL, session_token = NULL) {
+      seen[[length(seen) + 1L]] <<- list(region = region, endpoint = endpoint)
+      list(head_bucket = function(Bucket) list())
     }
   )
 
-  expect_error(
-    .datom_validate_s3_store(
-      access_key = "AKIA", secret_key = "secret",
-      session_token = NULL, region = "us-east-1", bucket = "nonexistent"
-    ),
-    "does not exist"
-  )
-})
-
-test_that("datom_store_s3() with validate = TRUE calls validation", {
-  # Mock the validation function to track it was called
-  mockery::stub(
-    datom_store_s3, ".datom_validate_s3_store",
-    function(...) invisible(TRUE)
-  )
-
   store <- datom_store_s3(
-    bucket = "my-bucket",
-    access_key = "AKIAEXAMPLE1",
-    secret_key = "secret",
+    bucket = "my-bucket", region = "eu-west-2",
+    access_key = "AKIAEXAMPLE1", secret_key = "secret",
+    endpoint = "https://minio.example.org",
     validate = TRUE
   )
 
   expect_true(store$validated)
+  expect_length(seen, 1L)
+  expect_equal(seen[[1L]]$region, "eu-west-2")
+  expect_equal(seen[[1L]]$endpoint, "https://minio.example.org")
+})
+
+test_that("datom_store_s3() records its endpoint, NULL by default, and prints it", {
+  plain <- datom_store_s3(bucket = "b", access_key = "AKIAEXAMPLE1",
+                          secret_key = "secret", validate = FALSE)
+  expect_true("endpoint" %in% names(plain))
+  expect_null(plain$endpoint)
+  expect_no_match(paste(cli::cli_fmt(print(plain)), collapse = " "), "Endpoint")
+
+  minio <- datom_store_s3(bucket = "b", access_key = "AKIAEXAMPLE1",
+                          secret_key = "secret",
+                          endpoint = "https://minio.example.org", validate = FALSE)
+  expect_equal(minio$endpoint, "https://minio.example.org")
+  expect_match(paste(cli::cli_fmt(print(minio)), collapse = " "),
+               "minio.example.org", fixed = TRUE)
+})
+
+test_that("datom_store_s3() refuses an endpoint that is not a single http(s) URL", {
+  for (bad in list("minio.example.org", "https://", c("https://a", "https://b"),
+                   NA_character_, 1)) {
+    expect_error(
+      datom_store_s3(bucket = "b", access_key = "AKIAEXAMPLE1",
+                     secret_key = "secret", endpoint = bad, validate = FALSE),
+      "endpoint"
+    )
+  }
+})
+
+test_that("datom_store_s3() refuses a region with no standard address unless an endpoint is given (R3.4, decision 10)", {
+  expect_error(
+    datom_store_s3(bucket = "b", region = "cn-north-1", access_key = "AKIAEXAMPLE1",
+                   secret_key = "secret", validate = FALSE),
+    class = "datom_s3_region_unsupported"
+  )
+  store <- datom_store_s3(bucket = "b", region = "cn-north-1",
+                          access_key = "AKIAEXAMPLE1", secret_key = "secret",
+                          endpoint = "https://s3.cn-north-1.amazonaws.com.cn",
+                          validate = FALSE)
+  expect_equal(store$region, "cn-north-1")
+})
+
+test_that("datom_store_s3() refuses AWS_ENDPOINT_URL* with no endpoint, before the bucket check sends anything (R3.4, FM7)", {
+  calls <- 0L
+  local_mocked_bindings(
+    .datom_s3_client = function(...) {
+      calls <<- calls + 1L
+      list(head_bucket = function(Bucket) list())
+    }
+  )
+  for (var in c("AWS_ENDPOINT_URL_S3", "AWS_ENDPOINT_URL")) {
+    local({
+      withr::local_envvar(stats::setNames("https://elsewhere.example", var))
+      expect_error(
+        datom_store_s3(bucket = "b", access_key = "AKIAEXAMPLE1",
+                       secret_key = "secret", validate = TRUE),
+        class = "datom_s3_endpoint_from_env"
+      )
+      # With an endpoint the variable has no effect, so it is not refused.
+      expect_no_error(
+        datom_store_s3(bucket = "b", access_key = "AKIAEXAMPLE1",
+                       secret_key = "secret",
+                       endpoint = "https://minio.example.org", validate = TRUE)
+      )
+    })
+  }
+  # Only the two stores built with an endpoint reached the bucket check.
+  expect_equal(calls, 2L)
 })
 
 test_that("datom_store_s3() with validate = FALSE skips validation", {

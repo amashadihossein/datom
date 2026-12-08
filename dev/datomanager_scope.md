@@ -186,8 +186,9 @@ These remain in datom permanently -- datom always needs to read gov regardless o
 | `.datom_gov_list_projects()` | `R/utils-gov.R` | `datom_projects()` is a read |
 | `.datom_gov_project_path()` | `R/utils-gov.R` | Path helper used by reads |
 | `.datom_resolve_ref()` | `R/ref.R` | Read-time data location resolution |
-| `.datom_resolve_ref_from_clone()` | `R/ref.R` | Developer clone-first ref read |
-| `.datom_check_ref_current()` | `R/ref.R` | Write-time ref guard (storage always) |
+| `.datom_resolve_ref_from_clone()` | `R/ref.R` | A developer's fallback ref read, when governance storage cannot be read |
+| `.datom_read_ref_location()` | `R/ref.R` | Reads `ref.json` from governance storage first, the clone only as fallback |
+| `.datom_check_location_agrees()` | `R/ref.R` | Write-time check: `ref.json` (storage), `project.yaml` and the connection agree on every location field |
 | `.datom_resolve_data_location()` | `R/ref.R` | Role-aware ref resolution |
 | `datom_projects()` | `R/conn.R` | Portfolio read (portfolio view stays in datom) |
 | `datom_pull()` | `R/sync.R` | Data repo pull (git-only, no gov writes) |
@@ -273,6 +274,27 @@ the governed half: writing `ref.json`, committing to the gov repo, and calling
 This split follows the seam between mechanism and policy: moving bytes is a platform
 primitive (datom); declaring the new location authoritative is a governance decision
 (datomanager).
+
+**Switch both records in one call** (added 2026-11-12, from datom's `s3-credential-function` spec,
+R3.6). From datom 0.3.0, every write refuses unless `ref.json` and the data repo's
+`.datom/project.yaml` name the same location (bucket, prefix, region, endpoint). So
+`gov_migrate_data()` should switch `ref.json` and run `datom_repo_set_data_store()` in the same
+call. Otherwise developers' writes stop in the gap until the project owner approves the move by
+running `datom_repo_set_data_store()` themselves.
+
+**datom must export three more things first** (added 2026-11-19, from the same spec's design,
+section 6, "datomanager writing `ref.json` later"; tracked by
+[#160](https://github.com/amashadihossein/datom/issues/160)). From datom 0.3.0 a connection built from a
+credential function has an empty `gov_client`, and a location can carry an `endpoint` that the
+conn contract (C6, `.kiro/specs/gov-seam-liftout/contract.md`) has no field for. So before
+`gov_migrate_data()` is built, a datom change must export:
+
+1. reading and writing governance storage through datom's own client handling (so keys are renewed
+   before each request and credential failures keep their label; today only
+   `datom_storage_read_json()` is exported, and it reads the data store);
+2. the location-record builder, so `ref.json` and `project.yaml` come from one builder;
+3. `endpoint` and `gov_endpoint` as C6 fields, with `gov_client` dropped from what datomanager may
+   rely on; both copies of the contract amended together.
 
 **Prerequisite -- datom Phase 22**: before Phase 19 can be built, datom must export the
 six storage/repo extension functions (`datom_storage_copy`, `datom_storage_verify`,

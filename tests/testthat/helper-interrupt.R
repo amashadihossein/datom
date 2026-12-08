@@ -274,3 +274,49 @@ local_teammate_after_commit <- function(teammate, env = parent.frame()) {
   )
   invisible(NULL)
 }
+
+
+#' A governed datom project: `local_interrupt_project()` with governance attached.
+#'
+#' Governance is a local folder (`gov_dir`) holding the project's `ref.json`,
+#' which names the data's location exactly as the store does;
+#' `datom_repo_attach_governance()` writes `governance.json` into the clone and
+#' pushes it. `conn` is a developer connection through the governed store.
+#'
+#' @param project_name Project name.
+#' @param ... Passed to `datom_init_repo()`.
+#' @param store_gov_local_path Passed to `datom_store(gov_local_path = )`, for a
+#'   governance clone.
+#' @param env Frame whose exit removes the project.
+#' @return The project of `local_interrupt_project()`, with `gov_dir`,
+#'   `gov_repo_url`, and `store` and `conn` replaced by governed ones.
+local_governed_project <- function(project_name = "P", ..., store_gov_local_path = NULL,
+                                   env = parent.frame()) {
+  fx <- local_interrupt_project(project_name, ..., env = env)
+  fx$gov_dir <- file.path(fx$root, "gov-storage")
+  dir.create(fx$gov_dir)
+  fx$gov_repo_url <- "https://github.com/acme/gov.git"
+  gov <- datom_store_local(fx$gov_dir, validate = FALSE)
+  suppressMessages(datom_repo_attach_governance(fx$conn, fx$gov_repo_url, gov))
+  write_governed_ref(fx, .datom_location_record(fx$store$data))
+  fx$store <- datom_store(
+    governance = gov, data = fx$store$data,
+    data_repo_url = fx$store$data_repo_url, gov_repo_url = fx$gov_repo_url,
+    gov_local_path = store_gov_local_path
+  )
+  fx$conn <- suppressMessages(datom_get_conn(fx$repo, fx$store))
+  fx
+}
+
+#' Write a governed project's `ref.json`, as governance would.
+#'
+#' @param fx A project from `local_governed_project()`.
+#' @param current The location record `ref.json` names.
+#' @return Invisibly the path written.
+write_governed_ref <- function(fx, current) {
+  path <- file.path(fx$gov_dir, "datom", "projects", fx$conn$project_name, "ref.json")
+  dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
+  jsonlite::write_json(list(current = current, previous = list()), path,
+                       auto_unbox = TRUE, pretty = TRUE)
+  invisible(path)
+}

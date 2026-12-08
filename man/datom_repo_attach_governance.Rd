@@ -53,6 +53,10 @@ cannot see until \code{datom_validate(fix = TRUE)}, or a write of it, publishes 
 It stops before changing anything while a merge datom did not start is in
 progress, and when one of datom's own files for a table or set is already
 staged (a write stopped partway), since the commit would take it.
+
+It pulls first and stops, changing nothing, when the installed datom is older
+than the repo's writer floor. It never raises the floor; see
+"Which datom may write to a repo" in \code{\link[=datom_write]{datom_write()}}.
 }
 \examples{
 # Offline, self-contained: a bare git repo stands in for GitHub and a

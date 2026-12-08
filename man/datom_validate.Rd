@@ -91,6 +91,10 @@ describe, so a read and \code{\link[=datom_list]{datom_list()}} can disagree. Tw
 table publishing at once can leave it, and so can a write that stopped just
 before its manifest upload. It compares storage with itself (no git read),
 and \code{fix = TRUE}, or the artifact's next write, clears it.
+
+With \code{fix = TRUE} it stops, as a write does, when the installed datom is older
+than the repo's writer floor; see "Which datom may write to a repo" in
+\code{\link[=datom_write]{datom_write()}}.
 }
 
 \examples{

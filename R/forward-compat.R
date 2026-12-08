@@ -205,6 +205,155 @@
 )
 
 
+#' The Writer Floor This Build Raises a Repo To
+#'
+#' The lowest datom version a repo accepts writes from, once a build of this
+#' release has initialised it, written to it or repointed it (R3.8, decision
+#' 16). A fixed number, not the running version: a repo made by a later release
+#' must not refuse earlier ones that work. A minor version, never a patch: a
+#' CRAN fix of the previous release is a patch bump made from `main` without
+#' this feature, and must not pass.
+#'
+#' **Raised only by the owner, for a real incompatibility. Whoever raises it
+#' bumps `DESCRIPTION`'s `Version` to at least the same number in the same
+#' change**, or `dev` builds and the test suite refuse their own repos.
+#'
+#' @keywords internal
+# Before raising it, read "The writer floor" in dev/engineering-notes.md.
+.datom_min_writer_version <- "0.3.0"
+
+
+#' A Parsed `project.yaml` With the Writer Floor Raised
+#'
+#' The one rule for raising the floor, used by the write routes and
+#' [datom_repo_set_data_store()] ([datom_init_repo()] writes the constant
+#' itself, since a new file has no floor to keep): `min_writer_version` becomes
+#' [.datom_min_writer_version] when absent or lower; a higher floor (set by a
+#' later release) is never lowered. A value that does not parse is left for
+#' [.datom_check_writer_floor()] to refuse, which every caller runs first.
+#'
+#' @param cfg A parsed `project.yaml` (a list).
+#' @return `cfg`, with the floor raised when it was absent or lower.
+#' @keywords internal
+.datom_floor_raised <- function(cfg) {
+  current <- cfg$min_writer_version
+  parsed <- if (is.null(current)) NULL else {
+    tryCatch(as.package_version(as.character(current)), error = function(e) NULL)
+  }
+  if (!is.null(current) && is.null(parsed)) return(cfg)
+  if (is.null(parsed) || parsed < as.package_version(.datom_min_writer_version)) {
+    cfg$min_writer_version <- .datom_min_writer_version
+  }
+  cfg
+}
+
+
+#' Pull, Then Check the Writer Floor
+#'
+#' The floor check at the start of the `datom_repo_*` commands that commit or
+#' push (R3.8): [datom_repo_set_data_store()], [datom_repo_attach_governance()],
+#' [datom_repo_commit()] and [datom_repo_push()], which checked no floor until
+#' 0.3.0. The pull first, so a floor a teammate has raised binds this command.
+#' The write routes get the same two steps from their entry check and their
+#' opening pull.
+#'
+#' @param conn A developer `datom_conn`.
+#' @param pull `FALSE` to check the clone as it is, for
+#'   `datom_repo_commit(push = FALSE)`: a local commit should not need the
+#'   network, and its later push goes through [datom_repo_push()], which pulls
+#'   and checks.
+#' @return Invisibly `NULL`. Aborts when the floor is above the installed
+#'   version.
+#' @keywords internal
+.datom_writer_floor_gate <- function(conn, pull = TRUE) {
+  if (isTRUE(pull)) .datom_git_pull(conn$path, pat = conn$github_pat)
+  .datom_check_writer_floor(conn)
+}
+
+
+#' Raise the Writer Floor in the Clone, for a Write's Own Commit
+#'
+#' For [datom_write()] and [datom_write_set()], beside the clone's other files
+#' (R3.8, decision 19). Writes [.datom_floor_raised()]'s result to the clone's
+#' `.datom/project.yaml` when it changes anything, and makes no commit: the
+#' caller adds the file to the write's own commit. A separate commit would take
+#' whatever the user has staged, since a commit takes the whole index, and would
+#' move HEAD at a step `datom_sync()` reads as a write that failed partway.
+#'
+#' The file was read and checked by the write's entry check, which refuses one
+#' that does not parse or whose floor is above this build.
+#'
+#' @param conn A developer `datom_conn`.
+#' @return `".datom/project.yaml"` when the floor was raised, else
+#'   `character()`.
+#' @keywords internal
+.datom_write_floor_local <- function(conn) {
+  rel <- ".datom/project.yaml"
+  yaml_path <- fs::path(conn$path, rel)
+  if (!fs::file_exists(yaml_path)) return(character())
+  cfg <- yaml::read_yaml(yaml_path)
+  raised <- .datom_floor_raised(cfg)
+  if (identical(raised, cfg)) return(character())
+  tmp_path <- fs::path(conn$path, ".datom", "project.yaml.tmp")
+  yaml::write_yaml(raised, tmp_path)
+  fs::file_move(tmp_path, yaml_path)
+  rel
+}
+
+
+#' Put Back a Floor Edit a Stopped Write Left Uncommitted
+#'
+#' A write that stops after it raised the floor in the clone
+#' ([.datom_write_floor_local()]) and before its commit leaves
+#' `.datom/project.yaml` changed. Left there, a teammate's change to the file
+#' would block the next pull, and the re-run would find the floor already
+#' raised and never commit it. So every pull, right after its merge check,
+#' restores the file from HEAD when the only difference is the floor raised by
+#' this build's rule, and says so (class `datom_floor_leftover_reset`). That
+#' edit is almost always datom's own, but a user can make the same one by hand,
+#' so the reset is never silent.
+#'
+#' Does nothing otherwise, and never errors: when HEAD has no copy, when either
+#' copy does not parse, when the file has any other difference, or when its
+#' staged and working copies differ. It is its own step rather than part of
+#' heal's reset ([.datom_reset_unfinished()]), whose list is read as artifacts'
+#' files and would report this one as an artifact named `.datom`.
+#'
+#' @param path The clone's path.
+#' @return Invisibly `TRUE` when the file was restored, else `FALSE`.
+#' @keywords internal
+.datom_reset_floor_leftover <- function(path) {
+  rel <- ".datom/project.yaml"
+  yaml_path <- fs::path(path, rel)
+  if (!fs::file_exists(yaml_path)) return(invisible(FALSE))
+  head_text <- .datom_git_head_file(path, rel)
+  if (is.null(head_text)) return(invisible(FALSE))
+  work_text <- paste(readLines(yaml_path, warn = FALSE), collapse = "\n")
+  if (identical(sub("\n+$", "", head_text), work_text)) return(invisible(FALSE))
+  parse <- function(text) tryCatch(yaml::yaml.load(text), error = function(e) NULL)
+  head_cfg <- parse(head_text)
+  work_cfg <- parse(work_text)
+  if (!is.list(head_cfg) || !is.list(work_cfg)) return(invisible(FALSE))
+  if (identical(head_cfg, work_cfg)) return(invisible(FALSE))
+  if (!identical(.datom_floor_raised(head_cfg), work_cfg)) return(invisible(FALSE))
+  st <- git2r::status(git2r::repository(path), staged = TRUE, unstaged = TRUE,
+                      untracked = FALSE)
+  in_both <- rel %in% unlist(st$staged, use.names = FALSE) &&
+    rel %in% unlist(st$unstaged, use.names = FALSE)
+  if (in_both) return(invisible(FALSE))
+  .datom_restore_files(path, rel)
+  floor <- .datom_min_writer_version
+  cli::cli_inform(
+    c("i" = "Put {.file .datom/project.yaml} back to its last commit: its only \
+             change was the writer floor, raised to \
+             {floor} and never committed. The next \
+             {.fn datom_write} commits the floor itself."),
+    class = "datom_floor_leftover_reset"
+  )
+  invisible(TRUE)
+}
+
+
 #' Refuse a Write This Repo Has Declared Too Old
 #'
 #' A repo may state the lowest version of datom it accepts writes from. The
@@ -219,12 +368,11 @@
 #' not move for a change that is reader-safe, and a package version directly
 #' answers the question a refusal raises.
 #'
-#' **The reading half ships even though nothing sets the field yet**, and that
-#' ordering is the whole point: a build that does not look for the field can
-#' never be bound by it. This is exactly why no released datom can be stopped
-#' from writing -- the looking has to be inside the build being stopped. Setting
-#' the field is a separate, later mechanism, and it owns the guard that whoever
-#' raises a floor must already satisfy it.
+#' **The reading half shipped in 0.2.0, before anything set the field**, and
+#' that ordering is the whole point: a build that does not look for the field
+#' can never be bound by it, which is why releases before 0.2.0 cannot be
+#' stopped. From 0.3.0, [.datom_floor_raised()] sets it to
+#' [.datom_min_writer_version] (R3.8).
 #'
 #' A value that will not parse as a version **aborts** rather than being ignored.
 #' Treating a malformed floor as no floor would turn a typo in a policy field
@@ -427,6 +575,13 @@
   # fails a few lines later with a clearer message about needing the developer
   # role; letting that message stand beats replacing it with a vaguer one.
   if (is.null(conn$path) || !nzchar(conn$path)) return(invisible(NULL))
+
+  # Writes go only where governance and the data repo agree (R3.6). Decided from
+  # the connection, so a connection with no governance -- and heal's merge
+  # finish, which passes a path-only one -- skips it and reads no storage. Here,
+  # in the one check every write route passes, rather than in each route: the
+  # check it replaces sat in two routes and missed the rest.
+  if (!is.null(conn$gov_root)) .datom_check_location_agrees(conn)
 
   read <- .datom_read_manifest(conn, "clone", operation = "write")
 

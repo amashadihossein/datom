@@ -834,6 +834,7 @@
   snap <- tryCatch(
     .datom_storage_read_json(conn, key),
     error = function(e) {
+      .datom_pass_credentials(e)
       cli::cli_abort(
         c(
           "Cannot read the recorded metadata of member \\
@@ -1038,6 +1039,10 @@
 #' finishes every table and set. As for tables (see [datom_write()]), datom's own
 #' files are not edited by hand.
 #'
+#' Like [datom_write()], it raises the repo's writer floor in its own commit, and
+#' stops when the installed datom is older than the floor; see "Which datom may
+#' write to a repo" in [datom_write()].
+#'
 #' @param conn A `datom_conn` object from [datom_get_conn()], scoped to the
 #'   product repo (developer role).
 #' @param members A list of member records from [datom_member()], each pinning one
@@ -1189,9 +1194,6 @@ datom_write_set <- function(conn, members, tags = NULL, name = NULL,
   # writer floor, the format check and the vocabulary check for every set write.
   # Above all hashing and every local write, so a refusal leaves nothing behind.
   .datom_check_write_entry(conn, name)
-
-  # Write-time ref guard: ensure the data location has not moved.
-  .datom_check_ref_current(conn)
 
   # The caller's own paths, checked here rather than at the commit call, so every
   # refusal lands above the first hash and the first local write. After the gates
@@ -1362,9 +1364,14 @@ datom_write_set <- function(conn, members, tags = NULL, name = NULL,
   # files. A second commit for them would leave two versions of "what produced
   # this set" and no way to say which one the set pins. `NULL` drops out of
   # `c()`, so a write with no extra paths is byte-for-byte the previous one.
+  #
+  # The writer floor (R3.8) joins the same commit for the same reason: a
+  # commit of its own would take whatever the user has staged.
+  floor_file <- .datom_write_floor_local(conn)
   commit_sha <- .datom_commit_and_publish(
     conn, name,
-    git_paths = c(write_result$git_paths, payload_path, include_paths),
+    git_paths = c(write_result$git_paths, payload_path, include_paths,
+                  fs::path(conn$path, floor_file)),
     message = messages$commit
   )
 
@@ -1622,7 +1629,10 @@ datom_write_set <- function(conn, members, tags = NULL, name = NULL,
           class = "datom_member_kind_unknown"
         )
       ),
-      error = function(cnd) .datom_link_failure(cnd, name, kind, record, conn)
+      error = function(cnd) {
+        .datom_pass_credentials(cnd)
+        .datom_link_failure(cnd, name, kind, record, conn)
+      }
     )
   }
 

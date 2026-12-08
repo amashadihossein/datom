@@ -4,7 +4,7 @@
 \alias{datom_get_conn}
 \title{Get a Pointer to a datom Project}
 \usage{
-datom_get_conn(path = NULL, store = NULL, project_name = NULL, endpoint = NULL)
+datom_get_conn(path = NULL, store = NULL, project_name = NULL)
 }
 \arguments{
 \item{path}{Path to datom repository. If provided, reads config from
@@ -15,21 +15,6 @@ The data component provides bucket, prefix, region, and credentials.}
 
 \item{project_name}{Project name. Required for readers (no local repo).
 Ignored when \code{path} is provided (read from yaml).}
-
-\item{endpoint}{Optional S3 endpoint URL (e.g., for S3 access points or an
-S3-compatible service). NULL for default. A data file is uploaded only if
-nothing is stored at its key (S3's conditional write, \code{If-None-Match}),
-with a whole-file SHA-256 checksum. On an S3-compatible service:
-\itemize{
-\item one that rejects either header (400 or 501) stops every write at its
-first step, the data file upload, with the service's own error, and
-nothing changes. paws alone can cause this: from \code{paws.common} 0.9.0
-every upload carries a checksum by default, metadata uploads included;
-\item one that ignores conditional writes lets two writers storing the same
-new content at the same moment both upload. The second file replaces
-the first, and reads of one of the two versions are then refused by the
-hash check.
-}}
 }
 \value{
 A \code{datom_conn} object.
@@ -53,6 +38,29 @@ before anything is committed; no git config is changed.
 \strong{Reader} (no local repo): provide \code{store} and \code{project_name}. Store
 provides everything.
 }
+\section{The server address}{
+
+The address of an S3-compatible service is given to the store, as
+\code{datom_store_s3(endpoint = )}, not to this function; see \code{\link[=datom_store_s3]{datom_store_s3()}}.
+When governance gives the data's location, the region it names is checked
+here as the store's is when it is built: a region with no standard AWS
+address, or \verb{AWS_ENDPOINT_URL*} set with no endpoint, stops the connection.
+
+When the location comes from governance's \code{ref.json} and is not standard AWS
+S3 (an \code{endpoint}, or a local folder), connecting says so. Readers have no
+second record to check it against, so keep write access to the governance
+store tight, with versioning and an audit log on it. A developer whose
+\code{.datom/project.yaml} names a different location than \code{ref.json}, even after
+the pull, is warned and connected; every write then stops until they agree
+(see \code{\link[=datom_repo_set_data_store]{datom_repo_set_data_store()}}).
+
+A reader on datom before 0.3.0 ignores an \code{endpoint} that \code{ref.json} records
+and goes to standard AWS. After governance moves data to another service
+that kept the bucket name, such a reader can read the old copy, until its
+sunset, with only the "Data was migrated" warning. Upgrade readers before
+such a move.
+}
+
 \examples{
 # Offline, self-contained: a bare git repo stands in for GitHub and a
 # local directory for object storage.

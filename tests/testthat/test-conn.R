@@ -9,6 +9,24 @@ mock_s3_client <- function() {
   )
 }
 
+# A stand-in client factory that records which endpoint each client was built
+# with ("none" for NULL), and with which bucket region, in order.
+capture_client_endpoints <- function(env = parent.frame()) {
+  seen <- new.env(parent = emptyenv())
+  seen$endpoints <- character()
+  seen$regions <- character()
+  local_mocked_bindings(
+    .datom_s3_client = function(access_key, secret_key, region = "us-east-1",
+                                endpoint = NULL, session_token = NULL) {
+      seen$endpoints <- c(seen$endpoints, endpoint %||% "none")
+      seen$regions <- c(seen$regions, region)
+      mock_s3_client()
+    },
+    .env = env
+  )
+  seen
+}
+
 
 # =============================================================================
 # new_datom_conn()
@@ -613,7 +631,10 @@ test_that("developer path cross-checks root mismatch", {
                        data_repo_url = "https://github.com/test/repo.git",
                        validate = FALSE)
 
-  expect_error(datom_get_conn(path = dir, store = store), "mismatch")
+  # No governance.json, so the store check runs, after the "no governance
+  # attached" warning, which this absorbs. That no ref.json is looked up is
+  # shown by "a project with no governance.json never looks up ref.json".
+  expect_error(suppressWarnings(datom_get_conn(path = dir, store = store)), "mismatch")
 })
 
 test_that("developer path cross-checks prefix mismatch (#74 H)", {
@@ -628,7 +649,7 @@ test_that("developer path cross-checks prefix mismatch (#74 H)", {
                        data_repo_url = "https://github.com/test/repo.git",
                        validate = FALSE)
 
-  expect_error(datom_get_conn(path = dir, store = store), "prefix")
+  expect_error(suppressWarnings(datom_get_conn(path = dir, store = store)), "prefix")
 })
 
 test_that("developer path prefix check treats NULL and empty as equal (#74 H)", {
@@ -887,6 +908,8 @@ setup_creds_ref_env <- function(
     data_root  = NULL,
     data_prefix = NULL,
     data_region = "eu-west-1",
+    type = "local",
+    endpoint = NULL,
     env = parent.frame()
 ) {
   gov_store_dir <- as.character(fs::path_norm(withr::local_tempdir(.local_envir = env)))
@@ -898,10 +921,11 @@ setup_creds_ref_env <- function(
   )
   ref_content <- list(
     current = list(
-      type   = "local",
+      type   = type,
       root   = effective_data_root,
       prefix = data_prefix,
-      region = data_region
+      region = data_region,
+      endpoint = endpoint
     ),
     previous = list()
   )
@@ -910,7 +934,9 @@ setup_creds_ref_env <- function(
   list(gov_store_dir = gov_store_dir, data_root = effective_data_root)
 }
 
-test_that("reader creds-only: conn has root/prefix/region from ref.json", {
+test_that("reader creds-only: a ref.json naming a local folder gives a local connection (decision A)", {
+  # Until 0.3.0 this rebuilt an S3 store whatever ref.json's type said, so a
+  # local location came back as an S3 connection to a bucket named like a path.
   env <- setup_creds_ref_env(data_prefix = "proj/", data_region = "eu-west-1")
   gov_comp   <- datom_store_local(path = env$gov_store_dir, validate = FALSE)
   creds_comp <- datom_store_s3_creds(access_key = "AKIA", secret_key = "sec")
@@ -925,8 +951,73 @@ test_that("reader creds-only: conn has root/prefix/region from ref.json", {
   expect_s3_class(conn, "datom_conn")
   expect_equal(conn$root, env$data_root)
   expect_equal(conn$prefix, "proj/")
+  expect_equal(conn$backend, "local")
+  expect_null(conn$client)
+})
+
+test_that("a reader is told when ref.json sends the data somewhere other than standard AWS (R3.7, AC13)", {
+  creds <- datom_store_s3_creds(access_key = "AKIA", secret_key = "sec")
+  connect <- function(env, data) {
+    gov <- datom_store_local(path = env$gov_store_dir, validate = FALSE)
+    datom_get_conn(store = datom_store(governance = gov, data = data, validate = FALSE),
+                   project_name = "p")
+  }
+  local_mocked_bindings(.datom_s3_client = function(...) mock_s3_client())
+
+  # A local folder named by ref.json
+  local_ref <- setup_creds_ref_env()
+  expect_message(connect(local_ref, creds), class = "datom_location_from_governance")
+
+  # An S3-compatible service named by ref.json
+  minio_ref <- setup_creds_ref_env(data_root = "b", type = "s3",
+                                   endpoint = "https://minio.example.org")
+  m <- expect_message(connect(minio_ref, creds), class = "datom_location_from_governance")
+  expect_match(conditionMessage(m), "minio.example.org", fixed = TRUE)
+
+  # Standard AWS: no message
+  aws_ref <- setup_creds_ref_env(data_root = "b", type = "s3")
+  expect_no_message(connect(aws_ref, creds), class = "datom_location_from_governance")
+
+  # The caller's own store names the location: they chose it, so no message.
+  own <- datom_store_local(path = local_ref$data_root, validate = FALSE)
+  expect_no_message(connect(local_ref, own), class = "datom_location_from_governance")
+})
+
+test_that("a reader's 'Data has been migrated' warning names every field that moved", {
+  # It named only the bucket, so a move of the region alone printed the same
+  # bucket twice (task 2's checkpoint review).
+  env <- setup_creds_ref_env(data_root = "b", data_region = "eu-west-1", type = "s3")
+  gov  <- datom_store_local(path = env$gov_store_dir, validate = FALSE)
+  keys <- datom_store_s3(bucket = "b", region = "us-east-1", access_key = "AKIA",
+                         secret_key = "sec", validate = FALSE)
+  local_mocked_bindings(.datom_s3_client = function(...) mock_s3_client())
+  w <- expect_warning(
+    datom_get_conn(store = datom_store(governance = gov, data = keys, validate = FALSE),
+                   project_name = "p"),
+    "migrated"
+  )
+  msg <- conditionMessage(w)
+  expect_match(msg, "region: ref.json eu-west-1, your store us-east-1", fixed = TRUE)
+  expect_no_match(msg, "root:", fixed = TRUE)
+})
+
+test_that("reader creds-only: conn has bucket/prefix/region/endpoint from an S3 ref.json", {
+  env <- setup_creds_ref_env(data_root = "data-bucket", data_prefix = "proj/",
+                             data_region = "eu-west-1", type = "s3",
+                             endpoint = "https://minio.example.org")
+  gov_comp   <- datom_store_local(path = env$gov_store_dir, validate = FALSE)
+  creds_comp <- datom_store_s3_creds(access_key = "AKIA", secret_key = "sec")
+  store <- datom_store(governance = gov_comp, data = creds_comp, validate = FALSE)
+
+  seen <- capture_client_endpoints()
+  conn <- suppressMessages(datom_get_conn(store = store, project_name = "p"))
+
+  expect_equal(conn$root, "data-bucket")
+  expect_equal(conn$prefix, "proj/")
   expect_equal(conn$region, "eu-west-1")
+  expect_equal(conn$endpoint, "https://minio.example.org")
   expect_equal(conn$backend, "s3")
+  expect_equal(seen$endpoints, "https://minio.example.org")
 })
 
 test_that("reader creds-only: hard abort when ref.json is absent", {
@@ -981,38 +1072,46 @@ test_that("reader fully-specified store: unchanged behavior (no regression)", {
 # datom_get_conn() — developer path: datom_store_s3_creds bootstrap (Chunk 6)
 # =============================================================================
 
+# A governed developer clone: ref.json in the governance store and in the
+# governance clone, governance.json in the clone, and a project.yaml whose
+# storage.data is `yaml_data` -- by default the same location ref.json names,
+# as after a proper move that the clone has pulled. `write_ref = FALSE` leaves
+# ref.json out of both, as when governance cannot be read.
 setup_creds_dev_env <- function(data_prefix = NULL, data_region = "ap-southeast-1",
-                                env = parent.frame()) {
+                                type = "local", data_root = NULL,
+                                endpoint = NULL, yaml_data = NULL,
+                                write_ref = TRUE, env = parent.frame()) {
   skip_if_no_git2r()
   gov_store_dir <- as.character(fs::path_norm(withr::local_tempdir(.local_envir = env)))
-  data_root     <- as.character(fs::path_norm(withr::local_tempdir(.local_envir = env)))
+  data_root     <- data_root %||%
+    as.character(fs::path_norm(withr::local_tempdir(.local_envir = env)))
   work_dir      <- withr::local_tempdir(.local_envir = env)
   fs::dir_create(fs::path(work_dir, ".datom"))
+
+  current <- list(type = type, root = data_root, prefix = data_prefix,
+                  region = data_region, endpoint = endpoint)
+  current <- current[!vapply(current, is.null, logical(1))]
 
   # Stage ref.json in gov store
   ref_dir <- fs::path(gov_store_dir, "datom", "projects", "p")
   fs::dir_create(ref_dir)
-  jsonlite::write_json(
-    list(
-      current = list(type = "local", root = data_root, prefix = data_prefix,
-                     region = data_region),
-      previous = list()
-    ),
-    fs::path(ref_dir, "ref.json"), auto_unbox = TRUE, null = "null", pretty = TRUE
-  )
+  if (write_ref) {
+    jsonlite::write_json(
+      list(current = current, previous = list()),
+      fs::path(ref_dir, "ref.json"), auto_unbox = TRUE, null = "null", pretty = TRUE
+    )
+  }
 
-  # Stage ref.json in gov clone too (developer reads from clone when available)
+  # Stage ref.json in the gov clone too (read when governance storage cannot be)
   gov_clone_dir <- as.character(fs::path_norm(withr::local_tempdir(.local_envir = env)))
   clone_ref_dir <- fs::path(gov_clone_dir, "projects", "p")
   fs::dir_create(clone_ref_dir)
-  jsonlite::write_json(
-    list(
-      current = list(type = "local", root = data_root, prefix = data_prefix,
-                     region = data_region),
-      previous = list()
-    ),
-    fs::path(clone_ref_dir, "ref.json"), auto_unbox = TRUE, null = "null", pretty = TRUE
-  )
+  if (write_ref) {
+    jsonlite::write_json(
+      list(current = current, previous = list()),
+      fs::path(clone_ref_dir, "ref.json"), auto_unbox = TRUE, null = "null", pretty = TRUE
+    )
+  }
 
   # Stage governance.json in work_dir so gov detection triggers
   gov_json <- list(
@@ -1023,12 +1122,11 @@ setup_creds_dev_env <- function(data_prefix = NULL, data_region = "ap-southeast-
   jsonlite::write_json(gov_json, fs::path(work_dir, ".datom", "governance.json"),
                        auto_unbox = TRUE, pretty = TRUE)
 
-  # project.yaml with data root (will be cross-checked only when data_root is non-NULL)
   yaml::write_yaml(
     list(
       project_name = "p",
       storage = list(
-        data = list(type = "local", root = data_root),
+        data = yaml_data %||% current,
         max_file_size_gb = 1000
       ),
       repos = list(data = list(remote_url = "https://github.com/test/r.git"))
@@ -1040,24 +1138,206 @@ setup_creds_dev_env <- function(data_prefix = NULL, data_region = "ap-southeast-
        gov_store_dir = gov_store_dir, data_root = data_root)
 }
 
-test_that("developer creds-only: conn has root/prefix/region from ref.json", {
+dev_store <- function(env, data) {
+  datom_store(governance = datom_store_local(path = env$gov_store_dir, validate = FALSE),
+              data = data, gov_local_path = env$gov_clone_dir,
+              github_pat = "ghp_fake", validate = FALSE)
+}
+
+creds_comp <- function() datom_store_s3_creds(access_key = "AKIA", secret_key = "sec")
+
+test_that("developer creds-only whose project.yaml has a prefix connects, at ref.json's location (decisions A, C)", {
+  # Until 0.3.0 the store's prefix was compared with project.yaml's, and a
+  # credentials-only store has none, so this developer was refused; the
+  # connection was also rebuilt as S3 whatever ref.json's type said.
   env <- setup_creds_dev_env(data_prefix = "myproj/", data_region = "ap-southeast-1")
-  gov_comp   <- datom_store_local(path = env$gov_store_dir, validate = FALSE)
-  creds_comp <- datom_store_s3_creds(access_key = "AKIA", secret_key = "sec")
-  store <- datom_store(governance = gov_comp, data = creds_comp,
-                       gov_local_path = env$gov_clone_dir,
-                       github_pat = "ghp_fake", validate = FALSE)
+  local_mocked_bindings(.datom_s3_client = function(...) mock_s3_client())
 
-  local_mocked_bindings(
-    .datom_s3_client = function(...) mock_s3_client()
-  )
-
-  conn <- datom_get_conn(path = env$work_dir, store = store)
+  conn <- datom_get_conn(path = env$work_dir, store = dev_store(env, creds_comp()))
   expect_s3_class(conn, "datom_conn")
   expect_equal(conn$root, env$data_root)
   expect_equal(conn$prefix, "myproj/")
+  expect_equal(conn$backend, "local")
+})
+
+test_that("developer creds-only: conn has bucket/prefix/region/endpoint from an S3 ref.json", {
+  env <- setup_creds_dev_env(type = "s3", data_root = "data-bucket",
+                             data_prefix = "myproj/", data_region = "ap-southeast-1",
+                             endpoint = "https://minio.example.org")
+  seen <- capture_client_endpoints()
+
+  conn <- datom_get_conn(path = env$work_dir, store = dev_store(env, creds_comp()))
+  expect_equal(conn$root, "data-bucket")
+  expect_equal(conn$prefix, "myproj/")
   expect_equal(conn$region, "ap-southeast-1")
+  expect_equal(conn$endpoint, "https://minio.example.org")
   expect_equal(conn$backend, "s3")
+  expect_true("https://minio.example.org" %in% seen$endpoints)
+})
+
+test_that("developer creds-only after a move not yet pulled: connecting pulls and connects, with no warning (decision C)", {
+  # Until 0.3.0 a credentials-only store skipped move detection: no
+  # comparison and no pull, so "reconnect, which pulls" was untrue for it.
+  env <- setup_creds_dev_env(
+    data_prefix = "new/",
+    yaml_data = list(type = "local", root = "/old/place", prefix = "old/")
+  )
+  yaml_path <- fs::path(env$work_dir, ".datom", "project.yaml")
+  pulled <- 0L
+  local_mocked_bindings(
+    .datom_git_pull = function(path, pat = NULL) {
+      pulled <<- pulled + 1L
+      cfg <- yaml::read_yaml(yaml_path)
+      cfg$storage$data <- list(type = "local", root = env$data_root, prefix = "new/")
+      yaml::write_yaml(cfg, yaml_path)
+      invisible(NULL)
+    }
+  )
+
+  expect_no_warning(
+    conn <- suppressMessages(
+      datom_get_conn(path = env$work_dir, store = dev_store(env, creds_comp()))
+    )
+  )
+  expect_equal(pulled, 1L)
+  expect_equal(conn$root, env$data_root)
+  expect_equal(conn$prefix, "new/")
+})
+
+test_that("developer: ref.json and project.yaml still disagreeing after the pull warns, naming the field, and connects at ref.json's location (R3.6)", {
+  env <- setup_creds_dev_env(data_prefix = "new/")
+  yaml_path <- fs::path(env$work_dir, ".datom", "project.yaml")
+  cfg <- yaml::read_yaml(yaml_path)
+  cfg$storage$data$prefix <- "old/"
+  yaml::write_yaml(cfg, yaml_path)
+  local_mocked_bindings(.datom_git_pull = function(path, pat = NULL) invisible(NULL))
+
+  w <- expect_warning(
+    conn <- suppressMessages(datom_get_conn(path = env$work_dir,
+                                            store = dev_store(env, creds_comp()))),
+    class = "datom_location_disagrees_at_connect"
+  )
+  expect_match(conditionMessage(w), "prefix: ref.json new/, project.yaml old/",
+               fixed = TRUE)
+  expect_equal(conn$prefix, "new/")
+})
+
+test_that("a developer's store naming the old location connects at ref.json's location once the clone has the move (decision D)", {
+  # Until 0.3.0 the store was compared with the pulled project.yaml before
+  # ref.json was read, so this second connect after a move stopped with
+  # "Store/config mismatch".
+  env <- setup_creds_dev_env(data_prefix = "new/")
+  old <- datom_store_local(path = withr::local_tempdir(), prefix = "old/",
+                           validate = FALSE)
+
+  conn <- suppressWarnings(datom_get_conn(path = env$work_dir, store = dev_store(env, old)))
+  expect_equal(conn$root, env$data_root)
+  expect_equal(conn$prefix, "new/")
+})
+
+test_that("a keys store naming a bucket follows ref.json's endpoint, region or bucket, with its client built there (DD1)", {
+  base <- list(root = "the-bucket", region = "eu-west-1", endpoint = NULL)
+  moves <- list(
+    endpoint_only = list(root = "the-bucket", region = "eu-west-1",
+                         endpoint = "https://minio.example.org"),
+    region_only   = list(root = "the-bucket", region = "ap-southeast-1",
+                         endpoint = NULL),
+    bucket        = list(root = "new-bucket", region = "eu-west-1", endpoint = NULL)
+  )
+  keys <- datom_store_s3(bucket = base$root, region = base$region,
+                         access_key = "AKIA", secret_key = "sec", validate = FALSE)
+  for (nm in names(moves)) {
+    mv <- moves[[nm]]
+    env <- setup_creds_dev_env(type = "s3", data_root = mv$root,
+                               data_region = mv$region, endpoint = mv$endpoint)
+    seen <- capture_client_endpoints()
+    conn <- suppressWarnings(datom_get_conn(path = env$work_dir, store = dev_store(env, keys)))
+    expect_equal(conn$root, mv$root, info = nm)
+    expect_equal(conn$region, mv$region, info = nm)
+    expect_equal(conn$endpoint, mv$endpoint, info = nm)
+    # The data client (the last one built) went to ref.json's address.
+    expect_equal(utils::tail(seen$endpoints, 1L), mv$endpoint %||% "none", info = nm)
+    expect_equal(utils::tail(seen$regions, 1L), mv$region, info = nm)
+  }
+})
+
+test_that("an S3 store connects to the local folder ref.json names (decision A)", {
+  env <- setup_creds_dev_env(data_prefix = "p/")
+  keys <- datom_store_s3(bucket = "old-bucket", access_key = "AKIA",
+                         secret_key = "sec", validate = FALSE)
+  local_mocked_bindings(.datom_s3_client = function(...) mock_s3_client())
+  conn <- suppressWarnings(datom_get_conn(path = env$work_dir, store = dev_store(env, keys)))
+  expect_equal(conn$backend, "local")
+  expect_equal(conn$root, env$data_root)
+})
+
+test_that("a local store stops before connecting when ref.json names a bucket (decision A)", {
+  env <- setup_creds_dev_env(type = "s3", data_root = "new-bucket",
+                             data_region = "eu-west-1")
+  local_store <- datom_store_local(path = withr::local_tempdir(), validate = FALSE)
+  local_mocked_bindings(.datom_s3_client = function(...) mock_s3_client())
+  err <- expect_error(
+    suppressWarnings(datom_get_conn(path = env$work_dir, store = dev_store(env, local_store))),
+    class = "datom_location_needs_s3_store"
+  )
+  expect_match(conditionMessage(err), "new-bucket", fixed = TRUE)
+})
+
+test_that("governed with ref.json unreadable: the store is checked against project.yaml (decision D)", {
+  env <- setup_creds_dev_env(data_prefix = "p/", write_ref = FALSE)
+  matching <- datom_store_local(path = env$data_root, prefix = "p/", validate = FALSE)
+  other    <- datom_store_local(path = env$data_root, prefix = "q/", validate = FALSE)
+
+  expect_warning(
+    conn <- datom_get_conn(path = env$work_dir, store = dev_store(env, matching)),
+    "store-configured data location"
+  )
+  expect_equal(conn$prefix, "p/")
+
+  err <- expect_error(
+    suppressWarnings(datom_get_conn(path = env$work_dir, store = dev_store(env, other))),
+    "mismatch"
+  )
+  expect_match(conditionMessage(err), "prefix: store q/, project.yaml p/", fixed = TRUE)
+})
+
+test_that("a project with no governance.json never looks up ref.json, whatever the store holds (third review, finding 1)", {
+  # Reaches git through datom_get_conn() (its reachability check), so skip without git2r.
+  skip_if_no_git2r()
+  dir <- create_test_datom_repo(project_name = "myproj", bucket = "yaml-bucket",
+                                prefix = "test-prefix/")
+  comp <- datom_store_s3(bucket = "yaml-bucket", prefix = "test-prefix/",
+                         access_key = "k", secret_key = "s", validate = FALSE)
+  other <- datom_store_s3(bucket = "other-bucket", prefix = "test-prefix/",
+                          access_key = "k", secret_key = "s", validate = FALSE)
+  # Counted, not raised: an error from the lookup is caught by datom's own
+  # handler and becomes a warning, so a stand-in that stops would let the test
+  # pass with the lookup made (found by this guard's probe).
+  lookups <- 0L
+  local_mocked_bindings(
+    .datom_s3_client = function(...) mock_s3_client(),
+    .datom_resolve_ref = function(...) {
+      lookups <<- lookups + 1L
+      list(type = "s3", root = "elsewhere", region = "us-east-1")
+    },
+    .datom_resolve_ref_from_clone = function(...) {
+      lookups <<- lookups + 1L
+      list(type = "s3", root = "elsewhere", region = "us-east-1")
+    }
+  )
+  store_with_gov <- function(data) {
+    datom_store(governance = comp, data = data, github_pat = "ghp_x",
+                data_repo_url = "https://github.com/test/repo.git", validate = FALSE)
+  }
+
+  conn <- muffle_conn_warnings(datom_get_conn(path = dir, store = store_with_gov(comp)))
+  expect_equal(conn$root, "yaml-bucket")
+  # The store check applies: the project's own location comes from the store.
+  expect_error(
+    suppressWarnings(datom_get_conn(path = dir, store = store_with_gov(other))),
+    "mismatch"
+  )
+  expect_equal(lookups, 0L)
 })
 
 
@@ -1451,6 +1731,10 @@ test_that("datom_init_repo creates project.yaml with correct fields", {
   expect_equal(cfg$storage$data$root, "my-bucket")
   expect_equal(cfg$storage$data$prefix, "data/")
   expect_equal(cfg$storage$data$region, "eu-west-1")
+  # One builder for every location record (R3.9): init writes the store's
+  # record, the one ref.json's current and a repoint use.
+  expect_identical(cfg$storage$data, .datom_location_record(dat))
+  expect_true(.datom_location_same(cfg$storage$data, .datom_create_ref(dat)$current))
   expect_equal(cfg$storage$max_file_size_gb, 500)
   expect_identical(fs::path_real(cfg$repos$data$remote_url), fs::path_real(env$bare_dir))
   # No top-level storage$type, storage$root, or storage$credentials
@@ -1724,8 +2008,10 @@ test_that("project.yaml's key set is pinned to its declared format", {
 
   expected_keys <- c(
     "project_name", "project_description", "created_at", "datom_version",
-    "schema_version", "storage", "repos", "sync", "renv"
+    "schema_version", "min_writer_version", "storage", "repos", "sync", "renv"
   )
+  # `min_writer_version` (the writer floor) is an addition: 0.2.0 already reads
+  # it, and an older reader never asks for it, so the declared format stays put.
   expect_setequal(names(cfg), expected_keys)
   expect_equal(.datom_project_schema, 1L)
 })
@@ -1744,7 +2030,8 @@ test_that("a product repo's project.yaml key set is pinned too", {
 
   expected_keys <- c(
     "project_name", "project_description", "created_at", "datom_version",
-    "schema_version", "storage", "repos", "sync", "renv", "mode", "set"
+    "schema_version", "min_writer_version", "storage", "repos", "sync", "renv",
+    "mode", "set"
   )
   expect_setequal(names(cfg), expected_keys)
   # Adding these two keys is an addition, so the declared format does NOT move --
@@ -2160,7 +2447,7 @@ test_that("datom_get_conn reader path returns conn with all gov fields NULL for 
   expect_null(conn$gov_local_path)
 })
 
-test_that(".datom_check_ref_current is a no-op on a no-gov conn", {
+test_that("the write entry check makes no location check on a no-gov conn", {
   env <- setup_init_env_nogov()
 
   datom_init_repo(path = env$work_dir, project_name = "nogov-proj",
@@ -2170,10 +2457,15 @@ test_that(".datom_check_ref_current is a no-op on a no-gov conn", {
 
   # Tamper with conn$root to simulate a stale conn after a hypothetical
   # migration. Without gov, there is nothing to compare against, so the
-  # guard short-circuits and returns invisibly.
+  # location check is never reached.
   conn$root <- "tampered-bucket"
-  expect_silent(result <- .datom_check_ref_current(conn))
-  expect_true(result)
+  called <- 0L
+  local_mocked_bindings(.datom_check_location_agrees = function(...) {
+    called <<- called + 1L
+    invisible(TRUE)
+  })
+  expect_no_error(.datom_check_write_entry(conn, NULL))
+  expect_equal(called, 0L)
 })
 
 
@@ -2743,64 +3035,155 @@ test_that(".datom_s3_client passes endpoint to paws config", {
   call_args <- mockery::mock_args(mock_s3)[[1]]
   expect_equal(call_args$config$endpoint, "https://custom.s3.endpoint.com")
 
-  # Without endpoint
+  # Without endpoint: the standard address, never none (R3.4)
   .datom_s3_client("test-key", "test-secret", region = "us-east-1")
   call_args2 <- mockery::mock_args(mock_s3)[[2]]
-  expect_null(call_args2$config$endpoint)
+  expect_equal(call_args2$config$endpoint, "https://s3.us-east-1.amazonaws.com")
 })
 
-test_that("datom_get_conn forwards endpoint to developer path", {
+test_that("the data store's endpoint reaches the developer's connection and its client (decision 12)", {
   skip_if_no_git2r()
   dir <- create_test_datom_repo(project_name = "myproj")
+  # project.yaml records the endpoint, as init writes it (R3.9): the store
+  # check compares every field.
+  yaml_path <- fs::path(dir, ".datom", "project.yaml")
+  cfg <- yaml::read_yaml(yaml_path)
+  cfg$storage$data$endpoint <- "https://my-endpoint.com"
+  yaml::write_yaml(cfg, yaml_path)
 
   comp <- datom_store_s3(bucket = "test-bucket", prefix = "test-prefix/",
                          access_key = "fake_key", secret_key = "fake_secret",
+                         endpoint = "https://my-endpoint.com",
                          validate = FALSE)
   store <- datom_store(governance = comp, data = comp, github_pat = "ghp_fake",
                        data_repo_url = "https://github.com/test/repo.git",
                        validate = FALSE)
 
-  captured_endpoint <- NULL
-  local_mocked_bindings(
-    .datom_s3_client = function(access_key, secret_key, region = "us-east-1",
-                                endpoint = NULL, session_token = NULL) {
-      captured_endpoint <<- endpoint
-      mock_s3_client()
-    }
-  )
-
-  conn <- muffle_conn_warnings(datom_get_conn(
-    path = dir,
-    store = store,
-    endpoint = "https://my-endpoint.com"
-  ))
+  seen <- capture_client_endpoints()
+  conn <- muffle_conn_warnings(datom_get_conn(path = dir, store = store))
 
   expect_equal(conn$endpoint, "https://my-endpoint.com")
-  expect_equal(captured_endpoint, "https://my-endpoint.com")
+  expect_true(length(seen$endpoints) >= 1L)
+  expect_true(all(seen$endpoints == "https://my-endpoint.com"))
 })
 
-test_that("datom_get_conn forwards endpoint to reader path", {
+test_that("data and governance each keep their own endpoint (decision 12)", {
+  gov  <- datom_store_s3(bucket = "gov", access_key = "fake_key",
+                         secret_key = "fake_secret",
+                         endpoint = "https://gov.example.org", validate = FALSE)
+  data <- datom_store_s3(bucket = "data", access_key = "fake_key",
+                         secret_key = "fake_secret",
+                         endpoint = "https://data.example.org", validate = FALSE)
+  store <- datom_store(governance = gov, data = data, validate = FALSE)
+
+  seen <- capture_client_endpoints()
+  conn <- muffle_conn_warnings(datom_get_conn(store = store, project_name = "proj"))
+
+  expect_equal(conn$endpoint, "https://data.example.org")
+  expect_equal(conn$gov_endpoint, "https://gov.example.org")
+  expect_equal(.datom_conn_for(conn, "gov")$endpoint, "https://gov.example.org")
+  expect_equal(.datom_conn_for(conn, "data")$endpoint, "https://data.example.org")
+  # The ref.json lookup, the data client and the governance client
+  expect_setequal(unique(seen$endpoints),
+                  c("https://gov.example.org", "https://data.example.org"))
+  expect_equal(.datom_build_gov_resolve_conn(store)$endpoint, "https://gov.example.org")
+
+  printed <- paste(cli::cli_fmt(print(conn)), collapse = " ")
+  expect_match(printed, "data.example.org", fixed = TRUE)
+  expect_match(printed, "Gov endpoint", fixed = TRUE)
+})
+
+test_that("datom_get_conn() no longer takes an endpoint (decision 12)", {
   comp <- datom_store_s3(bucket = "b", access_key = "fake_key",
                          secret_key = "fake_secret", validate = FALSE)
   store <- datom_store(governance = comp, data = comp, validate = FALSE)
-
-  captured_endpoint <- NULL
-  local_mocked_bindings(
-    .datom_s3_client = function(access_key, secret_key, region = "us-east-1",
-                                endpoint = NULL, session_token = NULL) {
-      captured_endpoint <<- endpoint
-      mock_s3_client()
-    }
+  expect_error(
+    datom_get_conn(store = store, project_name = "proj",
+                   endpoint = "https://reader-endpoint.com"),
+    "unused argument"
   )
+})
 
-  conn <- muffle_conn_warnings(datom_get_conn(
-    store = store,
-    project_name = "proj",
-    endpoint = "https://reader-endpoint.com"
-  ))
+test_that("datom_init_repo() uses the store's endpoint for every client it builds", {
+  env <- setup_init_env()
+  comp <- datom_store_s3(bucket = "test-bucket", prefix = "proj/",
+                         access_key = "AKIAEXAMPLE", secret_key = "secretkey",
+                         endpoint = "https://minio.example.org", validate = FALSE)
+  store <- datom_store(governance = comp, data = comp, github_pat = "ghp_fake",
+                       data_repo_url = env$bare_dir, validate = FALSE)
+  seen <- capture_client_endpoints()
 
-  expect_equal(conn$endpoint, "https://reader-endpoint.com")
-  expect_equal(captured_endpoint, "https://reader-endpoint.com")
+  datom_init_repo(path = env$work_dir, project_name = "testproj", store = store)
+
+  # The namespace check and the manifest upload
+  expect_true(length(seen$endpoints) >= 2L)
+  expect_true(all(seen$endpoints == "https://minio.example.org"))
+})
+
+test_that("a location from ref.json gets the store's address checks at connect, worded for ref.json (R3.4)", {
+  env <- setup_creds_ref_env(data_root = "b", data_region = "cn-north-1", type = "s3")
+  gov_comp   <- datom_store_local(path = env$gov_store_dir, validate = FALSE)
+  creds_comp <- datom_store_s3_creds(access_key = "AKIA", secret_key = "sec")
+  store <- datom_store(governance = gov_comp, data = creds_comp, validate = FALSE)
+  calls <- 0L
+  local_mocked_bindings(.datom_s3_client = function(...) {
+    calls <<- calls + 1L
+    mock_s3_client()
+  })
+
+  err <- expect_error(datom_get_conn(store = store, project_name = "p"),
+                      class = "datom_s3_region_unsupported")
+  expect_equal(calls, 0L)
+  # A credentials-only store takes no endpoint (decision 13), so the store's
+  # way out would not work here: the message names governance's.
+  msg <- conditionMessage(err)
+  expect_match(msg, "cn-north-1", fixed = TRUE)
+  expect_match(msg, "records no endpoint for this location", fixed = TRUE)
+  expect_no_match(msg, "datom_store_s3(endpoint", fixed = TRUE)
+})
+
+test_that("AWS_ENDPOINT_URL* set after the store was built is refused at connect for a location from ref.json, saying to unset it (R3.4)", {
+  env <- setup_creds_ref_env(data_root = "b", data_region = "eu-west-1", type = "s3")
+  gov_comp   <- datom_store_local(path = env$gov_store_dir, validate = FALSE)
+  creds_comp <- datom_store_s3_creds(access_key = "AKIA", secret_key = "sec")
+  store <- datom_store(governance = gov_comp, data = creds_comp, validate = FALSE)
+  local_mocked_bindings(.datom_s3_client = function(...) mock_s3_client())
+  withr::local_envvar(AWS_ENDPOINT_URL = "https://elsewhere.example")
+
+  err <- expect_error(datom_get_conn(store = store, project_name = "p"),
+                      class = "datom_s3_endpoint_from_env")
+  msg <- conditionMessage(err)
+  expect_match(msg, "Unset", fixed = TRUE)
+  expect_match(msg, "AWS_ENDPOINT_URL", fixed = TRUE)
+  expect_no_match(msg, "datom_store_s3(endpoint", fixed = TRUE)
+})
+
+test_that("a keys store whose location ref.json moved gets the address checks at connect (R3.4)", {
+  env <- setup_creds_ref_env(data_root = "new-bucket", data_region = "cn-north-1",
+                             type = "s3")
+  gov_comp  <- datom_store_local(path = env$gov_store_dir, validate = FALSE)
+  data_comp <- datom_store_s3(bucket = "old-bucket", access_key = "AKIA",
+                              secret_key = "sec", validate = FALSE)
+  store <- datom_store(governance = gov_comp, data = data_comp, validate = FALSE)
+  local_mocked_bindings(.datom_s3_client = function(...) mock_s3_client())
+
+  err <- expect_error(suppressWarnings(datom_get_conn(store = store, project_name = "p")),
+                      class = "datom_s3_region_unsupported")
+  expect_match(conditionMessage(err), "records no endpoint for this location", fixed = TRUE)
+})
+
+test_that("a location from ref.json with an endpoint takes any region and ignores AWS_ENDPOINT_URL* (R3.4)", {
+  env <- setup_creds_ref_env(data_root = "b", data_region = "cn-north-1", type = "s3",
+                             endpoint = "https://s3.cn-north-1.amazonaws.com.cn")
+  gov_comp   <- datom_store_local(path = env$gov_store_dir, validate = FALSE)
+  creds_comp <- datom_store_s3_creds(access_key = "AKIA", secret_key = "sec")
+  store <- datom_store(governance = gov_comp, data = creds_comp, validate = FALSE)
+  local_mocked_bindings(.datom_s3_client = function(...) mock_s3_client())
+  withr::local_envvar(AWS_ENDPOINT_URL = "https://elsewhere.example")
+
+  conn <- datom_get_conn(store = store, project_name = "p")
+  expect_equal(conn$region, "cn-north-1")
+  expect_equal(conn$endpoint, "https://s3.cn-north-1.amazonaws.com.cn")
 })
 
 test_that("datom_get_conn endpoint defaults to NULL when not specified", {

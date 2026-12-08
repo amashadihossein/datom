@@ -156,6 +156,10 @@ datom_storage_delete_prefix <- function(conn, prefix_key = NULL) {
   from_backend <- from_conn$backend
   to_backend   <- to_conn$backend
 
+  # Each S3 side's client before the handler, so a failure to get one reaches
+  # the caller as itself rather than as "Failed to copy object".
+  from_client <- if (from_backend == "s3") .datom_s3_get_client(from_conn)
+  to_client   <- if (to_backend == "s3") .datom_s3_get_client(to_conn)
   tryCatch(
     {
       if (from_backend == "local" && to_backend == "local") {
@@ -169,7 +173,7 @@ datom_storage_delete_prefix <- function(conn, prefix_key = NULL) {
         src_path <- .datom_local_path(from_conn, rel_key)
         body     <- readBin(src_path, what = "raw", n = fs::file_size(src_path))
         dest_key <- .datom_build_storage_key(to_conn$prefix, rel_key)
-        to_conn$client$put_object(
+        to_client$put_object(
           Bucket = to_conn$root,
           Key    = dest_key,
           Body   = body
@@ -178,7 +182,7 @@ datom_storage_delete_prefix <- function(conn, prefix_key = NULL) {
 
       } else if (from_backend == "s3" && to_backend == "local") {
         src_key   <- .datom_build_storage_key(from_conn$prefix, rel_key)
-        resp      <- from_conn$client$get_object(
+        resp      <- from_client$get_object(
           Bucket = from_conn$root,
           Key    = src_key
         )
@@ -189,12 +193,12 @@ datom_storage_delete_prefix <- function(conn, prefix_key = NULL) {
 
       } else if (from_backend == "s3" && to_backend == "s3") {
         src_key  <- .datom_build_storage_key(from_conn$prefix, rel_key)
-        resp     <- from_conn$client$get_object(
+        resp     <- from_client$get_object(
           Bucket = from_conn$root,
           Key    = src_key
         )
         dest_key <- .datom_build_storage_key(to_conn$prefix, rel_key)
-        to_conn$client$put_object(
+        to_client$put_object(
           Bucket = to_conn$root,
           Key    = dest_key,
           Body   = resp$Body
@@ -307,7 +311,9 @@ datom_storage_copy <- function(from_conn, to_conn) {
     "Copying {length(full_keys)} object{?s} ({.val {from_label}} -> {.val {to_label}})..."
   )
 
-  results <- purrr::map(full_keys, function(full_key) {
+  # lapply(), not purrr: purrr re-raises an error from the mapped function as
+  # its own, so a credential failure would reach the caller only as its cause.
+  results <- lapply(full_keys, function(full_key) {
     rel_key <- .datom_storage_rel_key(full_key, from_conn)
     .datom_copy_one(from_conn, to_conn, rel_key)
   })
@@ -343,7 +349,7 @@ datom_storage_copy <- function(from_conn, to_conn) {
 .datom_storage_byte_size <- function(conn, rel_key) {
   if (conn$backend == "s3") {
     full_key <- .datom_build_storage_key(conn$prefix, rel_key)
-    resp <- conn$client$head_object(Bucket = conn$root, Key = full_key)
+    resp <- .datom_s3_get_client(conn)$head_object(Bucket = conn$root, Key = full_key)
     as.numeric(resp$ContentLength)
   } else {
     path <- .datom_local_path(conn, rel_key)
@@ -364,7 +370,7 @@ datom_storage_copy <- function(from_conn, to_conn) {
 .datom_storage_content_hash <- function(conn, rel_key) {
   if (conn$backend == "s3") {
     full_key <- .datom_build_storage_key(conn$prefix, rel_key)
-    resp <- conn$client$get_object(Bucket = conn$root, Key = full_key)
+    resp <- .datom_s3_get_client(conn)$get_object(Bucket = conn$root, Key = full_key)
     digest::digest(resp$Body, algo = "sha256", serialize = FALSE)
   } else {
     path <- as.character(.datom_local_path(conn, rel_key))
@@ -390,6 +396,7 @@ datom_storage_copy <- function(from_conn, to_conn) {
   src_size <- tryCatch(
     .datom_storage_byte_size(from_conn, rel_key),
     error = function(e) {
+      .datom_pass_credentials(e)
       cli::cli_abort(
         c(
           "Cannot read source object for verification.",
@@ -404,7 +411,10 @@ datom_storage_copy <- function(from_conn, to_conn) {
   # Destination -- missing / inaccessible is a verification failure, not an error
   dest_size <- tryCatch(
     .datom_storage_byte_size(to_conn, rel_key),
-    error = function(e) NA_real_
+    error = function(e) {
+      .datom_pass_credentials(e)
+      NA_real_
+    }
   )
 
   if (is.na(dest_size)) {
@@ -537,7 +547,9 @@ datom_storage_verify <- function(from_conn, to_conn,
     "Verifying {length(rel_keys)} object{?s} -- {.val {mode_label}} mode..."
   )
 
-  results <- purrr::map(
+  # lapply(), not purrr: purrr re-raises an error from the mapped function as
+  # its own, so a credential failure would reach the caller only as its cause.
+  results <- lapply(
     rel_keys, .datom_verify_one,
     from_conn = from_conn, to_conn = to_conn, mode = mode
   )

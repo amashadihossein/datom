@@ -1220,6 +1220,23 @@ datom_read <- function(conn,
 #' capture a datom write halfway through. Two R sessions writing through one
 #' clone at the same time are not supported.
 #'
+#' @section Which datom may write to a repo:
+#' A repo records the oldest datom that may write to it, as `min_writer_version`
+#' in `.datom/project.yaml`. From 0.3.0, [datom_init_repo()] sets it to 0.3.0;
+#' the first write by datom 0.3.0 or later, or [datom_repo_set_data_store()],
+#' raises it to 0.3.0 in its own commit, and nothing lowers a higher one. Every
+#' command that commits or pushes first pulls, then stops, changing nothing,
+#' when the installed datom is older. Ask everyone who writes to a repo to
+#' upgrade together.
+#'
+#' Older releases are not all stopped. datom 0.2.0 checks the floor only in its
+#' writes, and only as it was when [datom_get_conn()] connected, so a session
+#' already connected keeps writing until R is restarted; its `datom_repo_*`
+#' commands are never stopped. Releases before 0.2.0 never read it. A write
+#' already running when a teammate raises the floor still lands; the next
+#' command stops. A repo made by 0.2.0 that no 0.3.0 build has written to or
+#' repointed has no floor yet.
+#'
 #' @param conn A `datom_conn` object from [datom_get_conn()].
 #' @param data Data frame to write. If `NULL` with `name`, publishes what is
 #'   committed for that table (its metadata and history, then the manifest),
@@ -1390,8 +1407,6 @@ datom_write <- function(conn,
     ))
   }
 
-  # 0. Write-time ref guard: ensure data location hasn't changed
-  .datom_check_ref_current(conn)
 
   # 1. Canonical content hash: data_sha (the storage address). The
   #    all-offenders abort fires here -- before any git/storage/manifest
@@ -1497,12 +1512,16 @@ datom_write <- function(conn,
     format = .original_format
   )
 
+  # 6a. The writer floor (R3.8), raised beside the clone's other files so it
+  #     goes into this write's own commit, never a commit of its own: that would
+  #     take whatever the user has staged.
+  floor_file <- .datom_write_floor_local(conn)
   # 7. Commit + push, then publish metadata and manifest to storage -- in that
   #    order, shared with datom_write_set(). The data file is already stored
   #    (step 5).
   commit_sha <- .datom_commit_and_publish(
     conn, name,
-    git_paths = write_result$git_paths,
+    git_paths = c(write_result$git_paths, fs::path(conn$path, floor_file)),
     message = message %||% paste0("Update ", name)
   )
 

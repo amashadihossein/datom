@@ -220,6 +220,7 @@ datom_history <- function(conn,
   history <- tryCatch(
     .datom_storage_read_json(conn, history_key),
     error = function(e) {
+      .datom_pass_credentials(e)
       cli::cli_abort(c(
         "No version history found for table {.val {name}}.",
         "i" = "The table may not exist or has no history.",
@@ -415,6 +416,7 @@ datom_get_lineage <- function(conn, name, version = NULL,
   metadata <- tryCatch(
     .datom_storage_read_json(conn, metadata_key),
     error = function(e) {
+      .datom_pass_credentials(e)
       if (is.null(version)) {
         cli::cli_abort(c(
           "No metadata found for table {.val {name}}.",
