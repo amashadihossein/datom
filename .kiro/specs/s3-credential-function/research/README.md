@@ -30,3 +30,15 @@ of `Rscript` never fires. Findings and how to rerun them: `../design.md`, "Prove
   method the code-reading test of R5.7 follows. Uses `findGlobals(merge = TRUE)` since 2026-11-11, so
   a function passed by name is followed (136 of 421 functions reach storage; 135 before). Run from the datom repo root:
   `Rscript .kiro/specs/s3-credential-function/research/condition-handling/purrr_loops.R`.
+
+## Guard probes
+
+`coverage_review_probes.R` is the probe template: each probe applies one deliberate edit to a file
+under `R/`, runs one test file in a fresh R process, prints what reddened, and restores the files
+from a backup taken once; a control edit (a comment) must redden nothing. Copy it and change only
+the file list and the `probes` list, check that each edit's text matches exactly once, and never run
+it while the full suite runs. The per-task scripts this spec used were removed once their results
+were in the commit messages; each is in the commit that added it (`tasks.md` names the commit).
+
+`datom-py-parity-issue-draft.md` is the draft of the datom-py follow-up issue. Delete it once the
+issue is filed.

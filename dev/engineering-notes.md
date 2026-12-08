@@ -1357,9 +1357,9 @@ completion so later changes keep the guards. "Help" is where the user is told.
 | FM20 | A teammate raises the floor while this clone's write runs; it lands | | `?datom_write` |
 | FM21 | A repo no 0.3.0 build has touched has no floor | | `?datom_write` |
 
-Probes recording each guard going red: the `research/task*_guard_probes.R`,
-`audit_guard_probes.R` and `coverage_review_probes.R` scripts of that spec, and the commit
-messages that ran them.
+Each guard's probe result is in the commit message that ran it. The probe scripts were removed
+after the spec, except `research/coverage_review_probes.R`, kept as the template; each removed
+one is in the commit that added it, named in that spec's `tasks.md`.
 
 ### The writer floor
 

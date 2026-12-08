@@ -52,6 +52,20 @@ approved by the owner on 2026-11-30.** Tasks 1, 2 and 3 done 2026-11-30, tasks 4
 tasks 9 and 10 on 2026-12-06 (their entries below); the test coverage review flagged before
 task 11 on 2026-12-06; task 11 and spec completion on 2026-12-07. **All tasks done.**
 
+**What is left (for a new session, 2026-12-07):** nothing to build. PR
+[#161](https://github.com/amashadihossein/datom/pull/161) into `dev` is open, approved by the
+independent review. At `af3cfac` the coverage, pkgdown and cv1-parity workflows passed and R CMD
+check was still running; check `gh pr checks 161` (the commit below changes only `.kiro/` and
+`dev/`).
+1. The owner merges #161 with a **merge commit, not a squash**: this file cites commits by id and
+   keeps probe results in their messages. Then delete the branch (`spec/s3-credential-function`,
+   local and remote) and fast-forward the local `dev`. "Closes" is not in the PR, so #134 stays open
+   for its other parts.
+2. The datom-py follow-up issue, drafted in `research/datom-py-parity-issue-draft.md`: file it in
+   `amashadihossein/datom-py` only with the owner's ok, then delete the draft.
+3. Deferred, each with its own issue: messages that tell the user to run git (#143, "Deferred:
+   telling the user to run git" below); the exports datomanager needs (#160).
+
 ### Deferred: telling the user to run git (#143)
 
 Recorded 2026-12-01, from task 4's checkpoint review. **The owner's principle:** git is datom's
@@ -142,7 +156,7 @@ The same agent; both points of the fourth review found applied. Docs only.
   `endpoint`, R1.2, R3.4, R3.5; decisions 2, 10, 12; design sections 3 and 6)
   - **Done 2026-11-30.** Suite 6354 -> 6452 expectations, 0 failed, 0 skipped. All nine
     guards probed red against `utils-s3`, `store`, `conn` and `utils-path`, with a control that
-    reddened nothing (`research/task1_guard_probes.R`; commit message). Differences from the list
+    reddened nothing (`research/task1_guard_probes.R` (removed; in commit `eeb7244`); commit message). Differences from the list
     below:
     - `.datom_build_init_conn()` loses its `endpoint` argument and reads each component's own
       (`data_store$endpoint`, `gov_store$endpoint`), so init, connect and the governance view all
@@ -169,7 +183,7 @@ The same agent; both points of the fourth review found applied. Docs only.
       `datom_store_s3(endpoint = )`, which does not help for a location from `ref.json`: they are
       now worded by source (R3.4 amended; the owner's ok asked at task 2's checkpoint). (2) Four
       guards outside the two files the probe script edited were probed, each against its own test
-      file, with a control that reddened nothing (`research/task1_extra_probes.R`):
+      file, with a control that reddened nothing (`research/task1_extra_probes.R` (removed; in commit `97c1de6`)):
       `datom_store_s3()`'s call to the address checks, 4 failed; its endpoint URL check, 2 failed;
       the bucket check built with the store's endpoint, 1 failed; the governance lookup reading its
       own component's endpoint, 3 failed. (3) The comment on `.datom_check_ref_address()` said a
@@ -219,7 +233,7 @@ The same agent; both points of the fourth review found applied. Docs only.
   `ref.json`'s whole location** (R3.4, R3.9; decisions 13, 17; DD1; design sections 3 and 6)
   - **Done 2026-11-30.** Suite 6452 -> 6548 expectations, 0 failed, 0 skipped, 0 warnings.
     Fourteen guards probed red against `conn`, `ref` and `repo`, with a control that reddened
-    nothing (`research/task2_guard_probes.R`; commit message). One probe reddened nothing at
+    nothing (`research/task2_guard_probes.R` (removed; in commit `97c1de6`); commit message). One probe reddened nothing at
     first: removing "the governance part only when attached" left the never-looked-up test green,
     because its stand-in lookup raised an error, which datom's own handler turned into a warning
     -- the blocked-call trap of the task list's third review. The stand-in now counts calls; with
@@ -366,7 +380,7 @@ The same agent; both points of the fourth review found applied. Docs only.
   (R3.6, R3.7; decision 14; FM17, FM18; design section 6)
   - **Done 2026-11-30.** Suite 6548 -> 6624 expectations, 0 failed, 0 skipped, 0 warnings.
     Guards probed against `location-agrees`, `conn` and `ref`, with a control
-    (`research/task3_guard_probes.R`; commit message). Differences from the list below:
+    (`research/task3_guard_probes.R` (removed; in commit `2c2f5f5`); commit message). Differences from the list below:
     - Four condition classes: `datom_location_disagrees` (the write stop),
       `datom_location_unverified` (`ref.json` unreadable at a write),
       `datom_location_disagrees_at_connect` (the connect warning) and
@@ -427,7 +441,7 @@ The same agent; both points of the fourth review found applied. Docs only.
   command that commits or pushes** (R3.8, R6.7's comment; decisions 16, 18, 19; design section 6)
   - **Done 2026-12-01.** Suite 6624 -> 6666 expectations, 0 failed, 0 skipped, 0 warnings.
     Guards probed against `writer-floor` and `conn`, with a control
-    (`research/task4_guard_probes.R`; commit message). Differences from the list below:
+    (`research/task4_guard_probes.R` (removed; in commit `f089cfe`); commit message). Differences from the list below:
     - The tests are in a new file, `tests/testthat/test-writer-floor.R`; task 5 adds the write
       routes' cases there.
     - Init writes the constant itself rather than through `.datom_floor_raised()`: a new file has
@@ -469,7 +483,7 @@ The same agent; both points of the fourth review found applied. Docs only.
   pull** (R3.8, R5.10; decision 19; design sections 6 and 7)
   - **Done 2026-12-01.** Suite 6666 -> 6742 expectations, 0 failed, 0 skipped, 0 warnings.
     Guards probed against `writer-floor` and `utils-git`, with a control
-    (`research/task5_guard_probes.R`; commit message). No new message or doc line tells the user to
+    (`research/task5_guard_probes.R` (removed; in commit `5b86b11`); commit message). No new message or doc line tells the user to
     run git. Differences from the list below:
     - In `datom_write()` the floor is raised at a new step 6a, after the clone's metadata and
       manifest row and before the commit (step 2 in #155's numbering), so a break at the commit
@@ -513,7 +527,7 @@ The same agent; both points of the fourth review found applied. Docs only.
 
 - [x] **6. One way to get an S3 client** (decision 1; FM5; design sections 1, 3 and 5's mechanism 2)
   - **Done 2026-12-02.** Suite 6744 -> 6770 expectations, 0 failed, 0 skipped, 0 warnings.
-    Guards probed against `credentials`, with a control (`research/task6_guard_probes.R`; commit
+    Guards probed against `credentials`, with a control (`research/task6_guard_probes.R` (removed; in commit `0fb819b`); commit
     message). Differences from the list below:
     - The tests are in a new file, `tests/testthat/test-credentials.R`, beside the new
       `R/credentials.R`. The source test's walker is tested too, on each spelling of a direct read
@@ -549,7 +563,7 @@ The same agent; both points of the fourth review found applied. Docs only.
 - [x] **7. The credential function** (R1.1, R1.3, R2.1-R2.6, R3.1-R3.3, R4; decisions 1, 3-6, 9;
   design sections 1-4)
   - **Done 2026-12-03.** Suite 6770 -> 6952 expectations, 0 failed, 0 skipped, 0 warnings.
-    Guards probed against `credentials`, with a control (`research/task7_guard_probes.R`; commit
+    Guards probed against `credentials`, with a control (`research/task7_guard_probes.R` (removed; in commit `0bccafb`); commit
     message). No new message or doc line tells the user to run git. Differences from the list
     below:
     - **A test helper did nothing, and task 1's tests did not notice.** `local_real_s3_client_factory()`
@@ -637,7 +651,7 @@ The same agent; both points of the fourth review found applied. Docs only.
 - [x] **8. A credential failure reaches the caller as itself** (R2.7, R4a.2, R5.7, R6.6's comments;
   decisions 8, 11, 15; design section 5)
   - **Done 2026-12-03.** Suite 6959 -> 6984 expectations, 0 failed, 0 skipped, 0 warnings.
-    Guards probed against `credential-handlers`, with a control (`research/task8_guard_probes.R`;
+    Guards probed against `credential-handlers`, with a control (`research/task8_guard_probes.R` (removed; in commit `8a93630`);
     commit message). No new message or doc line tells the user to run git. Differences from the
     list below:
     - **33 handlers in 17 files**, not 31 in 16: the count of 2026-11-10 plus those tasks 1-7 added
@@ -646,7 +660,7 @@ The same agent; both points of the fourth review found applied. Docs only.
       nine loops are design section 5's nine. Heal's merge finish (`R/heal.R`,
       `.datom_resolve_manifest_conflict()`) is on the list, as the entry says.
     - The pass-on line was inserted by a script that finds each handler with R's parser
-      (`research/task8_insert_pass.R`, run once; the code-reading test is the lasting record of
+      (`research/task8_insert_pass.R` (removed; in commit `8a93630`), run once; the code-reading test is the lasting record of
       where the line must be). A handler written on one line, such as `error = function(e) NULL`,
       became a braced one.
     - The code-reading test (`tests/testthat/test-credential-handlers.R`) also fails on a `try()`
@@ -664,7 +678,7 @@ The same agent; both points of the fourth review found applied. Docs only.
       missed `map_if`, `map_at`, `pwalk`, `map2_dbl`, `pmap_chr`); it holds a handler for any class
       a credential failure carries (taken from a real one) to the rule; and it checks
       `withCallingHandlers()` and `rlang::try_fetch()` as well as `tryCatch()`. None of these forms
-      exists in datom. Probed with one planted function per form (`research/task8_planted_probes.R`):
+      exists in datom. Probed with one planted function per form (`research/task8_planted_probes.R` (removed; in commit `b90790c`)):
       `map_if`, `pwalk`, `safely`, `possibly`, `quietly`, a `tryCatch()` handler for `rlang_error`
       and one for `datom_credentials_error`, `withCallingHandlers()` with `error` and with
       `condition`, `rlang::try_fetch()`: each red; the control, with no catching form, green.
@@ -673,7 +687,7 @@ The same agent; both points of the fourth review found applied. Docs only.
       that can reach the function passes the failure on, the nine loops are converted. Six points,
       each verified against the code. (1) The fail-closed code-reading test: already done in
       `b90790c`, after the previous review. The other five in one commit, each probed
-      (`research/audit_guard_probes.R`): (2) the "Data was migrated from ..." warning fired on every
+      (`research/audit_guard_probes.R` (removed; in commit `3e32666`)): (2) the "Data was migrated from ..." warning fired on every
       write of a governed project, through the write check's read of `ref.json`; that read now
       passes `warn_migrated = FALSE` to `.datom_resolve_ref()` and `.datom_parse_ref()`, and connect
       still warns. (3) A credential function with an argument that has no default was accepted and
@@ -705,7 +719,7 @@ The same agent; both points of the fourth review found applied. Docs only.
 - [x] **9. The sweep** (R5.6, R4a.1; AC8, AC11; design section 5)
   - **Done 2026-12-06.** Suite 7000 -> 7671 expectations, 0 failed, 0 skipped, 0 warnings. The sweep
     file takes about 50 s. Guards probed against `credential-sweep`, with a control
-    (`research/task9_guard_probes.R`; commit message). No new message or doc line tells the user
+    (`research/task9_guard_probes.R` (removed; in commit `d9782ea`); commit message). No new message or doc line tells the user
     to run git. **No command needed a fix**: every credential failure at every storage request
     reached the caller unchanged, and every write re-ran to an uninterrupted run's state, so
     task 8 left nothing for the sweep to find. Differences from the list below:
