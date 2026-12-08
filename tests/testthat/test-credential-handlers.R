@@ -136,6 +136,9 @@ ch_offenders <- function() {
 }
 test_that("no loop or handler can relabel, warn about or swallow a credential failure (R5.7, s3cf AC14)", {
   skip_on_cran()
+  # covr rewrites every function to count the lines that run, so under coverage
+  # a handler's first statement is covr's counter, not the pass-on line.
+  skip_on_covr()
   skip_if_not_installed("codetools")
   offenders <- ch_offenders()
   expect_identical(
