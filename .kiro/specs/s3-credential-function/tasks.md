@@ -50,7 +50,7 @@ list drafted 2026-11-19, reviewed twice the same day and three times on 2026-11-
 approved by the owner on 2026-11-30.** Tasks 1, 2 and 3 done 2026-11-30, tasks 4 and 5 on 2026-12-01, task 6 on
 2026-12-02, tasks 7 and 8 on 2026-12-03, the purity audit after task 8 on 2026-12-06,
 tasks 9 and 10 on 2026-12-06 (their entries below); the test coverage review flagged before
-task 11 on 2026-12-06; next: task 11, after the owner's go-ahead.
+task 11 on 2026-12-06; task 11 and spec completion on 2026-12-07. **All tasks done.**
 
 ### Deferred: telling the user to run git (#143)
 
@@ -825,7 +825,17 @@ The same agent; both points of the fourth review found applied. Docs only.
     `.datom_min_writer_version` in `R/forward-compat.R` points at that title.
   - Acceptance: AC9's documented half; `devtools::check()` clean of documentation notes.
 
-- [ ] **11. End to end, and spec completion** (conventions items 5 and 7)
+- [x] **11. End to end, and spec completion** (conventions items 5 and 7)
+  - **Done 2026-12-07.** `dev/e2e-solo-local.R` (agent): `SOLO_E2E_RESULT: SUCCESS`, GitHub repo
+    deleted at teardown. `dev/e2e-solo-s3.R` (owner, 2026-12-07, wrong keys planted in the
+    environment in both runs): `SOLO_E2E_S3_RESULT: SUCCESS (keys passed directly)` and
+    `SOLO_E2E_S3_RESULT: SUCCESS (credential function, called 4 times)`; teardown removed the
+    GitHub repo and 17 S3 objects each time. Harvested: R4b's table with each guard's test file
+    into `dev/engineering-notes.md` ("S3 credentials and the data location: failure modes and
+    their guards"); the store's credential forms, the client accessor, the address rule, the
+    location check and the writer floor into `dev/datom_specification.md`; the location route
+    and a new "Given a storage request, get an S3 client" card into `dev/datom_pathways.md`. The
+    datom-py parity issue is drafted for the owner's ok. `devtools::check()` with tests: 0 errors, 0 warnings, 0 notes.
   - **Test coverage review, before this task** (Claude Code, of `0851341`, 2026-12-06): every
     guarded failure mode in R4b, design section 10's two extra rows and the 14 correctness
     properties have tests that check the right behaviour; none is missing. AC10 was short of seven

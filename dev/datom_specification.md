@@ -370,11 +370,12 @@ Data location is stored in `ref.json` in the governance repo at `projects/{proje
 datom_read(conn, "customers", ...)
         |
         v
-1. Resolve ref.json (role-aware):
-   - Developer with gov_local_path: read from local gov clone (fast/offline)
-   - Reader: read via gov storage client (no clone)
-2. Extract current.root, current.prefix, current.region
-3. Read data from resolved location in data store
+1. Resolve ref.json from the governance store, for a developer as for a
+   reader; a developer's governance clone only when storage cannot be read,
+   with its own warning (writes then stop)
+2. Take the whole location: current.type, root, prefix, region and endpoint
+   (one record shape, `.datom_location_record()` / `.datom_location_same()`)
+3. Read data from that location with the store's own credentials
 ```
 
 **Post-migration**: `ref.json` may contain `previous` entries with sunset dates. The parser emits a deprecation warning when previous entries exist, alerting operators that old location cleanup is pending. No redirect chain — migration is a ref.json update + data copy + commit on the gov repo.
@@ -385,9 +386,19 @@ Ref resolution runs at two points in the conn lifecycle:
 
 **Conn time** (`datom_get_conn()` — both reader and developer roles, both backends):
 1. Resolve `projects/{project_name}/ref.json` (role-aware: clone for developer, storage for reader).
-2. Detect migration: `store$data` location vs ref location.
-   - **Developer + mismatch** → auto-pull git (data repo), re-read `project.yaml`. If still mismatched, abort with "ref.json and project.yaml disagree after pull". Otherwise proceed (pull fixed it, info message).
-   - **Reader + mismatch** → warn "data migrated, update your store config", proceed using the ref-resolved location with the reader's existing data credentials.
+2. Detect migration, comparing every location field (s3-credential-function, 0.3.0):
+   - **Developer**: `ref.json` vs the clone's `project.yaml`, for every kind of store, a
+     credentials-only one included. On a difference → pull the data repo, compare again; still
+     different → **warn** (`datom_location_disagrees_at_connect`) and connect at `ref.json`'s
+     location. Writes then stop until the three records agree (write time, below).
+   - **Reader**: `ref.json` vs the store, only to decide whether the connection is rebuilt at
+     `ref.json`'s location (with the store's keys or credential function) and whether to warn
+     "data migrated".
+   - A location from `ref.json` that is not standard AWS S3 (an endpoint, a local folder) gets a
+     message at connect (`datom_location_from_governance`), and its address is checked as a
+     store's is (`.datom_s3_check_address(source = "ref.json")`).
+   - A developer's store is compared with `project.yaml` only when the store's own location is
+     used (no governance, or `ref.json` unreadable).
 3. Reachability check (`HeadBucket` for S3, `fs::dir_exists()` for local):
    - Reachable → proceed.
    - Unreachable + migrated → actionable error mentioning credentials/path after migration.
@@ -395,11 +406,15 @@ Ref resolution runs at two points in the conn lifecycle:
 4. **Ref failure at conn time is warn-only**: governance informs, it does not gate reads. If `ref.json` is unreadable, warn with details and proceed using `store$data` location. Data reachability is what gates access — not governance reachability.
 5. **No governance component** → skip ref resolution entirely (backward compatible with pre-Phase 10 stores).
 
-**Write time** (`datom_write()` — before any data SHA computation):
-1. Re-resolve ref via `.datom_check_ref_current(conn)`. **Storage-only** (no clone fallback) — the write-time guard intentionally hits gov storage to catch stale clones.
-2. Compare ref root/prefix against `conn$root`/`conn$prefix`.
-3. **Any failure is a hard abort** — network error, missing file, malformed JSON, location mismatch. Writing without a verified location risks orphaning data; there is no safe fallback. Error mentions "orphaning data" and instructs the user to rebuild the conn.
-4. No `conn$gov_root` (legacy conn) → skip check.
+**Write time** (every write route, through `.datom_check_write_entry()`, before anything changes):
+1. `.datom_check_location_agrees(conn)` re-reads `ref.json` from governance **storage** (no clone
+   fallback) and the clone's `project.yaml`, and requires both to name the connection's location,
+   on every field.
+2. A disagreement stops the write (`datom_location_disagrees`), naming the fields, with two ways
+   out: reconnect (pulls a real move), or approve a change made to `ref.json` alone with
+   `datom_repo_set_data_store()`. So a change to governance alone cannot redirect a write.
+3. `ref.json` unreadable stops the write (`datom_location_unverified`). No `conn$gov_root` → skip.
+   Replaces `.datom_check_ref_current()`, which compared bucket and prefix on two routes only.
 
 **Read time**: no ref re-check. Stale reads fail cleanly (404/403/missing file) → user rebuilds conn → self-healing. No silent corruption risk.
 
@@ -623,6 +638,9 @@ S3 backend:
   }
 }
 ```
+From 0.3.0 `current` may also carry `endpoint`, the address of an S3-compatible service;
+`project.yaml`'s `storage.data` has the same fields. An older datom ignores it and goes to
+standard AWS, which the writer floor below stops for writes but not for reads.
 
 Local backend:
 ```json
@@ -762,6 +780,23 @@ Every forward-compatibility check runs before any hashing, any local file write,
 Stated separately from the mechanisms, because "an older build writing into a newer repo" hides the distinction that matters: **0.1.0 to 0.1.2 have no schema check, no vocabulary check and no floor read, and none of the three can be added to a build that has shipped.** Every write-side refusal described above therefore binds builds from **0.2.0 forward only. For 0.1.0 to 0.1.2 the remedy is a release note, not engineering.** The one lever that would make them fail loudly -- relocating the manifest so their existing "could not read manifest" abort fires -- costs a storage-layout change and two filenames carried forever, which is not worth it for a population that is the team.
 
 `schema_version` is the **contract** and `datom_version` is **provenance**, and one format spans many releases -- so neither field answers the only question a refusal message raises, which is *which datom do I need?* That mapping is published separately and is tracked in [#103](https://github.com/amashadihossein/datom/issues/103).
+### The writer floor is set from 0.3.0
+`min_writer_version` in `.datom/project.yaml` names the oldest datom a repo accepts writes from.
+0.2.0 shipped the check; from 0.3.0 datom sets the field (s3-credential-function):
+- **Fixed number**, `.datom_min_writer_version <- "0.3.0"`, raised only by the owner for a real
+  incompatibility, with `DESCRIPTION`'s `Version` raised in the same change.
+- **Raised only in a command's own commit**: `datom_init_repo()` writes it; `datom_write()`,
+  `datom_write_set()` (and so `datom_sync()`) and `datom_repo_set_data_store()` raise an absent
+  or lower floor; nothing lowers one. A write stopped after raising it and before its commit
+  leaves the edit, which every pull puts back, saying so (`.datom_reset_floor_leftover()`).
+- **Checked after a pull at the start of every command that commits or pushes**: the write
+  routes, and now `datom_repo_set_data_store()`, `datom_repo_attach_governance()`,
+  `datom_repo_commit()` and `datom_repo_push()` (`.datom_writer_floor_gate()`;
+  `datom_repo_commit(push = FALSE)` without the pull). No re-check at the push: a write already
+  running when the floor rises lands.
+- **Who it stops**: 0.3.0 and later at their next command. 0.2.0 checks a copy taken at connect,
+  in its writes only, so a session already connected keeps writing and its `datom_repo_*`
+  commands are never stopped. 0.1.0 to 0.1.2 never read it. Readers are never checked.
 
 ---
 
@@ -779,11 +814,32 @@ datom_store_s3(
   access_key,
   secret_key,
   session_token = NULL,
-  validate = TRUE
+  validate = TRUE,
+  endpoint = NULL,
+  credentials = NULL
 )
 ```
-
 Creates a single S3 storage component (used for governance or data). When `validate = TRUE`, runs `HeadBucket` to verify credentials and bucket access. Returns `datom_store_s3` S3 class with `type = "s3"`.
+
+**Two credential forms** (s3-credential-function, 0.3.0): `credentials`, a function taking no
+arguments and returning `access_key`, `secret_key`, and optionally `session_token` and
+`expiration`; or the keys themselves. Never both, never neither
+(`datom_store_credentials_form`).
+- **Function form**: the store and the connection hold the function and an id, never a key. The
+  keys and their expiry live only in `.datom_cred_registry`, an environment in the namespace,
+  which no saved session or object writes. The function is first called by the bucket check
+  (`validate = TRUE`) or the first request, and again before any request once 15 minutes or
+  less are left. Its failure is `datom_credentials_failed`, an unusable result
+  `datom_credentials_invalid`, both `datom_credentials_error`, and no handler rewords one
+  (`.datom_pass_credentials()`, first line of every catch-all that can reach the function).
+- **Keys form**: unchanged; held in the store and the connection.
+- **One client accessor**: every request gets its client from `.datom_s3_get_client(conn)`, which
+  for the function form builds one per request through `.datom_s3_client()`, the one place a
+  paws client is built, with no expiry given to paws. Nothing else reads `conn$client`.
+- **Nothing ambient**: requests are signed only with the store's credentials and sent only to an
+  explicit address: `endpoint`, or `https://s3.<region>.amazonaws.com` for a standard region.
+  `AWS_ENDPOINT_URL*` set with no endpoint, and a region with no standard address, stop the
+  store (`.datom_s3_check_address()`). The endpoint moved here from `datom_get_conn()`.
 
 ### `datom_store_s3_creds()` — Credentials-Only S3 Component
 
@@ -791,9 +847,13 @@ Creates a single S3 storage component (used for governance or data). When `valid
 datom_store_s3_creds(
   access_key,
   secret_key,
-  session_token = NULL
+  session_token = NULL,
+  credentials = NULL
 )
 ```
+Takes the same two credential forms; the function is first called at the first request, since
+there is no bucket to check. No `endpoint`: the whole location, endpoint included, comes from
+`ref.json`.
 
 An S3 component that carries credentials only -- no `bucket`, `prefix`, or `region`. The data location is resolved at connection time from `ref.json` in the governance store. Must be paired with a governance component in `datom_store()`.
 

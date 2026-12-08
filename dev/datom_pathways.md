@@ -100,6 +100,7 @@ Each route card should stay short. Put detailed schema and algorithm changes in 
 
 **Cases that pass through untouched:** no clone (a reader-role connection fails later with a clearer message about role), no manifest file yet (nothing written, nothing to disagree with), and a manifest that will not parse (not a compatibility failure; the write fails on it moments later with the parser's own error).
 
+**Also, from 0.3.0:** with governance attached the entry check runs the location check (previous card's step 4), and the four `datom_repo_*` commands that commit or push pull and check the floor themselves (`.datom_writer_floor_gate()`). Writes raise the floor in their own commit (`.datom_write_floor_local()`).
 **Primary functions/files:** `.datom_check_write_entry()`, `.datom_check_writer_floor()`, `.datom_check_document_vocabulary()`, `.datom_manifest_known_fields`, `.datom_manifest_entry_known_fields`, `.datom_metadata_known_fields()` (all `R/forward-compat.R`); `.datom_clone_artifact_names()` (`R/sync.R`).
 
 **Why this matters:** a build that rewrites a document it cannot fully account for recomputes that document's version identity from the fields it knows, reaching a different answer from the build that wrote it -- on content that never moved. All of it binds **0.2.0 forward only**: 0.1.0 to 0.1.2 have none of these checks and none can be added to a released build.
@@ -274,15 +275,19 @@ Where it runs: `datom_write()` (data-frame route), `.datom_sync_metadata()` (the
 
 **Canonical route:**
 
-1. If governance is attached, resolve `projects/{project}/ref.json` from the governance store or local governance clone according to role.
-2. Compare the resolved location with the data store supplied by the caller.
-3. Developer mismatch: pull data git and re-read `project.yaml`.
-4. Reader mismatch: warn and proceed with the ref-resolved location using the reader's credentials.
-5. Write-time guard always reads `ref.json` from storage before writing.
+1. If governance is attached (`governance.json` in the clone, for a developer), read `projects/{project}/ref.json` from governance storage; the governance clone only when storage cannot be read, with its own warning.
+2. Developer: compare `ref.json` with the clone's `project.yaml` on every field; on a difference pull, compare again, and if they still differ warn and connect at `ref.json`'s location.
+3. Reader: compare `ref.json` with the store only to decide whether the connection is rebuilt at `ref.json`'s whole location, with the store's keys or credential function (same id).
+4. Write time: `.datom_check_location_agrees()`, inside `.datom_check_write_entry()`, re-reads `ref.json` from storage and stops unless it, `project.yaml` and the connection agree. `datom_repo_set_data_store()` is the approval.
+**Primary functions/files:** `.datom_resolve_data_location()`, `.datom_read_ref_location()`, `.datom_data_component_for()`, `.datom_check_location_agrees()`, `.datom_location_record()`, `.datom_location_same()` (`R/ref.R`, `R/conn.R`), `ref.json`, `project.yaml`.
 
-**Primary functions/files:** `.datom_resolve_data_location()`, `.datom_check_ref_current()`, `ref.json`, `project.yaml`.
+**Do not:** Treat a caller-supplied bucket/prefix as authoritative after governance is attached. Do not compare locations field by field by hand: build records with `.datom_location_record()` and compare with `.datom_location_same()`, or a new field (as `endpoint` was) is missed.
 
-**Do not:** Treat a caller-supplied bucket/prefix as authoritative after governance is attached.
+### Given a storage request, get an S3 client
+**Question:** A function is about to send a request to S3. Where does its client come from?
+**Canonical route:** `client <- .datom_s3_get_client(conn)` (`R/credentials.R`), **before** any `tryCatch()` around the request. A keys-form connection returns its client; a function-form one gets its keys from `.datom_cred_keys()` (renewed when 15 minutes or less are left) and builds a client for this request through `.datom_s3_client()`, at the connection's own region and endpoint. In a loop of many requests (listing pages, delete batches) get it per request.
+**Primary functions/files:** `.datom_s3_get_client()`, `.datom_cred_keys()`, `.datom_s3_client()`; `test-credentials.R` fails if anything else reads `$client` or `$gov_client`.
+**Do not:** Read `conn$client`: a function-built connection has none, so code that skips when it is `NULL` skips in silence. Do not build a paws client with `paws.storage::s3()` directly: the test suite's egress guard covers `.datom_s3_client()` only.
 
 ### Given store credentials, determine reader vs developer role
 

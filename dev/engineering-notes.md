@@ -1328,6 +1328,39 @@ check 4b of `dev/check-spec.R` sees that. A closed spec's line citations are kep
 are gated only in **ticked tasks of an open spec**: a requirement may name a function not yet
 written, and a closed spec legitimately names functions later renamed.
 
+### S3 credentials and the data location: failure modes and their guards
+
+From the s3-credential-function spec (requirements R4b, design section 10), copied here at its
+completion so later changes keep the guards. "Help" is where the user is told.
+
+| # | Failure mode | Guard (test file) | Help |
+|---|---|---|---|
+| FM1 | Keys expire during a session; datom renews them | `test-credentials.R` (renewal at 15 minutes) | |
+| FM2 | A single sign-on login expired before a command | `test-credentials.R`, `test-credential-sweep.R` | `?datom_store_s3` |
+| FM3 | The login expires partway through a write; a re-run finishes it | `test-credential-sweep.R` (re-run compared with an uninterrupted run) | `?datom_store_s3` |
+| FM4 | The login expires during `datom_sync()`; it says what it synced | `test-credential-handlers.R` | `?datom_store_s3` |
+| FM5 | Code reads a function-built connection's client directly and skips in silence | `test-credentials.R` (no read of `$client` outside the accessor) | |
+| FM6 | paws starts searching the machine even when handed keys | `test-credentials.R` (wrong keys planted; requests seen at paws's HTTP step) | |
+| FM7 | `AWS_ENDPOINT_URL*` or `endpoint_url` in `~/.aws/config` redirects requests | `test-utils-s3.R`, `test-store.R` | `?datom_store_s3` |
+| FM8 | The function returns malformed or expired keys, or raises | `test-credentials.R` | `?datom_store_s3` |
+| FM9 | The local clock is off by more than 15 minutes | | `?datom_store_s3` |
+| FM10 | A saved session holds a function-built store or connection: no key in it | `test-credentials.R` (serialise and `.RData`, marker search) | `?datom_store_s3` |
+| FM11 | A saved session holds keys passed directly | | `?datom_store_s3` |
+| FM12 | A connection sent to a fresh-process worker calls the function there | `test-credentials.R` (`callr`) | `?datom_store_s3` |
+| FM13 | Keys kept in the user's own variables or written inside the function | | `?datom_store_s3` |
+| FM14 | The function returns keys with 15 minutes or less left: called before every request | `test-credentials.R` | `?datom_store_s3` |
+| FM15 | A handler or `purrr` loop added later rewords or swallows a credential failure | `test-credential-handlers.R` (code-reading, fail-closed), `test-credential-sweep.R` | |
+| FM16 | The login expires during `datom_init_repo()` after its push | `test-credential-sweep.R`, `test-init-interrupted.R` | `?datom_store_s3` |
+| FM17 | `ref.json` and `project.yaml` name different locations | `test-location-agrees.R` | `?datom_get_conn`, `?datom_repo_set_data_store` |
+| FM18 | `ref.json` sends readers somewhere other than standard AWS | `test-location-agrees.R` (the message) | `?datom_get_conn` |
+| FM19 | An older datom meets a location with an `endpoint` | `test-writer-floor.R` (writes); reads not stopped | `?datom_write`, `?datom_get_conn`, NEWS |
+| FM20 | A teammate raises the floor while this clone's write runs; it lands | | `?datom_write` |
+| FM21 | A repo no 0.3.0 build has touched has no floor | | `?datom_write` |
+
+Probes recording each guard going red: the `research/task*_guard_probes.R`,
+`audit_guard_probes.R` and `coverage_review_probes.R` scripts of that spec, and the commit
+messages that ran them.
+
 ### The writer floor
 
 `.datom_min_writer_version` (`R/forward-compat.R`) is the oldest datom a repo accepts writes from,
