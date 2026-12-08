@@ -1302,6 +1302,8 @@ test_that("governed with ref.json unreadable: the store is checked against proje
 })
 
 test_that("a project with no governance.json never looks up ref.json, whatever the store holds (third review, finding 1)", {
+  # Reaches git through datom_get_conn() (its reachability check), so skip without git2r.
+  skip_if_no_git2r()
   dir <- create_test_datom_repo(project_name = "myproj", bucket = "yaml-bucket",
                                 prefix = "test-prefix/")
   comp <- datom_store_s3(bucket = "yaml-bucket", prefix = "test-prefix/",
