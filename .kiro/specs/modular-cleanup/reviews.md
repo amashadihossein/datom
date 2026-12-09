@@ -18,3 +18,16 @@ the owner, and the rest applied as proposed with the owner's ok.
 | 5 | The lineage block would hold one of four lineage functions | Yes: `datom_get_lineage()` and `datom_get_parents()` in `query.R` call only foundation and storage helpers; `datom_lineage_union()` is called by `datom_write()` | R4.5, R4.9, decision 1: the block holds the three lineage commands, in `lineage-commands.R`; the union helper stays in foundation (owner) | The review offered moving the getters "if they only call down"; checked, they do. The union helper cannot move, because `datom_write()` sits below lineage |
 | 6 | Missing checks: a file absent from the block list, `.git-blame-ignore-revs`, the file-order check | Yes | R2.2 and AC4 (file absent from the list), AC10, AC11 | No |
 | 7 | The spec is not registered in Active Specs; confirm what Kiro's file matching accepts | Yes; Kiro's steering docs allow a list of patterns under `fileMatchPattern` | `dev/README.md` Active Specs row; R1.3 notes the list form | No |
+
+## Review of the requirements at `d85443e` (2026-12-08)
+
+By Claude Code, from `claudecode_office/inbox-kiro/2026-12-09-review-requirements-2/`. It confirmed
+the first round was applied as agreed, and checked two claims: the lineage moves add no wrong-way
+call (the two mentions of `datom_parent()` in lower blocks are inside message text), and every
+function in the namespace has a source reference to match. Both points below were applied with the
+owner's ok, and the owner then approved the requirements.
+
+| # | Finding | Verified | Outcome | Differs from the review |
+|---|---|---|---|---|
+| 1 | R4.2's "records are identical" would fail on every move, and cannot see roxygen | Partly. A probe (`research/identical-probe.R`: two parses of one function at different files and lines, and one with a comment edited inside the body): `identical()` returns `TRUE` for the moved copy, because it ignores source references by default, and also `TRUE` for the edited comment. `serialize()` differs for the moved copy. The namespace holds three datom environments and three that R and devtools add | R4.2: record each function's code and source text, other values as they are, datom's environments by contents, and from parsing `R/` each definition with its roxygen and comments; equal except for moved definitions' files | The review said a plain `identical()` reports a moved function as changed; it does not. The real gap is the reverse (it misses an edited comment), which the review's fix closes anyway. Added: leave out the objects R and devtools add to a namespace |
+| 2 | R2.2 should also fail when the list names a file that no longer exists | Not needed | R2.2 | No |

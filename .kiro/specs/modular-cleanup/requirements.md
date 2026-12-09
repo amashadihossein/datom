@@ -1,14 +1,15 @@
 # Requirements -- modular cleanup and lean session context
 
-**Issue**: none yet.
+**Issue**: none; the owner judged one not needed (2026-12-08).
 **Branch**: `spec/modular-cleanup`, cut from `dev` at `44c5fd6` on 2026-12-08. **One PR into `dev`**
 for both tracks (owner, 2026-12-08).
 **Tier**: 2. Nothing here changes what datom does: the docs track edits only `.github/`, `.kiro/` and
 `dev/`, and the code track moves functions between files without changing them. Run with a lighter
 process than a Tier 3 spec (decision 9).
-**Status**: draft, for the owner's review. Reviewed by Claude Code at `bf8be6c`; its seven points were
-taken with the owner on 2026-12-08 (`reviews.md`): R0.2, R1.3, R2.1, R2.2, R3.3, R3.5, R4.2, R4.5,
-R4.6, decisions 1, 4 and 5, AC4 and AC6 changed; R4.9, AC10 and AC11 added.
+**Status**: **approved by the owner on 2026-12-08.** Reviewed twice by Claude Code before that
+(`reviews.md`). After the review of `bf8be6c`: R0.2, R1.3, R2.1, R2.2, R3.3, R3.5, R4.2, R4.5, R4.6,
+decisions 1, 4 and 5, AC4 and AC6 changed; R4.9, AC10 and AC11 added. After the review of
+`d85443e`: R2.2 and R4.2 changed.
 **Test baseline**: 7671 expectations, 0 failed, 0 skipped (`devtools::test()` on this branch at
 `90a1934`, 2026-12-08).
 **Source**: a brief worked out by the owner with Claude Code (handoff
@@ -107,7 +108,9 @@ may put datom's behaviour at risk.
 2. The block of each file, and the order of the blocks, live in one plain-text file under
    `tests/testthat/layering/`, which both the layering test (R3) and the map (R5) read. (`dev/` is not
    shipped, so R CMD check could not read it there.) (decision 5) The layering test fails when a
-   file holding datom functions is missing from the list, so a new file cannot escape the check.
+   file holding datom functions is missing from the list, so a new file cannot escape the check, and
+   when the list names a file that holds no datom function, so a renamed file cannot leave a dead
+   entry behind.
 
 ### R3. The layering test
 
@@ -136,12 +139,21 @@ may put datom's behaviour at risk.
 
 1. Functions move between files with no change: roxygen, comments and body byte for byte. Tests stay
    where they are.
-2. Before and after each move, a script records every object in the package's namespace (functions
-   and any other value, such as a constant), and the two records are identical. The same script
-   parses `R/` and checks that every top-level name is defined in exactly one file (today: 471 names,
-   none in two files). The comparison alone would miss a function copied instead of moved: R keeps
-   one of the two identical copies, so the record does not change. A later edit to the copy R
-   ignores would then do nothing.
+2. Before and after each move, a script records:
+   - every function in the namespace: its code, and its source text (R's `identical()` ignores source
+     text by default, so a comment edited inside a body would otherwise go unseen);
+   - every other value as it is, and each of datom's own environments (`.datom_session`,
+     `.datom_cred_registry`, `.datom_cred_state`) by its contents. The objects R and devtools add to
+     a namespace (`.__NAMESPACE__.`, `.__S3MethodsTable__.`, `.__DEVTOOLS__`) are left out;
+   - from parsing `R/`: each top-level definition's text together with the comments and roxygen
+     block above it, and the file it is in. Roxygen is not part of the loaded package, so only this
+     record can show it moved unchanged.
+
+   The two records must match, except for the file of each moved definition. The script also checks
+   that every top-level name is defined in exactly one file (today: 471 names, none in two files).
+   The comparison alone would miss a function copied instead of moved: R keeps one of the two
+   identical copies, so the record does not change, and a later edit to the copy R ignores would do
+   nothing.
 3. One commit per destination file, saying it is a move only, with: the full test suite passing at the
    baseline count; the code comparison passing; `devtools::document()` changing nothing except the
    source-file line in the `man/` page of a moved exported function; and the allowed list shrinking by
