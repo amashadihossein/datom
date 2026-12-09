@@ -52,19 +52,13 @@ approved by the owner on 2026-11-30.** Tasks 1, 2 and 3 done 2026-11-30, tasks 4
 tasks 9 and 10 on 2026-12-06 (their entries below); the test coverage review flagged before
 task 11 on 2026-12-06; task 11 and spec completion on 2026-12-07. **All tasks done.**
 
-**What is left (for a new session, 2026-12-07):** nothing to build. PR
-[#161](https://github.com/amashadihossein/datom/pull/161) into `dev` is open, approved by the
-independent review. At `af3cfac` the coverage, pkgdown and cv1-parity workflows passed and R CMD
-check was still running; check `gh pr checks 161` (the commit below changes only `.kiro/` and
-`dev/`).
-1. The owner merges #161 with a **merge commit, not a squash**: this file cites commits by id and
-   keeps probe results in their messages. Then delete the branch (`spec/s3-credential-function`,
-   local and remote) and fast-forward the local `dev`. "Closes" is not in the PR, so #134 stays open
-   for its other parts.
-2. The datom-py follow-up issue, drafted in `research/datom-py-parity-issue-draft.md`: file it in
-   `amashadihossein/datom-py` only with the owner's ok, then delete the draft.
-3. Deferred, each with its own issue: messages that tell the user to run git (#143, "Deferred:
-   telling the user to run git" below); the exports datomanager needs (#160).
+**Closed (2026-12-08).** PR [#161](https://github.com/amashadihossein/datom/pull/161) merged into
+`dev` with a merge commit (`44c5fd6`) and its branch deleted. #134 stays open for its other parts.
+The datom-py follow-up is
+[amashadihossein/datom-py#9](https://github.com/amashadihossein/datom-py/issues/9), filed with the
+owner's ok on 2026-12-08; its draft was deleted. Deferred, each with its own issue: messages that
+tell the user to run git (#143, "Deferred: telling the user to run git" below); the exports
+datomanager needs (#160).
 
 ### Deferred: telling the user to run git (#143)
 
