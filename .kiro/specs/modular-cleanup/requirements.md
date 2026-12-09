@@ -6,7 +6,9 @@ for both tracks (owner, 2026-12-08).
 **Tier**: 2. Nothing here changes what datom does: the docs track edits only `.github/`, `.kiro/` and
 `dev/`, and the code track moves functions between files without changing them. Run with a lighter
 process than a Tier 3 spec (decision 9).
-**Status**: draft, for the owner's review.
+**Status**: draft, for the owner's review. Reviewed by Claude Code at `bf8be6c`; its seven points were
+taken with the owner on 2026-12-08 (`reviews.md`): R0.2, R1.3, R2.1, R2.2, R3.3, R3.5, R4.2, R4.5,
+R4.6, decisions 1, 4 and 5, AC4 and AC6 changed; R4.9, AC10 and AC11 added.
 **Test baseline**: 7671 expectations, 0 failed, 0 skipped (`devtools::test()` on this branch at
 `90a1934`, 2026-12-08).
 **Source**: a brief worked out by the owner with Claude Code (handoff
@@ -40,8 +42,9 @@ The owner's rule for this spec (2026-12-08): housecleaning is secondary to funct
 may put datom's behaviour at risk.
 
 1. No exported function changes its name, arguments or behaviour.
-2. No moved function changes. Each move is proven by comparing the code of every function in the
-   package before and after (R4.2), not only by a passing test suite.
+2. No moved function changes. Each move is proven by comparing every object in the package before
+   and after, and by checking that each name is defined in one file only (R4.2), not only by a
+   passing test suite.
 3. No rule is dropped from the docs. Each docs change is proven by finding every removed line in its
    new home (R1.2, R1.3).
 4. Where tidiness and safety pull apart, safety wins, and the tidier option is recorded for later
@@ -67,7 +70,9 @@ may put datom's behaviour at risk.
      has notes;
    - an index, one line per note naming its file, loads whenever an `.R` file is in context, so a
      session always sees that a note exists.
-   Every line of the old file is found in a new one.
+   Every line of the old file is found in a new one. A steering file can name several file patterns
+   (a list under `fileMatchPattern`, per Kiro's steering docs, checked 2026-12-08), so one notes file
+   can match all of a block's files.
 4. **A spec is read in parts.** The quick start, in `.github/copilot-instructions.md` and in
    `dev/README.md`, says: read the status block at the top of `tasks.md`, then the current task, then
    the design's invariants and correctness properties, then the requirement and design sections the
@@ -89,11 +94,11 @@ may put datom's behaviour at risk.
    | 2 | git | git operations |
    | 3 | documents | version ids, `metadata.json`, version history, the manifest, the connection object's shape |
    | 4 | governance | the governance register, `ref.json`, projects |
-   | 5 | write protocol | heal, pull, the steps every write shares |
+   | 5 | write protocol | heal, pull and push, the steps every write shares |
    | 6 | connection | opening a connection |
    | 7 | tables | `datom_read()`, `datom_write()` |
    | 8 | sets | sets and their members |
-   | 9 | lineage | `datom_parent()` |
+   | 9 | lineage | the lineage commands: `datom_parent()`, `datom_get_parents()`, `datom_get_lineage()` |
    | 10 | sync | `datom_sync()` |
    | 11 | inspect | validate, query, summary |
    | 12 | repo admin | init, clone and the other repo commands |
@@ -101,7 +106,8 @@ may put datom's behaviour at risk.
    The owner accepted this list on 2026-12-08 (decision 1).
 2. The block of each file, and the order of the blocks, live in one plain-text file under
    `tests/testthat/layering/`, which both the layering test (R3) and the map (R5) read. (`dev/` is not
-   shipped, so R CMD check could not read it there.) (decision 5)
+   shipped, so R CMD check could not read it there.) (decision 5) The layering test fails when a
+   file holding datom functions is missing from the list, so a new file cannot escape the check.
 
 ### R3. The layering test
 
@@ -111,34 +117,51 @@ may put datom's behaviour at risk.
    starts with today's wrong-way calls. The test also fails when a listed call no longer exists, so
    the list can only shrink, and each commit's diff shows which calls it removed.
 3. The test reads the functions of the loaded package, not the files under `R/`, so it runs under
-   R CMD check and in CI rather than skipping.
+   R CMD check and in CI rather than skipping. It learns each function's file from the source
+   references R keeps with it. Those exist under `devtools::test()` and in CI, which sets
+   `R_KEEP_PKG_SOURCE: yes` in both R CMD check jobs; they do not exist on CRAN or under a plain local
+   `R CMD check`.
+   - It skips on CRAN, and wherever source references are absent.
+   - It **fails**, rather than passing, if fewer functions are matched to a file than the package
+     has, so it cannot pass having checked nothing.
+   - Its behaviour under the coverage tool, which rewrites functions, is checked; it skips there if
+     needed, as `test-credential-handlers.R` already does.
 4. The test runs in the CI job that has no suggested packages installed, or skips there by the
    repo's rule for suggested packages.
 5. The test's first run gives this spec's own measurement of the starting state (wrong-way calls,
-   blocks in a loop, files in the largest knot), recorded in `tasks.md`.
+   blocks in a loop, files in the largest knot), recorded in `tasks.md`. The same three numbers are
+   measured again at the end, so the spec reports what it changed.
 
 ### R4. Functions move to the file their block implies
 
 1. Functions move between files with no change: roxygen, comments and body byte for byte. Tests stay
    where they are.
-2. Before and after each move, a script records the code of every function in the package, and the
-   two records are identical. This also catches a function accidentally left in two files, which R
-   would otherwise resolve silently by keeping the copy in the later file.
+2. Before and after each move, a script records every object in the package's namespace (functions
+   and any other value, such as a constant), and the two records are identical. The same script
+   parses `R/` and checks that every top-level name is defined in exactly one file (today: 471 names,
+   none in two files). The comparison alone would miss a function copied instead of moved: R keeps
+   one of the two identical copies, so the record does not change. A later edit to the copy R
+   ignores would then do nothing.
 3. One commit per destination file, saying it is a move only, with: the full test suite passing at the
    baseline count; the code comparison passing; `devtools::document()` changing nothing except the
    source-file line in the `man/` page of a moved exported function; and the allowed list shrinking by
    exactly the calls the move was meant to clear. The results go in the commit message.
 4. Move commits are listed in `.git-blame-ignore-revs`, so `git blame` skips them.
 5. New files, where the moves need them: `conn-class.R` (the connection object), `manifest.R`
-   (reading and summarising the manifest), `pull.R` (pull and its helpers), `write-steps.R` (the steps
-   every write shares) and `parent.R` (`datom_parent()`). (decision 5)
-6. Pull and its helpers move to `pull.R`. Push keeps the pull it runs first, so "push calls pull"
-   stays on the allowed list. (decision 4)
+   (reading and summarising the manifest), `pull-push.R` (pull, push and their helpers),
+   `write-steps.R` (the steps every write shares) and `lineage-commands.R` (`datom_parent()`,
+   `datom_get_parents()`, `datom_get_lineage()`). (decision 5)
+6. Pull, push and their helpers move to `pull-push.R`, unchanged. Push keeps the pull it runs first
+   (decision 4). Every caller of push is in the write protocol block or above it, and push calls only
+   git helpers and pull, so no wrong-way call remains from either.
 7. Before the first move, check that nothing in `R/` depends on file order (for example, a top-level
    assignment that reads a value defined in another file). If anything does, stop and raise it with
    the owner.
 8. The list of moves is derived from the layering test's allowed list, not taken from the brief's
    table.
+9. `datom_get_parents()` and `datom_get_lineage()` move from `query.R` to `lineage-commands.R`, with
+   `datom_parent()`. `datom_lineage_union()` stays in `lineage.R` (foundation), because
+   `datom_write()`, in a lower block than lineage, uses it. (decision 1)
 
 ### R5. The map
 
@@ -179,11 +202,11 @@ All taken with the owner on 2026-12-08.
 
 | # | Decision | Chosen | Set aside |
 |---|---|---|---|
-| 1 | The block list and order | The 13 blocks in R2.1; the write protocol below connection; `datom_parent()` in a lineage block of its own (the owner trusted the agent's call) | `datom_parent()` inside the sets block |
+| 1 | The block list and order | The 13 blocks in R2.1; the write protocol below connection (the owner trusted the agent's call); a lineage block holding the three lineage commands, after the review | `datom_parent()` inside the sets block; a lineage block holding `datom_parent()` alone, or renaming it "parent" |
 | 2 | How the work ships | One spec and one PR into `dev` for both tracks; the datom-py draft cleanup and the README patch ride along | A docs PR first, then a code PR |
 | 3 | The single "start a change" entry point | Filed at the end as a proposal issue, with its evidence (R6) | Building it here |
-| 4 | Making push's pull visible | Not here: pull moves to `pull.R`, push still pulls first; "push calls pull" stays allowed | Splitting push into "push" and "pull, then push" now, which edits code every write runs |
-| 5 | Names and places | `conn-class.R`, `manifest.R`, `pull.R`, `write-steps.R`, `parent.R`; the block list and allowed list as plain text in `tests/testthat/layering/` | The brief's `write-core.R` and `lineage-cmd.R` |
+| 4 | Making push's pull visible | Not here: push still pulls first. After the review, pull and push both move, unchanged, to `pull-push.R`, so no wrong-way call remains from them | Splitting push into "push" and "pull, then push" now, which edits code every write runs; moving pull alone, which left "push calls pull" as a permanent exception |
+| 5 | Names and places | `conn-class.R`, `manifest.R`, `pull-push.R`, `write-steps.R`, `lineage-commands.R`; the block list and allowed list as plain text in `tests/testthat/layering/` | The brief's `write-core.R` and `lineage-cmd.R`; `pull.R` and `parent.R`, which fit only before the review |
 | 6 | Slimming the instructions | Every rule stays; history and long reasoning move to an on-demand file; cut list reviewed first | Also moving whole topic sections into file-triggered steering, which a session designing before opening a file would not see |
 | 7 | Splitting the engineering notes | By kind (everywhere-rules, test notes, block notes) plus an index of every note | One file per block, which would hide the everywhere-rules from most edits |
 | 8 | Reading specs and recording reviews | Read the status block, the current task, the design's invariants and correctness properties, and the cited sections; reviews in `reviews.md` | Reading only the cited sections |
@@ -196,13 +219,17 @@ All taken with the owner on 2026-12-08.
 - **AC2.** `dev/engineering-notes.md` is split by kind with an index, and every line of it is in a
   new file.
 - **AC3.** The quick start reads a spec in parts, and this spec keeps its reviews in `reviews.md`.
-- **AC4.** The layering test passes, fails on a new wrong-way call, and fails when an allowed call
-  disappears (each shown once by a probe).
+- **AC4.** The layering test passes, and each of its refusals is shown once by a probe: it fails on a
+  new wrong-way call, when an allowed call disappears, when a file is missing from the block list,
+  and when fewer functions are matched to a file than the package has.
 - **AC5.** Every move commit records: the full suite at the baseline count, the code comparison
   passing, `devtools::document()` clean, and the allowed list's new length.
-- **AC6.** The allowed list is shorter than at the start, and what remains is listed in `tasks.md` with
-  why each call stays.
+- **AC6.** Every call left on the allowed list is named in `tasks.md` with why it stays, and none
+  remains only because no move was tried. The start and end measurements (R3.5) are both recorded.
 - **AC7.** `dev/map.md` is generated by `dev/map.R`, and each block's purpose is approved by the
   owner.
 - **AC8.** `dev/e2e-solo-local.R` succeeds on the finished branch, and CI passes on the PR.
 - **AC9.** The follow-up proposal issue is filed and the spec points at it.
+- **AC10.** Every move commit is listed in `.git-blame-ignore-revs`.
+- **AC11.** The file-order check (R4.7) is recorded in `tasks.md` before the first move, with what it
+  found.
