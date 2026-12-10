@@ -67,3 +67,23 @@
 - `sandbox_reset()`: Full teardown + setup in one call
 - Replaces manual 5-step workflow (create repo, walk vignette, delete S3, delete repo, delete local)
 - Requires `gh` CLI, AWS credentials, `GITHUB_PAT`
+
+## Moving functions between files, and the layering test
+
+Added by the modular-cleanup spec.
+
+- **`tests/testthat/test-layering.R`** (helpers in `helper-layering.R`): every R/ file belongs to a
+  block in `tests/testthat/layering/blocks.txt`, listed bottom to top; a function may call its own
+  block and earlier ones. The test fails on a call to a later block not in
+  `tests/testthat/layering/allowed-calls.txt` (empty since the moves), on an allowed line that no
+  longer holds, and on a file with functions missing from `blocks.txt` or listed without any. A new
+  R/ file therefore needs a line in `blocks.txt`. It reads each function's file from its source
+  reference, so it skips on CRAN and wherever source is not kept; it skips without `codetools`.
+- **`dev/move-check.R`**: `Rscript dev/move-check.R record <file.rds>` before moving functions,
+  `compare <file.rds>` after. Passes only if no definition, roxygen block, comment or value changed
+  and each name is defined in one file; lists what changed file. Blank lines are not compared.
+- **`dev/doc-move-check.R <old-commit> <file> [<new-commit>]`**: lines removed from a doc that
+  reappear in no changed file, for checking that a docs move lost nothing.
+- **`.git-blame-ignore-revs`** lists move-only commits. GitHub's blame view reads it; for local
+  `git blame`, run once: `git config blame.ignoreRevsFile .git-blame-ignore-revs`. Such commits must
+  reach `dev` unchanged, so their PR merges with a merge commit.

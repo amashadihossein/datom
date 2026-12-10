@@ -1,0 +1,34 @@
+# Commits that only moved code between files, so git blame should look
+# through them to the commit that wrote each line. GitHub reads this file for
+# its blame view; for local git blame, run once:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# Each entry names its commit. Keep this list in sync with commits that only
+# move or re-space code (a move check, dev/move-check.R, proves each one).
+
+# modular-cleanup task 4: twelve move-only commits and a blank-line tidy
+# Move 1: functions to R/utils-validate.R
+9bf2c5acc3c71c0a630f3db95e20bd2de7d4fb88
+# Move 2: functions to R/utils-git.R
+095457594a419de9170938b9d798522442fa8fff
+# Move 3: functions to R/manifest.R
+01df9ecd62500078cb2bd271f71982c082124b3b
+# Move 4: functions to R/conn-class.R
+875ff74a8d31479bf34b4d1c57b2b833df51c32b
+# Move 5: functions to R/heal.R
+e3c4ad554c0e4a871e615648514ea57c8a9c2eb0
+# Move 6: functions to R/write-steps.R
+6aaf3ec3fc88d591619070d7a92bb5ecfc6092a9
+# Move 7: functions to R/conn.R
+a85388f3accb477e7492155c8e258042429e0ffc
+# Move 8: functions to R/store.R
+822e7c59856be09b443e5fdc86195e08d046b93a
+# Move 9: functions to R/pull-push.R
+959e7efa78ff09778d39911ce73089aa8110688c
+# Move 10: functions to R/read_write.R
+01f03101ed77669050f779288d418535cb2fb61d
+# Move 11: functions to R/lineage-commands.R
+b9c89102a974669a391dff224e1374eee01350ef
+# Move 12: functions to R/utils-sha.R
+7a0262bad7f80c7b107958ba8c7c18a1062eb31d
+# Blank lines only after the moved section headers
+5e7a35feb0c8363e3d36e795898a507899b7b648

@@ -5,15 +5,15 @@
 **Branch** `spec/modular-cleanup`, off `dev` at `44c5fd6`; one PR into `dev`, **merged with a merge
 commit** (design section 5). Tier 2, lighter process (requirements, decision 9).
 
-Requirements, design and task list approved by the owner on 2026-12-08. Tasks 1-3 done 2026-12-08.
+Requirements, design and task list approved by the owner on 2026-12-08. Tasks 1-3 done 2026-12-08 and 2026-12-09 (commit dates), task 4 on 2026-12-09.
 Reviews are in `reviews.md`, not here (R1.5).
 
-**Next task:** 4 (the twelve move commits).
+**Next task:** 5 (split the engineering notes; the sorting list stops for the owner).
 
 **Test count (the baseline every move keeps):** 7683 expectations, 0 failed, 0 skipped, after task 1
 (7671 before it).
 
-**Allowed wrong-way calls:** 69 (`tests/testthat/layering/allowed-calls.txt`). Reported at every
+**Allowed wrong-way calls:** 0, down from 69 (`tests/testthat/layering/allowed-calls.txt`). Reported at every
 checkpoint.
 
 **Stops for the owner during the work** (decision 9): the instructions cut list (task 2), the notes
@@ -152,7 +152,7 @@ sorting list and the IDE pattern check (task 5), the block purposes and how to r
     Code reviews already said rounds go in `reviews.md` (updated when R1.5 was decided), so they
     needed no edit. This spec has kept every review in `reviews.md`. Docs only.
 
-- [ ] **4. Move the functions** (R4; decisions 1, 4, 5; design section 5)
+- [x] **4. Move the functions** (R4; decisions 1, 4, 5; design section 5)
   - Twelve commits, in the order of design section 5's table, each by the seven steps listed there.
     Each message is headed `Move only: <functions> to <file>` and records the move check's list of
     moved definitions and headers, the suite count (the task 1 baseline), the allowed list's new
@@ -166,6 +166,38 @@ sorting list and the IDE pattern check (task 5), the block purposes and how to r
   - Acceptance: twelve move commits, each recording a passing move check and an unchanged suite
     count (AC5); the allowed list is empty or each remaining line is named here with why it stays
     (AC6); the twelve are listed in `.git-blame-ignore-revs` (AC10).
+  - **Done 2026-12-09.** All twelve moves ran through `research/run-moves.R`, which does the seven
+    steps of design section 5 and stops at the first problem; none stopped. Each commit message
+    records its move check, allowed-list count, `man/` result and suite count.
+
+    | Move | Commit | Destination | Functions | Allowed left |
+    |---|---|---|---|---|
+    | 1 | `9bf2c5a` | `utils-validate.R` | 5 | 60 |
+    | 2 | `0954575` | `utils-git.R` | 1 | 58 |
+    | 3 | `01df9ec` | `manifest.R` (new) | 10 | 38 |
+    | 4 | `875ff74` | `conn-class.R` (new) | 5 | 34 |
+    | 5 | `e3c4ad5` | `heal.R` | 1 | 33 |
+    | 6 | `6aaf3ec` | `write-steps.R` (new) | 20 | 29 |
+    | 7 | `a85388f` | `conn.R` | 3 | 29 |
+    | 8 | `822e7c5` | `store.R` | 1 | 26 |
+    | 9 | `959e7ef` | `pull-push.R` (new) | 4 | 16 |
+    | 10 | `01f0310` | `read_write.R` | 1 | 10 |
+    | 11 | `b9c8910` | `lineage-commands.R` (new) | 4 | 7 |
+    | 12 | `7a0262b` | `utils-sha.R` | 2 | 0 |
+
+    - Every move: the move check passed and listed exactly the planned functions (and headers);
+      the allowed list shrank by exactly the number `research/per-move-cleared.txt` predicted and
+      gained nothing; `NAMESPACE` unchanged; `man/` changed only in the source-file line; full
+      suite 7683 expectations, 0 failed, 0 skipped.
+    - **The allowed list is empty**: no wrong-way call is left (AC6 needs no remaining-call list).
+    - The four headers moved with their sections (moves 3, 4, 11 and 12). The mover left two blank
+      lines under each; `5e7a35f` removes one, blank lines only, move check passing.
+    - `.git-blame-ignore-revs` lists the twelve moves and the blank-line commit; it is in
+      `.Rbuildignore`; `dev/tooling.md` gains a section on the layering test, the move check, the
+      doc check and the blame file.
+    - **Differs from the plan**: one extra commit (the blank lines). The first run of the mover
+      stopped at move 1's `document()` step on a quoting bug in the script, before committing; its
+      edits were discarded and the run restarted.
 
 - [ ] **5. Split the engineering notes** (R1.3; decision 7; design section 6.2)
   - Write the sorting list: each of the 33 notes, the file it goes to (`rules.md`, `testing.md` or a
