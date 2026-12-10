@@ -33,6 +33,7 @@ utils-sha.R
 version-commit.R
 forward-compat.R
 manifest-rebuild.R
+manifest.R
 
 [governance]
 governance_json.R

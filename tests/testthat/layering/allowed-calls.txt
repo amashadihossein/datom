@@ -3,18 +3,12 @@
 # that is no longer a wrong-way call. Lines are only ever deleted.
 
 .datom_build_gov_resolve_conn -> new_datom_conn
-.datom_check_include_paths -> .datom_clone_artifact_names
 .datom_check_location_agrees -> .datom_conn_for
 .datom_check_namespace_free -> .datom_backend_label
 .datom_check_namespace_free -> .datom_pass_credentials
 .datom_check_namespace_free -> .datom_storage_exists
 .datom_check_namespace_free -> .datom_storage_read_json
 .datom_check_write_entry -> .datom_check_location_agrees
-.datom_check_write_entry -> .datom_clone_artifact_names
-.datom_check_write_entry -> .datom_read_manifest
-.datom_clone_manifest_rows -> .datom_read_manifest
-.datom_current_artifacts -> .datom_read_manifest
-.datom_declared_project -> .datom_read_manifest
 .datom_git_pull -> .datom_check_merge
 .datom_git_pull -> .datom_git_conflicted
 .datom_git_pull -> .datom_reset_floor_leftover
@@ -29,18 +23,7 @@
 .datom_projects_resolve_input -> .datom_conn_for
 .datom_projects_resolve_input -> .datom_require_gov
 .datom_publish_documents -> .datom_push_metadata_s3
-.datom_publish_manifest -> .datom_notify_manifest_upgraded
-.datom_publish_manifest -> .datom_read_manifest
-.datom_pushed_artifacts -> .datom_clone_artifact_names
-.datom_rebuild_manifest -> .datom_manifest_skeleton
-.datom_rebuild_manifest -> .datom_manifest_summary
 .datom_reset_floor_leftover -> .datom_restore_files
-.datom_resolve_manifest_conflict -> .datom_clone_artifact_names
-.datom_resolve_manifest_conflict -> .datom_manifest_summary
-.datom_resolve_manifest_conflict -> .datom_notify_manifest_upgraded
-.datom_resolve_manifest_conflict -> .datom_read_manifest
-.datom_restore_set_payload -> .datom_declared_artifact_kind
-.datom_stop_merge_conflict -> .datom_manifest_names_at
 .datom_stop_pull_blocked -> .datom_stop_unfinished_work
 .datom_stop_pull_blocked -> .datom_uncommitted_items
 .datom_stop_pull_blocked -> .datom_unfinished_files
@@ -48,15 +31,12 @@
 .datom_store_constructor_snippet -> .datom_store_backend
 .datom_store_constructor_snippet -> .datom_store_region
 .datom_store_constructor_snippet -> .datom_store_root
-.datom_stored_manifest -> .datom_read_manifest
 .datom_sync_metadata -> .datom_has_changes
 .datom_sync_metadata -> .datom_heal
 .datom_sync_metadata -> .datom_heal_publish
 .datom_sync_metadata -> .datom_publish_artifacts
 .datom_sync_metadata -> .datom_pull_before_write
 .datom_sync_metadata -> .datom_read_clone_json
-.datom_unfinished_files -> .datom_clone_artifact_names
-datom_init_repo -> .datom_manifest_skeleton
 datom_write -> .datom_sync_data_metadata
 datom_write -> .datom_update_manifest_entry
 datom_write_set -> .datom_update_manifest_entry

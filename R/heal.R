@@ -736,38 +736,6 @@
 }
 
 
-#' A Manifest's Rows, From Its Text
-#'
-#' @param text The manifest as one string, or `NULL` when there is none.
-#' @param current `TRUE` to check the declared format and convert the document
-#'   to the current shape before taking its rows, so two copies compare like
-#'   for like. `FALSE` (the default) only reads names, from either shape, and
-#'   never refuses: the callers that only need names include the merge-conflict
-#'   message, which must not be replaced by a format refusal about the remote's
-#'   copy.
-#' @param source The copy's name, for a format refusal.
-#' @return A named list of rows (empty when there is no manifest), or `NULL`
-#'   when the text does not parse.
-#' @keywords internal
-.datom_manifest_rows <- function(text, current = FALSE,
-                                 source = ".datom/manifest.json") {
-  if (is.null(text)) return(list())
-  doc <- tryCatch(
-    jsonlite::fromJSON(text, simplifyVector = FALSE),
-    error = function(e) NULL
-  )
-  if (!is.list(doc)) return(NULL)
-
-  if (isTRUE(current)) {
-    declared <- .datom_check_schema_version(doc, source, operation = "write")
-    return(.datom_manifest_upgrade(doc, declared)$artifacts %||% list())
-  }
-
-  # The artifact list's name before schema v2 is `tables`.
-  doc$artifacts %||% doc$tables %||% list()
-}
-
-
 #' Put Files Back to the Last Commit
 #'
 #' @param path Repository path.

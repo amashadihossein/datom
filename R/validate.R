@@ -699,33 +699,6 @@ datom_validate <- function(conn, fix = FALSE) {
 }
 
 
-#' The Kind an Artifact's Own Metadata Declares
-#'
-#' `NA` rather than an abort for a kind this build has never heard of. The
-#' payload-key builder refuses such a value outright, so without this the whole
-#' validation run would stop on one artifact written by a newer datom -- and a
-#' validator that cannot finish reports nothing about the artifacts it never
-#' reached. Reads limp.
-#'
-#' An absent `kind` reads as `"table"`, because every document written before the
-#' field existed describes one. So does a document that could not be read at all:
-#' the caller reports the missing payload for it exactly as before.
-#'
-#' @param meta A parsed `metadata.json`, or `NULL` when there is none.
-#' @return `"table"`, `"set"`, or `NA_character_`.
-#' @noRd
-.datom_declared_artifact_kind <- function(meta) {
-  if (!is.list(meta)) return("table")
-
-  kind <- meta$kind %||% "table"
-  if (!.datom_is_text_scalar(kind) || !kind %in% .datom_artifact_kinds) {
-    return(NA_character_)
-  }
-
-  kind
-}
-
-
 #' Check a Set's Payload Beyond Its Existence
 #'
 #' Two findings, deliberately separate from each other and from a missing
