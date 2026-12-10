@@ -9,6 +9,3 @@
 .datom_parent_record -> .datom_declared_project
 .datom_parent_record -> .datom_pass_credentials
 .datom_parent_record -> .datom_storage_read_json
-.datom_parents_from_set -> .datom_member_id
-.datom_parents_from_set -> .datom_set_members
-.datom_parents_from_set -> datom_find_member

@@ -62,6 +62,7 @@ member.R
 sync-set.R
 
 [lineage]
+lineage-commands.R
 
 [sync]
 sync.R
