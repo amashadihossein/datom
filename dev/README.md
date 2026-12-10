@@ -18,7 +18,9 @@ means the matching file above.)
 
 A unit of multi-step work is a **Kiro spec** under `.kiro/specs/{feature}/`:
 `requirements.md` (goal + acceptance), `design.md` (context, invariants, correctness
-properties), `tasks.md` (the chunk breakdown + status). **The spec replaces the legacy
+properties), `tasks.md` (the state block, then the chunk breakdown + status), and, from
+`modular-cleanup` on, `reviews.md` (review rounds). Read a spec in parts, in the order the Quick
+Start of `.github/copilot-instructions.md` gives. **The spec replaces the legacy
 `dev/phase_{n}_{name}.md` phase doc.** Older docs and commit messages say "phase", "phase doc",
 "Chunks table" or "Progress Log": read them as the spec, its `tasks.md` and the commit history.
 **Specs persist -- never deleted.**
@@ -43,7 +45,7 @@ dev/datomanager_overview.md          ← datomanager access enforcement design (
 dev/engineering-notes.md            ← Gotchas & pitfalls (read before editing R/)
 dev/conventions-background.md       ← Why the conventions are as they are (on demand)
          ↓
-.kiro/specs/{feature}/              ← Active work: requirements.md, design.md, tasks.md
+.kiro/specs/{feature}/              ← Active work: requirements.md, design.md, tasks.md, reviews.md
 ```
 
 ## Documentation Lifecycle
@@ -102,7 +104,7 @@ Units of work are **Kiro specs** under `.kiro/specs/{feature}/` (see Workflow mo
 
 | Spec | Branch | Status |
 |---|---|---|
-| `modular-cleanup` | `spec/modular-cleanup` | Requirements, design and task list approved 2026-12-08; tasks 1-2 done 2026-12-08; next: task 3. Previously: `s3-credential-function` completed 2026-12-07 (in `dev/history.md`), merged into `dev` 2026-12-08 ([#161](https://github.com/amashadihossein/datom/pull/161)). |
+| `modular-cleanup` | `spec/modular-cleanup` | Requirements, design and task list approved 2026-12-08; tasks 1-3 done 2026-12-08; next: task 4 (the moves). Previously: `s3-credential-function` completed 2026-12-07 (in `dev/history.md`), merged into `dev` 2026-12-08 ([#161](https://github.com/amashadihossein/datom/pull/161)). |
 
 In the sibling repo `datom-py` (the Python reader, #129 part 2): 0.1.0 is on PyPI (released
 2026-10-20), with S3 as a preview. Its spec `s3-reader` still has three hardening tasks open

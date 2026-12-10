@@ -3,11 +3,20 @@
 ## Quick Start for New Sessions
 
 1. **Check active work**: Open `dev/README.md` → see the "Active Specs" table.
-2. **Load context**: Open the active spec under `.kiro/specs/{feature}/` — read `requirements.md`, `design.md`, and `tasks.md`.
-3. **Find your place**: Read the state block at the top of `tasks.md` -- an active spec carries its
-   branch, its PR target, the current test count, the next task, and anything still open with the
-   owner there. Then find the next unchecked task. When the spec suits it, run
-   `Rscript dev/check-spec.R` with each chunk (what it checks and cannot: `dev/tooling.md`).
+2. **Load context, in parts, not whole files** (a spec can run to 100k tokens). In the active spec
+   under `.kiro/specs/{feature}/`, read in this order:
+   1. the state block at the top of `tasks.md` -- its branch, PR target, current test count, next
+      task, and anything still open with the owner;
+   2. the current task (the next unchecked one);
+   3. the design's invariants and correctness properties, always, whether or not the task cites
+      them: they are the must-never rules, and a task that forgets to cite one is how one breaks;
+   4. the requirement and design sections the task cites, found by searching for their IDs or
+      headings.
+   Read more when the task needs it. Review rounds are in the spec's `reviews.md`; read them only
+   when a task or the owner points there.
+3. **Find your place**: the next unchecked task in `tasks.md` is where to resume. When the spec
+   suits it, run `Rscript dev/check-spec.R` with each chunk (what it checks and cannot:
+   `dev/tooling.md`).
 4. **Continue work**: As you complete each task, check it off in `tasks.md` in the **same commit** as its code, and update the `dev/README.md` Active Specs status line. See "Workflow model — spec = phase" under Operational Discipline.
 
 **How to talk to the owner** (chat, checkpoints, design discussions): follow
@@ -358,7 +367,9 @@ in Kiro (native specs) and Copilot (read/maintain the same `.kiro/specs/` files)
    b. Create a feature branch off `dev`: `git checkout -b spec/{feature} dev`.
    c. The plan lives in the spec under `.kiro/specs/{feature}/`: `requirements.md` (goal +
       acceptance criteria), `design.md` (context, design, invariants, correctness
-      properties), `tasks.md` (the chunk breakdown + status). If the spec does not yet exist,
+      properties), `tasks.md` (the state block at the top, then the chunk breakdown + status),
+      `reviews.md` (review rounds: each finding, whether it was verified, the outcome, and where
+      the outcome differs from the review; never in `tasks.md`). If the spec does not yet exist,
       create it (requirements → design → tasks) — do NOT create a `dev/phase_*.md`. Flag any
       tasks that warrant model escalation (see Model Escalation below) at plan time, not
       mid-task. **Cite code by function name** (`.datom_check_schema_version()` in

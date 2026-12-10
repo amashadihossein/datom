@@ -5,10 +5,10 @@
 **Branch** `spec/modular-cleanup`, off `dev` at `44c5fd6`; one PR into `dev`, **merged with a merge
 commit** (design section 5). Tier 2, lighter process (requirements, decision 9).
 
-Requirements, design and task list approved by the owner on 2026-12-08. Tasks 1 and 2 done 2026-12-08.
+Requirements, design and task list approved by the owner on 2026-12-08. Tasks 1-3 done 2026-12-08.
 Reviews are in `reviews.md`, not here (R1.5).
 
-**Next task:** 3 (read a spec in parts; reviews in their own file).
+**Next task:** 4 (the twelve move commits).
 
 **Test count (the baseline every move keeps):** 7683 expectations, 0 failed, 0 skipped, after task 1
 (7671 before it).
@@ -134,7 +134,7 @@ sorting list and the IDE pattern check (task 5), the block purposes and how to r
     - Every "(Background: ...)" pointer names a heading that exists. `dev/history.md` now points
       at item 7 instead of the deleted README section.
 
-- [ ] **3. Read a spec in parts; reviews in their own file** (R1.4, R1.5; decision 8; design
+- [x] **3. Read a spec in parts; reviews in their own file** (R1.4, R1.5; decision 8; design
   section 6.3)
   - Quick start step 2 in `.github/copilot-instructions.md`, and the quick context in
     `dev/README.md`: the reading order of R1.4.
@@ -143,6 +143,14 @@ sorting list and the IDE pattern check (task 5), the block purposes and how to r
     `reviews.md`.
   - Acceptance: both quick starts give the same reading order; this spec has kept its reviews in
     `reviews.md` throughout (AC3).
+  - **Done 2026-12-08.** The Quick Start of `.github/copilot-instructions.md`, step 2, gives the
+    reading order of R1.4: state block, current task, the design's invariants and correctness
+    properties always, then the cited sections; `reviews.md` only when pointed there. Item 0c names
+    `reviews.md` and what a round records. **Differs from the plan**: there is one quick start, not
+    two, because task 2 removed the README's copy; the README's "Workflow model" now lists
+    `reviews.md` and points at the Quick Start for the reading order. The saved notes on Claude
+    Code reviews already said rounds go in `reviews.md` (updated when R1.5 was decided), so they
+    needed no edit. This spec has kept every review in `reviews.md`. Docs only.
 
 - [ ] **4. Move the functions** (R4; decisions 1, 4, 5; design section 5)
   - Twelve commits, in the order of design section 5's table, each by the seven steps listed there.
