@@ -1222,3 +1222,45 @@
     }
   })
 }
+
+#' Commits on This Branch the Remote Does Not Have
+#'
+#' The ahead half of `git2r::ahead_behind()`: element `[[1]]` is ahead, `[[2]]`
+#' is behind.
+#'
+#' **Does not fetch.** The comparison is against the cached remote-tracking ref,
+#' so a stale ref can only cause an unnecessary push -- and a push pulls first
+#' and is idempotent, so the cost of being wrong in that direction is a round
+#' trip. Fetching here would instead make a clean-tree call fail when offline.
+#'
+#' @param path Repository path.
+#' @return Integer count of unpushed commits, or `NA_integer_` when it cannot be
+#'   determined -- no upstream tracking ref yet, or the comparison failed.
+#'   `NA` means *cannot prove there is nothing to publish*, so callers push: that
+#'   is exactly the state of a branch that has never been pushed.
+#' @keywords internal
+.datom_git_ahead <- function(path) {
+  repo <- tryCatch(
+    git2r::repository(path),
+    error = function(e) {
+      cli::cli_abort("Not a git repository: {.path {path}}")
+    }
+  )
+
+  upstream <- tryCatch(
+    git2r::branch_get_upstream(git2r::repository_head(repo)),
+    error = function(e) NULL
+  )
+  if (is.null(upstream)) return(NA_integer_)
+
+  tryCatch(
+    {
+      ab <- git2r::ahead_behind(
+        git2r::revparse_single(repo, "HEAD"),
+        git2r::revparse_single(repo, upstream$name)
+      )
+      as.integer(ab[[1]])
+    },
+    error = function(e) NA_integer_
+  )
+}
