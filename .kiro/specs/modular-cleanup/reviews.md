@@ -31,3 +31,21 @@ owner's ok, and the owner then approved the requirements.
 |---|---|---|---|---|
 | 1 | R4.2's "records are identical" would fail on every move, and cannot see roxygen | Partly. A probe (`research/identical-probe.R`: two parses of one function at different files and lines, and one with a comment edited inside the body): `identical()` returns `TRUE` for the moved copy, because it ignores source references by default, and also `TRUE` for the edited comment. `serialize()` differs for the moved copy. The namespace holds three datom environments and three that R and devtools add | R4.2: record each function's code and source text, other values as they are, datom's environments by contents, and from parsing `R/` each definition with its roxygen and comments; equal except for moved definitions' files | The review said a plain `identical()` reports a moved function as changed; it does not. The real gap is the reverse (it misses an edited comment), which the review's fix closes anyway. Added: leave out the objects R and devtools add to a namespace |
 | 2 | R2.2 should also fail when the list names a file that no longer exists | Not needed | R2.2 | No |
+
+## Review of the design at `d71942e` (2026-12-08)
+
+By Claude Code, from `claudecode_office/inbox-kiro/2026-12-10-review-design/` (dated in UTC). It
+read the scripts rather than ran them (no R where it works), and checked the move table against the
+code: 57 moves, every function where the table says, `datom-package.R` the only file without a
+function, no help page shared between a moved and an unmoved function. Each point was verified at
+`d71942e` and taken with the owner one at a time.
+
+| # | Finding | Verified | Outcome | Differs from the review |
+|---|---|---|---|---|
+| 1 | The move order adds a wrong-way call at three moves | Yes: `research/move-order.R`, run commit by commit on the measured graph, shows the draft's moves 2, 4 and 7 each add one; the review's order (1, 3, 5, 6, 8, 9, 10, 2, 7, 11, 12, 4) adds none and ends at 0 | Section 5 renumbered in that order; the rule (a caller moves up before or with its callee) and the script are cited | No |
+| 2 | `.git-blame-ignore-revs` needs the move commits on `dev` unchanged; the README allows squash | Yes (`dev/README.md`, branch roles) | Section 5: this PR merges with a merge commit, as #161 did (owner) | No |
+| 3 | Two top-level `NULL`s would share a key in the source record | Yes: `datom-package.R` and `utils-validate.R`, each anchoring a help page | Section 4: non-assignments keyed by text plus the comment lines above | No |
+| 4 | `**/tests/**` also matches datom-py's Python tests | Yes: `../datom-py/tests` exists; datom-py has no `.R` files and no `testthat` folder | Section 6.2: `**/tests/testthat/**`, rather than the review's `datom/tests/testthat/**`, which depends on whether Kiro counts paths from the shared workspace or from `datom/`; the owner's IDE check covers a datom-py test | Pattern differs, for the reason given |
+| 5 | Section headers would be left over emptied sections | Partly: `research/orphan-headers.R` finds four (`conn.R`, `lineage.R`, `sync.R`, `utils-validate.R`); of the review's two, `read_write.R`'s "Read infrastructure" keeps one of its three functions, so it is not orphaned | Section 4 and 5: a header moves, unchanged, with its section; the move check compares loose comments across files and lists any that changed file (owner, option a) | Four headers, not two |
+| 6 | Calls inside cli or glue strings are invisible to `codetools` | Yes: 4, all in `store.R` calling `.datom_mask_secret()` in `store.R` | Section 3's list of calls the test cannot see | No |
+| 7 | The probe script is not in the commit; the file-order result is not in the design | Partly: `research/identical-probe.R` was added in `60e1dbd`, before the reviewed range | Section 5 gains the load-order result | The probe was already on the branch |

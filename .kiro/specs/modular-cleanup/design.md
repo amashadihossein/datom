@@ -1,10 +1,12 @@
 # Design -- modular cleanup and lean session context
 
-**Status**: draft, for the owner's review.
+**Status**: draft, for the owner's review. Reviewed by Claude Code at `d71942e`; its seven points
+were taken with the owner on 2026-12-08 (`reviews.md`): sections 3, 4, 5 and 6.2 changed.
 **Requirements**: `requirements.md`, approved 2026-12-08.
 **Research**: the scripts in `research/` measure today's call graph (`measure.R`), simulate the moves
-(`simulate-moves.R`), check load order (`file-order-check.R`) and probe R's comparison
-(`identical-probe.R`). Their results below are from `60e1dbd`.
+(`simulate-moves.R`), check the move order commit by commit (`move-order.R`), list section headers
+left over emptied sections (`orphan-headers.R`), check load order (`file-order-check.R`) and probe
+R's comparison (`identical-probe.R`). Their results below are from `60e1dbd` and `d71942e`.
 
 ## 1. Read first
 
@@ -83,8 +85,11 @@ commit that creates a file adds it, in its block, in the same commit (I4 fails o
 4. Maps both ends of each call to a block through `blocks.txt`.
 
 Calls `codetools` cannot see are not counted: a name built as a string (`do.call("f")`,
-`match.fun()`), and S3 dispatch through `UseMethod()`. Both are rare in datom, and a call the test
-cannot see cannot make it fail falsely.
+`match.fun()`); S3 dispatch through `UseMethod()`; and a call inside a cli or glue message string,
+which runs when the message is shown, such as
+`"GitHub PAT: {.val {(.datom_mask_secret(x$github_pat))}}"`. All are rare in datom (the last: 4 in
+`store.R` at `d71942e`, each calling a `store.R` function, so none hides a call between files), and
+a call the test cannot see cannot make it fail falsely.
 
 **What the test checks**, in order, each failure naming what it found:
 
@@ -133,23 +138,33 @@ count after task 1, not the 7671 recorded in the requirements.
 | Record | From | Holds |
 |---|---|---|
 | Namespace | `pkgload::load_all()` | for each function: its code with source references removed (`utils::removeSource()`, then `deparse()`) and its source text (`as.character(attr(f, "srcref"))`). For each other value: the value. For `.datom_session`, `.datom_cred_registry` and `.datom_cred_state`: their contents. Left out: `.__NAMESPACE__.`, `.__S3MethodsTable__.`, `.__DEVTOOLS__` |
-| Source | parsing `R/` | for each top-level expression: its text joined to the comment lines directly above it (no blank line between), and its file. An assignment is keyed by its name; any other expression by its text. Comment lines not directly above an expression are kept per file as that file's loose comments |
+| Source | parsing `R/` | for each top-level expression: its text joined to the comment lines directly above it (no blank line between), and its file. An assignment is keyed by its name; any other expression by its text together with the comment lines above it, so the two top-level `NULL`s that anchor help pages (in `datom-package.R` and `utils-validate.R`) stay distinct. Each block of comment lines not directly above an expression is a loose comment, recorded with its file |
 
 **What compare passes.**
 
 - Namespace records are equal.
 - Source records are equal, except that a definition's file may differ. The script prints every
   definition whose file changed: that list is what the commit moved.
-- Each file's loose comments are equal. So a section header left behind in the old file passes,
-  while one edited or dragged along fails.
+- The loose comments across all files are equal as a collection, each unchanged in text. One may
+  change file, and the script lists every one that did, as it lists moved definitions. This lets a
+  section header move, unchanged, with its section (owner, 2026-12-08); an edited or deleted one
+  fails.
 - No name is defined in more than one file (I2; 471 names today, none duplicated).
 
 Anything else fails, naming the difference. Blank lines between definitions are not compared, so
 where a moved function lands in its new file, and the blank lines around it, can be chosen freely.
 
 **Where moved functions go.** At the end of the destination file, in the order they had in their
-old file. A new file starts with the first moved definition; no header comment is added, because
-the block's card in the map describes it.
+old file. No new comment is written; the block's card in the map describes each file.
+
+**Section headers.** Some files divide their functions with headers like
+`# --- Shared manifest access ---`. When every function under a header moves, the header moves with
+them, unchanged, above them in the new file. At `d71942e` that is four headers
+(`research/orphan-headers.R`): `datom_conn S3 class` (`conn.R` to `conn-class.R`), `Parent
+constructor` (`lineage.R` to `lineage-commands.R`, with `datom_parent()`; one of its three functions
+goes to `utils-sha.R`), `Shared manifest access` (`sync.R` to `manifest.R`) and `S3 namespace safety`
+(`utils-validate.R` to `utils-sha.R`). A header that keeps some of its functions stays where it is
+(ten of them).
 
 ## 5. The moves
 
@@ -161,28 +176,37 @@ grouping moves together also leaves none.
 | # | Destination | From | Functions | Clears calls? |
 |---|---|---|---|---|
 | 1 | `utils-validate.R` | `member.R`, `utils-git.R` | `.datom_is_text_scalar`, `.datom_validate_tag_map`, `.datom_drop_empty_tags`, `.datom_check_repo_address`, `.datom_git_address_kind` | yes; the two tag helpers group with `.datom_is_text_scalar` |
-| 2 | `store.R` | `utils-path.R` | `.datom_store_constructor_snippet` | yes |
-| 3 | `utils-git.R` | `repo.R` | `.datom_git_ahead` | yes |
-| 4 | `utils-sha.R` | `lineage.R`, `utils-validate.R` | `.datom_parent_record`, `.datom_check_namespace_free` | yes |
-| 5 | `manifest.R` (new) | `sync.R`, `member.R`, `heal.R`, `validate.R` | `.datom_read_manifest`, `.datom_manifest_skeleton`, `.datom_manifest_summary`, `.datom_manifest_names_at`, `.datom_clone_artifact_names`, `.datom_notify_manifest_upgraded`, `.datom_declared_project`, `.datom_manifest_rows`, `.datom_artifacts_of_kind`, `.datom_declared_artifact_kind` | yes |
-| 6 | `conn-class.R` (new) | `conn.R` | `new_datom_conn`, `.datom_conn_for`, `.datom_require_gov`, `is_datom_conn`, `print.datom_conn` | yes; the last two group with the object |
-| 7 | `pull-push.R` (new) | `utils-git.R`, `forward-compat.R` | `.datom_git_pull`, `.datom_stop_pull_blocked`, `.datom_reset_floor_leftover`, `.datom_git_push` | yes |
-| 8 | `heal.R` | `read_write.R` | `.datom_push_metadata_s3` | yes |
-| 9 | `write-steps.R` (new) | `read_write.R`, `sync.R`, `forward-compat.R` | 20 functions: `.datom_commit_and_publish`, `.datom_store_data_file`, `.datom_read_metadata`, `.datom_write_metadata_local`, `.datom_resolve_version`, `.datom_resolve_document_sha`, `.datom_lookup_history_document_sha`, `.datom_lookup_history_object_sha`, `.datom_build_set_metadata`, `.datom_check_artifact_kind`, `.datom_check_project_field`, `.datom_sync_data_metadata`, `.datom_update_manifest_entry`, `.datom_repair_results`, `.datom_report_repair`, `.datom_repair_restore_payloads`, `.datom_restore_set_payload`, `.datom_stop_payload_restore_failed`, `.datom_check_write_entry`, `.datom_writer_floor_gate` | yes; 7 of them group with the rest |
-| 10 | `conn.R` | `utils-path.R`, `ref.R` | `.datom_render_readme`, `.datom_follow_ref_in_clone`, `.datom_resolve_data_location` | yes |
-| 11 | `read_write.R` | `utils-sha.R` | `.datom_sync_metadata` | yes |
-| 12 | `lineage-commands.R` (new) | `lineage.R`, `query.R` | `datom_parent`, `.datom_parents_from_set`, `datom_get_parents`, `datom_get_lineage` | yes; `datom_get_parents` groups with `datom_get_lineage` |
+| 2 | `utils-git.R` | `repo.R` | `.datom_git_ahead` | yes |
+| 3 | `manifest.R` (new) | `sync.R`, `member.R`, `heal.R`, `validate.R` | `.datom_read_manifest`, `.datom_manifest_skeleton`, `.datom_manifest_summary`, `.datom_manifest_names_at`, `.datom_clone_artifact_names`, `.datom_notify_manifest_upgraded`, `.datom_declared_project`, `.datom_manifest_rows`, `.datom_artifacts_of_kind`, `.datom_declared_artifact_kind` | yes |
+| 4 | `conn-class.R` (new) | `conn.R` | `new_datom_conn`, `.datom_conn_for`, `.datom_require_gov`, `is_datom_conn`, `print.datom_conn` | yes; the last two group with the object |
+| 5 | `heal.R` | `read_write.R` | `.datom_push_metadata_s3` | yes |
+| 6 | `write-steps.R` (new) | `read_write.R`, `sync.R`, `forward-compat.R` | 20 functions: `.datom_commit_and_publish`, `.datom_store_data_file`, `.datom_read_metadata`, `.datom_write_metadata_local`, `.datom_resolve_version`, `.datom_resolve_document_sha`, `.datom_lookup_history_document_sha`, `.datom_lookup_history_object_sha`, `.datom_build_set_metadata`, `.datom_check_artifact_kind`, `.datom_check_project_field`, `.datom_sync_data_metadata`, `.datom_update_manifest_entry`, `.datom_repair_results`, `.datom_report_repair`, `.datom_repair_restore_payloads`, `.datom_restore_set_payload`, `.datom_stop_payload_restore_failed`, `.datom_check_write_entry`, `.datom_writer_floor_gate` | yes; 7 of them group with the rest |
+| 7 | `conn.R` | `utils-path.R`, `ref.R` | `.datom_render_readme`, `.datom_follow_ref_in_clone`, `.datom_resolve_data_location` | yes |
+| 8 | `store.R` | `utils-path.R` | `.datom_store_constructor_snippet` | yes |
+| 9 | `pull-push.R` (new) | `utils-git.R`, `forward-compat.R` | `.datom_git_pull`, `.datom_stop_pull_blocked`, `.datom_reset_floor_leftover`, `.datom_git_push` | yes |
+| 10 | `read_write.R` | `utils-sha.R` | `.datom_sync_metadata` | yes |
+| 11 | `lineage-commands.R` (new) | `lineage.R`, `query.R` | `datom_parent`, `.datom_parents_from_set`, `datom_get_parents`, `datom_get_lineage` | yes; `datom_get_parents` groups with `datom_get_lineage` |
+| 12 | `utils-sha.R` | `lineage.R`, `utils-validate.R` | `.datom_parent_record`, `.datom_check_namespace_free` | yes |
 
 Not moved: `.datom_has_changes()` stays in `read_write.R` with `datom_write()`, its caller (the
 brief moved it only because its other caller, `.datom_sync_metadata()`, sat in a lower block; that
 function now moves up instead). The test stand-ins `interactive` and `readline` stay in `sync.R`
 (owner, 2026-12-08).
 
-**Order.** The numbering is an order in which every commit leaves the suite green and the allowed
-list valid: a move removes the allowed lines it clears and adds none, because the test fails on a
-new wrong-way call. If a move would add one (a function that becomes a wrong-way caller only once a
-neighbour has moved), the move is reordered, never allowed. The exact lines each move clears are
+**Order.** The numbering is an order in which no commit adds a wrong-way call, so each leaves the
+suite green: a move removes the allowed lines it clears and adds none, because the test fails on a
+new wrong-way call. The rule behind it: a caller moves up before, or with, the function it calls.
+`research/move-order.R` checks an order commit by commit on the measured graph; on this one the
+count falls from 69 to 0 with nothing added at any step. (The draft's first numbering added a
+wrong-way call at three moves; the review of `d71942e` found it.) If a later change to the plan
+makes a move add one, the move is reordered, never allowed. The exact lines each move clears are
 known only once the allowed list exists, so task 1 records them per move.
+
+**Load order.** Moving a function between files could change behaviour only if something that runs
+at load time read a name from another file. `research/file-order-check.R`, run at `60e1dbd`: 25
+top-level expressions run at load time besides function definitions (constants, environments, the
+two test stand-ins, and three expressions in `datom-package.R`), and none reads a name defined in
+another file. Task 1 records this result before the first move (R4.7, AC11).
 
 **Each move commit** (R4.3), message headed `Move only: <functions> to <file>`:
 
@@ -209,6 +233,10 @@ comment line naming each. The file goes into `.Rbuildignore`, since R CMD check 
 GitHub reads it for its blame view; local `git blame` reads it once
 `git config blame.ignoreRevsFile .git-blame-ignore-revs` is set, which `dev/tooling.md` notes.
 
+**This PR is merged with a merge commit** (owner, 2026-12-08), as #161 was. The file names the move
+commits by id, so they must reach `dev` unchanged: a squash would fold them into one commit that
+also holds the test and the docs, and a rebase would give them new ids. The PR description says so.
+
 ## 6. The docs track
 
 ### 6.1 Slimming `.github/copilot-instructions.md` (R1.2)
@@ -233,7 +261,7 @@ GitHub reads it for its blame view; local `git blame` reads it once
 | File | Holds | Loaded by the steering file | Pattern |
 |---|---|---|---|
 | `rules.md` | rules for any R code in datom | `notes-rules.md` | `**/*.R` |
-| `testing.md` | writing tests and probes | `notes-testing.md` | `**/tests/**` |
+| `testing.md` | writing tests and probes | `notes-testing.md` | `**/tests/testthat/**` (not `**/tests/**`, which would also match datom-py's Python tests) |
 | `<block>.md`, for each block that has notes | notes about one block | `notes-<block>.md` | that block's files, as a list |
 
 **`dev/engineering-notes.md` becomes the index**: one line per note, with its heading and the file
@@ -249,7 +277,8 @@ the one where missing it costs more, and the index names both.
 
 **Patterns.** Kiro accepts a list under `fileMatchPattern`. Task 4 checks the patterns actually
 match: whether `**/*.R` matches `R/heal.R` in this workspace, which holds two folders (`datom` and
-`datom-py`). The owner opens one file of each kind in the Kiro IDE and confirms which notes loaded.
+`datom-py`; datom-py has no `.R` files and no `testthat` folder). The owner opens an `R/` file, a
+datom test and a datom-py test in the Kiro IDE and confirms which notes loaded for each.
 
 The line check (6.1) runs on the split, against the old `dev/engineering-notes.md`.
 
