@@ -1773,3 +1773,62 @@
   .datom_note_pushed_unpublished(pushed)
   invisible(pushed)
 }
+
+#' Push Metadata Files to S3
+#'
+#' Uploads the version snapshot, then `version_history.json`, then
+#' `metadata.json` **last**. Called by the one publish path,
+#' [.datom_publish_artifacts()], after the commit and push; a table's data file
+#' is already stored by then, uploaded before any clone file changed. A failed
+#' upload names its key ([.datom_storage_write_json_at()]).
+#'
+#' **Why `metadata.json` last.** Change detection ([.datom_has_changes()]) reads
+#' the stored `metadata.json`, so its arrival is the mark that this step is
+#' done. A break before it leaves the previous version there, and a re-run of
+#' the same write sees the change and finishes the job. With `metadata.json`
+#' first, a break after it made the re-run report "no changes" and leave the
+#' history and snapshot behind for good.
+#'
+#' **The stored history carries one field the clone's copy cannot**, and this is
+#' the reason `commit_sha` exists as an argument here: the clone's
+#' `version_history.json` is inside the commit that would name it, so only a
+#' storage-bound copy can say which commit produced a version. The upload sends
+#' the clone's file wholesale, so without the merge below the field would survive
+#' on the newest version only -- the second write of an artifact would erase the
+#' first version's commit id.
+#'
+#' `commit_sha` is **derived, never authored**. It reaches this function as an
+#' argument only because the caller one layer up already holds the commit it just
+#' made; no exported verb accepts it, and every other entry's value is worked out
+#' from git. See `R/version-commit.R`.
+#'
+#' @param conn A `datom_conn` object.
+#' @param name Table name.
+#' @param metadata Named list for metadata.json.
+#' @param metadata_sha SHA of the metadata (the datom "version").
+#' @param commit_sha The commit that produced `metadata_sha`, or `NULL` from a
+#'   caller that made no commit.
+#' @return Invisible character vector of S3 keys written.
+#' @keywords internal
+.datom_push_metadata_s3 <- function(conn, name, metadata, metadata_sha,
+                                    commit_sha = NULL) {
+  # The clone's version_history.json, as committed.
+  history <- .datom_read_clone_json(conn$path, paste0(name, "/version_history.json")) %||%
+    list()
+
+  # In memory, on the way out. The tracked file stays exactly as committed.
+  history <- .datom_history_with_commit_shas(
+    conn, name, history, version = metadata_sha, commit_sha = commit_sha
+  )
+
+  s3_metadata_key <- .datom_artifact_meta_key(name, "metadata")
+  s3_history_key <- .datom_artifact_meta_key(name, "version_history")
+  s3_versioned_key <- .datom_artifact_snapshot_key(name, metadata_sha)
+
+  # metadata.json last: see the docstring.
+  .datom_storage_write_json_at(conn, s3_versioned_key, metadata)
+  .datom_storage_write_json_at(conn, s3_history_key, history)
+  .datom_storage_write_json_at(conn, s3_metadata_key, metadata)
+
+  invisible(c(s3_versioned_key, s3_history_key, s3_metadata_key))
+}

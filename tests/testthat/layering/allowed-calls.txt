@@ -18,7 +18,6 @@
 .datom_parents_from_set -> .datom_member_id
 .datom_parents_from_set -> .datom_set_members
 .datom_parents_from_set -> datom_find_member
-.datom_publish_documents -> .datom_push_metadata_s3
 .datom_reset_floor_leftover -> .datom_restore_files
 .datom_stop_pull_blocked -> .datom_stop_unfinished_work
 .datom_stop_pull_blocked -> .datom_uncommitted_items
