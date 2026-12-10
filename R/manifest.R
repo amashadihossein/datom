@@ -1,6 +1,5 @@
 # --- Shared manifest access ----------------------------------------------------
 
-
 #' The Artifacts Present in the Local Clone
 #'
 #' A top-level folder is a datom artifact when **the manifest names it** (as

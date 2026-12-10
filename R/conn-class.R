@@ -1,6 +1,5 @@
 # --- datom_conn S3 class -------------------------------------------------------
 
-
 #' Create a datom Connection Object
 #'
 #' Internal constructor for the `datom_conn` S3 class. Two modes:

@@ -665,7 +665,6 @@
 
 # --- S3 namespace safety -------------------------------------------------------
 
-
 #' Check Whether a Storage Namespace is Free
 #'
 #' Checks for the existence of `.metadata/manifest.json` in the target

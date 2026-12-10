@@ -1,6 +1,5 @@
 # --- Parent constructor --------------------------------------------------
 
-
 #' Name an Input for a Table You Are About to Write
 #'
 #' Use before [datom_write()] when the table you are writing was made from other
