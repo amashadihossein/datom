@@ -22,9 +22,6 @@
 .datom_stop_pull_blocked -> .datom_uncommitted_items
 .datom_stop_pull_blocked -> .datom_unfinished_files
 .datom_stop_pull_blocked -> .datom_unfinished_owners
-.datom_store_constructor_snippet -> .datom_store_backend
-.datom_store_constructor_snippet -> .datom_store_region
-.datom_store_constructor_snippet -> .datom_store_root
 .datom_sync_metadata -> .datom_has_changes
 .datom_sync_metadata -> .datom_heal
 .datom_sync_metadata -> .datom_heal_publish
