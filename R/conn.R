@@ -1315,3 +1315,231 @@ datom_get_conn <- function(path = NULL,
 
   conn
 }
+
+#' Render README.md from Template
+#'
+#' Reads the template from `inst/templates/README.md` and fills in
+#' project-specific values using `{{{ }}}` delimiters.
+#'
+#' @param project_name Project name string.
+#' @param backend Storage backend (`"s3"` or `"local"`).
+#' @param root Storage root (S3 bucket name or local directory path).
+#' @param prefix Storage prefix (can be NULL).
+#' @param region AWS region string (NULL for local backend).
+#' @param remote_url Git remote URL.
+#' @param gov Governance store component (e.g. from `datom_store_s3()`), or
+#'   `NULL` for a solo project with no governance attached. Determines whether
+#'   the rendered store snippets use `governance = NULL` or a gov-store
+#'   constructor.
+#'
+#' @return Character string — the rendered README content.
+#' @keywords internal
+.datom_render_readme <- function(project_name,
+                                backend = "s3",
+                                root,
+                                prefix,
+                                region = NULL,
+                                remote_url,
+                                gov = NULL,
+                                data = NULL) {
+  template_path <- system.file(
+    "templates", "README.md",
+    package = "datom",
+    mustWork = TRUE
+  )
+
+  template <- paste(readLines(template_path, warn = FALSE), collapse = "\n")
+
+  prefix_display <- if (is.null(prefix)) "*(none)*" else paste0("`", prefix, "`")
+  prefix_code <- if (is.null(prefix)) "NULL" else paste0('"', prefix, '"')
+  region_display <- region %||% "*(n/a)*"
+
+  # Store constructor snippet for README: from the data component when given,
+  # so a function-built store shows `credentials =` and an endpoint shows.
+  if (!is.null(data)) {
+    store_constructor <- .datom_store_constructor_snippet(data)
+  } else if (backend == "local") {
+    store_constructor <- paste0('datom_store_local("', root, '", ', prefix_code, ')')
+  } else {
+    store_constructor <- paste0(
+      'datom_store_s3("', root, '", ', prefix_code, ', "',
+      region_display, '", access_key = "...", secret_key = "...")'
+    )
+  }
+
+  # Governance constructor snippet: NULL for a solo project (gov-on-demand,
+  # not yet attached), or a constructor mirroring the attached gov component.
+  gov_constructor <- if (is.null(gov)) {
+    "NULL"
+  } else {
+    .datom_store_constructor_snippet(gov)
+  }
+
+  # A folder remote needs no token; passing Sys.getenv("GITHUB_PAT") would hand
+  # datom_store() an empty string when the variable is unset, which it refuses.
+  pat_line <- if (.datom_git_address_kind(remote_url) == "folder") {
+    "  # no github_pat: a folder remote needs no token"
+  } else {
+    '  github_pat    = Sys.getenv("GITHUB_PAT"),'
+  }
+
+  glue::glue(
+    template,
+    pat_line          = pat_line,
+    project_name      = project_name,
+    backend           = backend,
+    root              = root,
+    prefix_display    = prefix_display,
+    prefix_code       = prefix_code,
+    region            = region_display,
+    remote_url        = remote_url,
+    store_constructor = store_constructor,
+    gov_constructor   = gov_constructor,
+    created_at        = format(Sys.Date(), "%Y-%m-%d"),
+    datom_version     = as.character(utils::packageVersion("datom")),
+    .open  = "{{{",
+    .close = "}}}"
+  )
+}
+
+#' Resolve Data Location via Ref (Conn-Time Helper)
+#'
+#' Called during `datom_get_conn()` for both readers and developers when a
+#' governance store is given. Reads `ref.json`, the location every connection
+#' uses (R3.4, DD1), and returns it as a location record.
+#'
+#' **Where `ref.json` is read** (decision E): from governance storage first,
+#' for a developer as for a reader, the same source the write check reads, so
+#' a connection and a write cannot disagree because a developer's governance
+#' clone is behind (datom cannot update that clone). The clone is read only
+#' when storage cannot be, with a warning of its own; when neither can be
+#' read, the store's own location is used, with the older warning.
+#'
+#' **A developer's move detection compares `ref.json` with `project.yaml`**,
+#' not with the store (decision C): the store's own location is not used once
+#' `ref.json` is read, and a credentials-only store names none. On a
+#' difference the clone is pulled and the two compared again; if they still
+#' differ, this stops, naming every field that differs.
+#'
+#' **The caller decides whether governance is attached** (no `governance.json`
+#' in the clone means none): a developer's call passes a store whose
+#' `governance` is set only then, so a project with no governance never
+#' follows another governance's `ref.json`.
+#'
+#' @param store A `datom_store` object.
+#' @param role `"developer"` or `"reader"`.
+#' @param project_name Project name (required when governance is present).
+#' @param path Local repo path (developers only; NULL for readers).
+#' @param gov_local_path Absolute path to the local gov clone (developers
+#'   only; NULL for readers or when the clone does not yet exist).
+#' @return A location record from `ref.json`, or NULL when there is no
+#'   governance or `ref.json` could not be read (the store's location is then
+#'   used).
+#' @keywords internal
+.datom_resolve_data_location <- function(store, role, project_name = NULL,
+                                          path = NULL, gov_local_path = NULL) {
+  # No governance component -> skip ref resolution
+  if (is.null(store$governance)) return(NULL)
+
+  if (is.null(project_name) || !nzchar(project_name)) {
+    cli::cli_abort("{.arg project_name} is required when a governance store is configured.")
+  }
+
+  ref_location <- .datom_read_ref_location(store, project_name, gov_local_path)
+
+  if (is.null(ref_location)) {
+    # Credentials-only store has no fallback location; abort rather than
+    # silently proceeding with a NULL root.
+    if (is_datom_store_s3_creds(store$data)) {
+      cli::cli_abort(c(
+        "Cannot connect: {.fn datom_store_s3_creds} data store has no location.",
+        "x" = "ref.json could not be resolved for project {.val {project_name}}.",
+        "i" = "Ensure governance is reachable and the gov clone is up to date (e.g. {.code datomanager::gov_pull()})."
+      ))
+    }
+    return(NULL)
+  }
+
+  if (role == "developer" && !is.null(path)) {
+    .datom_follow_ref_in_clone(store, path, ref_location)
+  } else if (!is_datom_store_s3_creds(store$data) &&
+             !.datom_location_same(ref_location, .datom_location_record(store$data))) {
+    # Reader: the connection follows ref.json; say the store is out of date,
+    # naming every field that moved (a move of the region or endpoint alone
+    # leaves the bucket the same, so naming only the bucket said nothing).
+    diff <- .datom_location_diff(ref_location, .datom_location_record(store$data),
+                                 c("ref.json", "your store"))
+    cli::cli_warn(c(
+      "Data has been migrated to a new location.",
+      stats::setNames(diff, rep("i", length(diff))),
+      "i" = "Update your store config to stop this warning."
+    ))
+  }
+
+  ref_location
+}
+
+#' A Developer's Clone Follows `ref.json`
+#'
+#' Compares `ref.json` with the clone's `project.yaml` (decision C). When they
+#' differ the clone is pulled, since a proper move updates `project.yaml` too,
+#' and the two are compared again. A clone with no `storage.data` has nothing
+#' to compare.
+#'
+#' @param store A `datom_store` object (for the GitHub token).
+#' @param path The clone.
+#' @param ref_location The location `ref.json` gave.
+#' @return Invisibly `NULL`. Stops when the two still differ after the pull.
+#' @keywords internal
+.datom_follow_ref_in_clone <- function(store, path, ref_location) {
+  yaml_path <- fs::path(path, ".datom", "project.yaml")
+  recorded <- function() {
+    if (!fs::file_exists(yaml_path)) return(NULL)
+    cfg <- yaml::read_yaml(yaml_path)
+    # The pull below may replace this file, so the copy checked when the
+    # connection started is not necessarily the one read here. A
+    # `min_writer_version` the pull brings in needs nothing here: the write
+    # check reads it from this file on every write.
+    .datom_check_project_schema(cfg, source = yaml_path)
+    cfg$storage$data
+  }
+
+  before <- recorded()
+  if (is.null(before) || .datom_location_same(ref_location, before)) {
+    return(invisible(NULL))
+  }
+
+  cli::cli_alert_info("ref.json and project.yaml name different data locations -- pulling git to sync.")
+  tryCatch(
+    .datom_git_pull(path, pat = store$github_pat),
+    error = function(e) {
+      .datom_pass_credentials(e)
+      cli::cli_abort(c(
+        "Failed to auto-pull git after detecting migration.",
+        "i" = "ref.json points to {.val {ref_location$root}} but {.file project.yaml} names {.val {before$root %||% \"<none>\"}}.",
+        "i" = "Git pull error: {conditionMessage(e)}"
+      ), parent = e)
+    }
+  )
+
+  after <- recorded()
+  if (is.null(after) || .datom_location_same(ref_location, after)) {
+    return(invisible(NULL))
+  }
+  # Connecting warns rather than stops (R3.6, a deliberate loosening the owner
+  # accepted on 2026-11-11), so the developer can connect and approve the change:
+  # reads change nothing, and every write stops until the two agree.
+  diff <- .datom_location_diff(ref_location, after, c("ref.json", "project.yaml"))
+  cli::cli_warn(
+    c(
+      "ref.json and project.yaml name different data locations, even after git pull.",
+      stats::setNames(diff, rep("x", length(diff))),
+      "i" = "This connection uses ref.json's location; writes stop until \\
+             {.file project.yaml} agrees.",
+      "i" = "If the change is expected, approve it once with \\
+             {.code datom_repo_set_data_store(conn, <store for the new location>)}."
+    ),
+    class = "datom_location_disagrees_at_connect"
+  )
+  invisible(NULL)
+}
