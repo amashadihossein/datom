@@ -8,7 +8,7 @@ commit** (design section 5). Tier 2, lighter process (requirements, decision 9).
 Requirements, design and task list approved by the owner on 2026-12-08. Tasks 1-3 done 2026-12-08 and 2026-12-09 (commit dates), task 4 on 2026-12-09.
 Reviews are in `reviews.md`, not here (R1.5).
 
-**Next task:** 5 (split the engineering notes; the sorting list stops for the owner).
+**Next task:** 5, waiting on the owner's IDE check of which notes load; then 6 (the map).
 
 **Test count (the baseline every move keeps):** 7683 expectations, 0 failed, 0 skipped, after task 1
 (7671 before it).
@@ -184,6 +184,11 @@ sorting list and the IDE pattern check (task 5), the block purposes and how to r
     | 10 | `01f0310` | `read_write.R` | 1 | 10 |
     | 11 | `b9c8910` | `lineage-commands.R` (new) | 4 | 7 |
     | 12 | `7a0262b` | `utils-sha.R` | 2 | 0 |
+    | 13 | `0d513e0` | `repo.R` | 5 (`datom_init_repo`, `datom_clone` and three helpers only they use) | 0 |
+
+    Move 13 was added during task 5, after the review of the notes sorting list (owner,
+    2026-12-09; `reviews.md`), so block 12 holds init and clone as R2.1 describes. Same driver,
+    same checks, all passed; listed in `.git-blame-ignore-revs`.
 
     - Every move: the move check passed and listed exactly the planned functions (and headers);
       the allowed list shrank by exactly the number `research/per-move-cleared.txt` predicted and
@@ -211,6 +216,42 @@ sorting list and the IDE pattern check (task 5), the block purposes and how to r
     confirms which notes loaded for each.**
   - Acceptance: every line of the old file is in a new one; the index lists all 33 notes; the IDE
     check matched the plan (AC2).
+  - **Split done 2026-12-09; the IDE check is still open with the owner.** Sorting list
+    `research/notes-sorting-list.md` (`research/notes-sort.R`), reviewed by Claude Code and decided
+    with the owner (`reviews.md`); split by `research/split-notes.R`, which copies each note
+    verbatim from the committed file.
+    - **126 notes, not 33**: the 33 headed notes, 89 one-paragraph bullets and 4 workspace notes.
+      Each is in exactly one file, and the index lists all 126 (a note that fits two places is
+      also named under the second).
+    - **Files**: `dev/notes/` holds `rules.md`, `testing.md`, `docs.md`, `identity.md` and one file
+      per block with notes (storage, git, documents, governance, write protocol, connection,
+      lineage, sync, inspect, repo admin; foundation, tables and sets have none). Each has a
+      `.kiro/steering/notes-*.md` rule. `identity.md` covers part of two blocks (owner's
+      decision). `docs.md` is new against the design. Two notes went to
+      `dev/conventions-background.md`, one to `dev/releasing.md`, one to the top of the index; the
+      old file's header to `dev/history.md`.
+    - **`dev/engineering-notes.md` is the index** (12,335 characters), still loaded with any `.R`
+      file by the existing steering rule, so every citation of the form
+      `dev/engineering-notes.md, "<heading>"` still leads to the note.
+    - **Line check**: `dev/doc-move-check.R` on the old file: 1,282 lines removed, all found
+      elsewhere except the old `## Gotchas` heading. Every `(Background: ...)` pointer names an
+      existing heading, and every note heading cited outside the specs is in the index.
+    - **Measured** (characters loaded; before, all 145,703 loaded with any `.R` file):
+
+      | Editing | Loads | Characters |
+      |---|---|---|
+      | `R/utils-validate.R` | index, rules | 35,440 |
+      | `R/heal.R` | index, rules, write protocol | 54,507 |
+      | a test file | index, rules, testing | 65,531 |
+      | `R/utils-sha.R` | index, rules, documents, identity | 66,954 |
+
+    - **Pointers updated**: the instructions' "Engineering Notes" section, items 0c and 5a; the
+      README's map and "What goes where"; `.kiro/steering/conventions.md` and the index's steering
+      rule.
+    - **Open**: the owner's IDE check (design section 6.2): open an `R/` file, a datom test and a
+      datom-py test, and confirm which notes load for each. Seen so far from inside this session:
+      with the layering test helper and the moved `R/` files in context, the testing, storage and
+      git notes loaded.
 
 - [ ] **6. The map** (R5; design section 7)
   - Draft a one- or two-sentence purpose for each block. **Stop: the owner writes or approves

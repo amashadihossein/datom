@@ -68,7 +68,7 @@ if `.git` is a **directory**: the writing step, `devtools:::flag_release()`, beg
 record, and no "don't forget to tag this release" reminder either, since that message sits one line
 above the write. The upload itself is unaffected. This happened for **both 0.1.2 and 0.2.0** (both
 submitted from `../datom-cran-fix`), and both records were rewritten by hand. Other tools that
-misbehave in a worktree are listed in `dev/engineering-notes.md`.
+misbehave in a worktree are listed at the end of this file, "In a git worktree, `.git` is a file".
 
 ## Constraints
 
@@ -130,3 +130,24 @@ artifact has been consumed and the tag is the durable record.
 How the 0.1.2 record was rebuilt, for the next time one goes missing: from `main`'s head (verified
 unmoved and level with `origin/main`) and the built tarball's mtime in the R temp directory, then
 confirmed parseable by `usethis:::get_release_data()`.
+
+## In a git worktree, `.git` is a file
+
+Moved from `dev/engineering-notes.md` (modular-cleanup task 5).
+
+**In a git worktree, `.git` is a FILE, and three tools silently misbehave because of it.** Any
+tool that decides "is this a git repo?" with a *directory* test gets the wrong answer in a
+worktree, and none of the three says so. All bit during the 0.1.2 CRAN fix, worked from
+`../datom-cran-fix`:
+
+| Tool | What happens | Status |
+|---|---|---|
+| `R CMD build` | its built-in exclusion covers a `.git` *directory*, so the pointer file lands in the tarball as `datom/.git`, and `--as-cran` raises "hidden files ... most likely included in error" | fixed -- `^\.git$` added to `.Rbuildignore`, which covers any checkout shape |
+| `devtools::submit_cran()` | `devtools:::flag_release()` opens with `if (!uses_git(pkg$path)) return(invisible())` and `uses_git()` is `dir_exists(path(path, ".git"))`, so **no `CRAN-SUBMISSION` is written** -- and the "don't forget to tag this release" reminder, one line above the write, never prints either | not fixable here; **submit only from the primary clone** (`dev/releasing.md`, "Why the primary clone"); this bit again for 0.2.0 |
+| `.gitignore` for `CRAN-SUBMISSION` | the rule was added on `spec/datom-sets` only (`9600db0`), so on the 0.1.2-era `main` checkout the artifact was untracked **and unignored** | fixed -- the rule reached `main` with 0.2.0 |
+
+The common shape: a green run is not evidence, because each failure is a step that quietly did
+not happen. The submission itself is unaffected in every case -- only local bookkeeping is
+skipped, which is exactly why it goes unnoticed. Recovery for the middle one is mechanical:
+rebuild the record from `main`'s head (confirm it has not moved) plus the built tarball's mtime
+in the R temp directory, then check `usethis:::get_release_data()` parses it.

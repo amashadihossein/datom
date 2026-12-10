@@ -61,3 +61,17 @@ notes, folded in while writing `tasks.md` at the owner's request.
 |---|---|---|---|---|
 | 1 | Comparing loose comments as a set would let one of two identical comments be deleted | Yes: `# --- datom_store_s3: S3 component constructor ---` is the only loose comment in `R/` that appears twice, both in `store.R`; the first heads an empty section | Design section 4 counts repeats; M4's deletion removes one copy; the stray header is noted under "Not part of this spec" in `tasks.md` | No |
 | 2 | Say which move carries the "Parent constructor" header | Yes: its functions leave in moves 11 and 12 | Design section 5 and task 4: move 11, with `datom_parent()` | No |
+
+## Review of the notes sorting list at `1567e8d` (2026-12-09)
+
+By Claude Code, from `claudecode_office/inbox-kiro/2026-12-10-review-notes-sorting/` (dated in UTC).
+Each claim was checked against the files at `1567e8d`; the points were taken with the owner one at a
+time.
+
+| # | Finding | Verified | Outcome | Differs from the review |
+|---|---|---|---|---|
+| 1 | Four workspace notes are not about R code, so `rules.md` (loaded only with `.R` files) is the wrong home | Yes: item 5a and "cite code by function name" are in the always-loaded instructions; `dev/releasing.md` pointed at the notes for the worktree list | Long commit messages and line-number citations go to `dev/conventions-background.md` with pointers from 5a and 0c; the worktree note to `dev/releasing.md`, whose pointer now names its own section; "do not pin a branch head" to the top of the index (owner) | No |
+| 2 | The two identity notes (15.7 KB) would load for every foundation file | Yes: the cv1 note cites `hashable.R`, `hashable-set.R` and `utils-sha.R` | A notes file may cover part of a block: `dev/notes/identity.md`, loaded for those three files (owner, option a) | No |
+| 3 | Three notes break the list's own rule | Yes: `datom_clone()` in `conn.R`, `datom_pull()` in `sync.R`; the closure note is about R, not sets | `datom_pull()` to sync (also write protocol); the closure note to rules (also sets). The clone note stays in repo admin, because point 4's move put `datom_clone()` there | The clone note's block: the review's "connection" was right for the code as it was, and point 4 changed the code |
+| 4 | Block 12 is described as holding init and clone, but both are in `conn.R` | Yes; and nothing calls them, and they call only lower blocks | A 13th move: `datom_init_repo()`, `datom_clone()` and the three helpers only they use to `repo.R` (`0d513e0`, every check passed, suite 7683); the init notes follow to repo admin (owner, option b) | The review offered describing the block as it was, or a follow-up issue; the owner chose the move, which the tooling made cheap |
+| 5 | The size comparison leaves out the index | Yes | Measured after the split: the index is 12,335 characters, recorded with the totals in `tasks.md` | No |

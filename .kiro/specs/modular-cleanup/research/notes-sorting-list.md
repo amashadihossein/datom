@@ -13,35 +13,55 @@ other place a note fits; the index lists the note under both.
 
 | Destination | Notes | Size (characters) | Loads when |
 |---|---|---|---|
-| rules | 23 | 25,166 | any `.R` file |
+| index | 1 | 341 | any `.R` file (the index) |
+| background | 2 | 1,592 | never; read on demand (`dev/conventions-background.md`) |
+| releasing | 1 | 1,748 | never; read on demand (`dev/releasing.md`) |
+| rules | 20 | 22,844 | any `.R` file |
 | testing | 17 | 29,802 | a file under `tests/testthat/` |
 | docs | 4 | 3,701 | a vignette, `_pkgdown.yml` or `NEWS.md` |
-| foundation | 2 | 15,701 | one of the block's `R/` files |
+| identity | 2 | 15,701 | `hashable.R`, `hashable-set.R` or `utils-sha.R` |
+| foundation | 0 | 0 | one of the block's `R/` files |
 | storage | 16 | 9,610 | one of the block's `R/` files |
 | git | 13 | 12,198 | one of the block's `R/` files |
 | documents | 14 | 15,163 | one of the block's `R/` files |
 | governance | 13 | 5,865 | one of the block's `R/` files |
-| write protocol | 9 | 18,929 | one of the block's `R/` files |
-| connection | 5 | 1,828 | one of the block's `R/` files |
+| write protocol | 8 | 18,759 | one of the block's `R/` files |
+| connection | 3 | 1,229 | one of the block's `R/` files |
 | tables | 0 | 0 | one of the block's `R/` files |
-| sets | 1 | 1,359 | one of the block's `R/` files |
+| sets | 0 | 0 | one of the block's `R/` files |
 | lineage | 2 | 1,357 | one of the block's `R/` files |
-| sync | 1 | 546 | one of the block's `R/` files |
+| sync | 2 | 716 | one of the block's `R/` files |
 | inspect | 1 | 402 | one of the block's `R/` files |
-| repo admin | 5 | 2,045 | one of the block's `R/` files |
+| repo admin | 7 | 2,644 | one of the block's `R/` files |
 
 Today all 145,629 characters load whenever any `.R` file is open. After the split, editing `R/heal.R` loads `rules.md`, the write protocol notes and the index; editing a test loads `rules.md`, `testing.md` and the index. The `tables` block has no notes, so it gets no file.
 
-## rules (23)
+## index (1)
+
+| Line | Kind | Note | Also |
+|---|---|---|---|
+| 61 | workspace | Do not pin a branch head in this file |  |
+
+## background (2)
+
+| Line | Kind | Note | Also |
+|---|---|---|---|
+| 53 | workspace | Long commit messages: git commit -F <tempfile>, never a multi-line -m |  |
+| 1316 | headed | Line-number citations in a spec rot; cite by function name |  |
+
+## releasing (1)
+
+| Line | Kind | Note | Also |
+|---|---|---|---|
+| 66 | workspace | In a git worktree, .git is a FILE, and three tools silently misbehave because of it |  |
+
+## rules (20)
 
 | Line | Kind | Note | Also |
 |---|---|---|---|
 | 35 | workspace | R toolchain is available here |  |
-| 53 | workspace | Long commit messages: git commit -F <tempfile>, never a multi-line -m |  |
-| 61 | workspace | Do not pin a branch head in this file |  |
-| 66 | workspace | In a git worktree, .git is a FILE, and three tools silently misbehave because of it |  |
-| 85 | bullet | return() inside a tryCatch handler returns from the HANDLER, not the enclosing function -- |  |
-| 110 | bullet | R/ is sourced ALPHABETICALLY, so a namespace-level constant may not be built from values |  |
+| 85 | bullet | return() inside a tryCatch handler returns from the HANDLER, not the enclosing function -- and the code after the tryCatch still runs |  |
+| 110 | bullet | R/ is sourced ALPHABETICALLY, so a namespace-level constant may not be built from values defined in a file that sorts later |  |
 | 120 | bullet | A cli::cli_alert_warning() is a MESSAGE, not a condition of class warning | testing |
 | 124 | bullet | cli pluralization |  |
 | 128 | bullet | cli dot-literals |  |
@@ -52,13 +72,13 @@ Today all 145,629 characters load whenever any `.R` file is open. After the spli
 | 219 | bullet | A compatibility check must sit OUTSIDE any handler that softens read errors | documents |
 | 229 | bullet | {.datom_supported_schema} is cli markup, not a value |  |
 | 235 | bullet | Non-ASCII characters in R source and vignettes | docs |
-| 275 | bullet | The ASCII-only rule for R/ is currently aspirational, not enforced -- 22 pre-existing |  |
+| 275 | bullet | The ASCII-only rule for R/ is currently aspirational, not enforced -- 22 pre-existing non-ASCII characters live in 7 files |  |
 | 288 | bullet | In roxygen, a paragraph after the last @param belongs to that @param |  |
 | 588 | headed | Two ways a condition's class silently disappears on its way to a handler |  |
 | 696 | headed | A declared-but-unpopulated field has to be spelled list(x = NULL), not a conditional assign | documents |
 | 778 | headed | l[["missing"]] on a list is a subscript ERROR, not NULL |  |
+| 872 | headed | A closure leaks a connection only once the connection has been FORCED | sets |
 | 1013 | headed | "Not there" and "could not look" are different answers, and a tryCatch erases the difference |  |
-| 1316 | headed | Line-number citations in a spec rot; cite by function name |  |
 
 ## testing (17)
 
@@ -91,11 +111,11 @@ Today all 145,629 characters load whenever any `.R` file is open. After the spli
 | 237 | bullet | Deferred vignette suite lives in dev/vignettes-deferred/ |  |
 | 1256 | headed | Vignette output comes from running the vignette's own chunks, not a copy |  |
 
-## foundation (2)
+## identity (2)
 
 | Line | Kind | Note | Also |
 |---|---|---|---|
-| 296 | headed | datom-cv1 identity (issue #72, landed pre-0.1.0) | documents |
+| 296 | headed | datom-cv1 identity (issue #72, landed pre-0.1.0) |  |
 | 434 | headed | datom-sv1 set identity (issue #89, spec .kiro/specs/datom-sets/) |  |
 
 ## storage (16)
@@ -141,12 +161,12 @@ Today all 145,629 characters load whenever any `.R` file is open. After the spli
 
 | Line | Kind | Note | Also |
 |---|---|---|---|
-| 95 | bullet | A metadata field name that is CLASSIFIED but not yet WRITTEN is invisible to carry-forward, so |  |
+| 95 | bullet | A metadata field name that is CLASSIFIED but not yet WRITTEN is invisible to carry-forward, so classifying one early is not free |  |
 | 135 | bullet | metadata SHA uses JSON canonical form |  |
-| 136 | bullet | metadata SHA selects fields by ALLOWLIST, and the obligation runs the other way from what you |  |
+| 136 | bullet | metadata SHA selects fields by ALLOWLIST, and the obligation runs the other way from what you would guess |  |
 | 148 | bullet | The exclusion list is not the same idea as "volatile" |  |
 | 154 | bullet | Retiring a metadata field means: stop writing it, keep classifying it |  |
-| 166 | bullet | S3 namespace check swallows connectivity errors | connection |
+| 166 | bullet | S3 namespace check swallows connectivity errors | repo admin |
 | 213 | bullet | Namespace-check S3 client in datom_init_repo() needs session_token | storage |
 | 239 | bullet | conn$gov_backend is the 12th interface field (C6) |  |
 | 241 | bullet | datom_conn carries gov_root = NULL for no-gov projects |  |
@@ -174,12 +194,11 @@ Today all 145,629 characters load whenever any `.R` file is open. After the spli
 | 199 | bullet | .datom_gov_list_projects() is a pure read |  |
 | 238 | bullet | (historical) datom_attach_gov() backend-correct snapshot + gov-remote precondition |  |
 
-## write protocol (9)
+## write protocol (8)
 
 | Line | Kind | Note | Also |
 |---|---|---|---|
 | 163 | bullet | version_history dedup guard |  |
-| 164 | bullet | datom_pull() is git-only |  |
 | 188 | bullet | .datom_sync_data_metadata() is the data-only half of the old datom_sync_dispatch() |  |
 | 196 | bullet | .datom_git_push() accepts pull_first = TRUE (default) |  |
 | 201 | bullet | PAT plumbing: .datom_git_pull()/.datom_git_push() accept pat but callers must pass it |  |
@@ -188,21 +207,13 @@ Today all 145,629 characters load whenever any `.R` file is open. After the spli
 | 1395 | headed | Interrupted commands: the facts the recovery code relies on (#155) |  |
 | 1472 | headed | Interrupted commands: what a re-run does not finish, and where each case is covered |  |
 
-## connection (5)
+## connection (3)
 
 | Line | Kind | Note | Also |
 |---|---|---|---|
 | 179 | bullet | Migration detection is role-aware | governance |
-| 181 | bullet | datom_init_repo() validates before side effects |  |
 | 182 | bullet | project.yaml two-component structure |  |
-| 186 | bullet | datom_init_repo() is data-only (post-lift-out) |  |
 | 214 | bullet | Developer conn cross-check compares BOTH root and prefix |  |
-
-## sets (1)
-
-| Line | Kind | Note | Also |
-|---|---|---|---|
-| 872 | headed | A closure leaks a connection only once the connection has been FORCED |  |
 
 ## lineage (2)
 
@@ -211,11 +222,12 @@ Today all 145,629 characters load whenever any `.R` file is open. After the spli
 | 132 | bullet | Walker invariant for lineage traversal |  |
 | 133 | bullet | Lineage consistency is a composable recipe, not a dedicated function | tables |
 
-## sync (1)
+## sync (2)
 
 | Line | Kind | Note | Also |
 |---|---|---|---|
 | 131 | bullet | source_lineage self-entry bootstrap | lineage |
+| 164 | bullet | datom_pull() is git-only | write protocol |
 
 ## inspect (1)
 
@@ -223,11 +235,13 @@ Today all 145,629 characters load whenever any `.R` file is open. After the spli
 |---|---|---|---|
 | 130 | bullet | datom_history() returns full SHAs by default |  |
 
-## repo admin (5)
+## repo admin (7)
 
 | Line | Kind | Note | Also |
 |---|---|---|---|
 | 167 | bullet | git2r::clone() target path |  |
+| 181 | bullet | datom_init_repo() validates before side effects |  |
+| 186 | bullet | datom_init_repo() is data-only (post-lift-out) |  |
 | 187 | bullet | datom_repo_attach_governance() writes the data->gov pointer (C4) | governance |
 | 190 | bullet | datom_repo_delete() requires literal confirm |  |
 | 191 | bullet | datom_repo_delete() ownership boundary |  |

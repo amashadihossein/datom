@@ -130,3 +130,36 @@ From the README's old "Spec Completion Procedure".
 `dev/phase_*.md` files, if any are ever created, still must not survive past completion —
 migrate their content and remove them.)
 
+
+## Long commit messages
+
+The evidence behind Operational Discipline item 5a (long text in CLI calls goes in a temp file).
+Moved from `dev/engineering-notes.md` (modular-cleanup task 5).
+
+**Long commit messages: `git commit -F <tempfile>`, never a multi-line `-m`.** This is not a
+style preference, it silently corrupts history. Demonstrated at commit `1bef5bd`: a multi-line
+`-m` passed through this shell collapsed the entire message into a **742-character subject
+line with an empty body**. `git log --oneline` becomes unreadable and the reasoning is no
+longer separable from the summary. Write the message to a temp file and `git commit -F` it,
+then verify with `git log -1 --pretty=format:"%s"` -- a subject over ~72 chars means it
+collapsed.
+
+## Line-number citations in a spec rot
+
+The evidence behind "Cite code by function name" (Operational Discipline item 0c). Moved from
+`dev/engineering-notes.md` (modular-cleanup task 5).
+
+### Line-number citations in a spec rot; cite by function name
+
+Measured 2026-10-08, 18 days after the datom-sets spec closed: 207 of its 321 distinct `file:line`
+citations sat in a file edited above the cited line, so most now point at the wrong code.
+`dev/check-spec.R` could see only the 14 that happened to land on a blank line -- the rest land on
+real-but-unrelated lines and pass. Fixing the 14 would have turned the check green over ~190 wrong
+citations, and any later edit re-breaks them.
+
+So: **cite code by function name** in specs (`.datom_check_schema_version()` in
+`R/utils-validate.R`). A move within the file does not break it; a rename or removal does, and
+check 4b of `dev/check-spec.R` sees that. A closed spec's line citations are kept as history
+("this line, on that day") and reported as a note. Function names in `dev/check-spec.R`'s check 4b
+are gated only in **ticked tasks of an open spec**: a requirement may name a function not yet
+written, and a closed spec legitimately names functions later renamed.

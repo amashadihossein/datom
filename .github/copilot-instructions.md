@@ -295,10 +295,13 @@ For per-artifact metadata the four rules are **absolute**: additive only, foreve
 
 ## Engineering Notes (gotchas & pitfalls)
 
-Implementation gotchas, edge cases, and hard-won pitfalls live in **`dev/engineering-notes.md`**.
-**Read it before editing `R/`.** It is kept out of this core file so the always-loaded
-instructions stay small; it is the on-demand reference. When you discover a new gotcha, add it
-there (not here).
+Implementation gotchas, edge cases, and hard-won pitfalls live in **`dev/notes/`**, one file per
+kind: `rules.md` (any R code), `testing.md`, `docs.md`, `identity.md` (hashing), and one per block
+of `R/` that has notes. **`dev/engineering-notes.md` is the index**: every note, and the file it is
+in. **Read the index and the notes for what you are editing before editing `R/`.** In Kiro, a
+steering rule loads each file when matching files are open; elsewhere, open them by hand. When you
+discover a new gotcha, add it to the file for what it is about, with a line in the index (not
+here).
 
 ## Don'ts
 
@@ -374,7 +377,8 @@ in Kiro (native specs) and Copilot (read/maintain the same `.kiro/specs/` files)
       tasks that warrant model escalation (see Model Escalation below) at plan time, not
       mid-task. **Cite code by function name** (`.datom_check_schema_version()` in
       `R/utils-validate.R`), not by line number: every edit above a cited line moves it, and
-      `dev/check-spec.R` can follow a name but not a line.
+      `dev/check-spec.R` can follow a name but not a line. (Background: "Line-number
+      citations in a spec rot".)
    d. Register the spec as active in the `dev/README.md` Active Specs table.
    e. Work through tasks in order (1 task / small related group = 1 chunk = 1 commit).
       Updating status is part of completing each task: mark the task done in `tasks.md` in the
@@ -393,7 +397,7 @@ in Kiro (native specs) and Copilot (read/maintain the same `.kiro/specs/` files)
 3. **One logical change per commit**: Message format: `{feature}: brief description`. Don't bundle unrelated fixes. Squash related incremental commits before pushing if they tell a cleaner story as one. Scope chunks so this is the natural outcome — if a chunk's scope feels ambiguous before you start, that's a signal to split it.
 4. **Simplicity over cleverness**: If a change doesn't alter behavior, don't add it. When in doubt, do less. Actively resist complexity that exists only for marginally better UX or edge-case coverage.
 5. **E2E after spec completion**: Unit tests are necessary but not sufficient. Before marking a spec complete, run real end-to-end workflows via `dev/dev-sandbox.R` to catch integration bugs.
-5a. **Long text in CLI calls — always use a temp file, first try**: For `gh issue create --body`, `gh pr create --body`, `git commit -F`, or any CLI call that takes multi-line text: write the text to a temp file with `create_file` first, then pass `--body-file /tmp/filename.md` or `git commit -F /tmp/msg.md`. Never attempt the inline heredoc (`<< 'EOF'`) or `--body "..."` form first — shell quoting and terminal emulation always mangle them and risk duplicate side effects (e.g. duplicate issues). For short single-line messages (< 80 chars), inline `--message` / `-m` is fine.
+5a. **Long text in CLI calls — always use a temp file, first try** (Background: "Long commit messages".): For `gh issue create --body`, `gh pr create --body`, `git commit -F`, or any CLI call that takes multi-line text: write the text to a temp file with `create_file` first, then pass `--body-file /tmp/filename.md` or `git commit -F /tmp/msg.md`. Never attempt the inline heredoc (`<< 'EOF'`) or `--body "..."` form first — shell quoting and terminal emulation always mangle them and risk duplicate side effects (e.g. duplicate issues). For short single-line messages (< 80 chars), inline `--message` / `-m` is fine.
 5b. **Check in before implementing**: When the user asks a question (clarifying, exploratory, or directional), answer the question first. Do not implement anything until the user has confirmed the direction. The signal that implementation is wanted is explicit: "go ahead", "do it", "yes", or equivalent — not merely absence of objection.
 5d. **Mandatory chunk checkpoint (Tier 3)**: Tiers 0-2 stop once, at the PR, instead. After completing and committing a chunk, STOP. Post a one-paragraph summary of what shipped and any decisions made, then ask: "Ready to proceed to Chunk N: [name]?" Do not start the next chunk until the user replies with an explicit go-ahead. This applies even if the next chunk seems obvious or low-risk. Completing a chunk is not permission to start the next one.
 5e. **Approval signals are explicit, not contextual**: The following are NOT approval to proceed: silence, a question about the work just done, a comment about model behavior, a request to "queue" a model switch, or any message that does not directly address the next action. Explicit approval looks like: "go ahead", "yes", "do it", "proceed", "continue", or equivalent affirmatives directed at the next step.

@@ -46,3 +46,43 @@ mandatory", in `.github/copilot-instructions.md`). Specs persist under `.kiro/sp
 | Phase 3: Git Operations | 2026-02-14 | 47 | git2r wrappers: check, author, branch, commit, push (fetch+merge+push) |
 | Phase 2: S3 Operations | 2026-02-10 | 99 | S3 client, upload/download/exists, JSON read/write, redirect resolution |
 | Phase 1: Core Utilities | 2026-02-09 | 131 | SHA, paths, name validation, repo validation |
+
+## The engineering notes file before the split
+
+The header and workspace introduction of `dev/engineering-notes.md` as they stood before
+modular-cleanup task 5 split the notes into `dev/notes/`, kept verbatim:
+
+# datom Engineering Notes
+
+> **Purpose**: Implementation gotchas and pitfalls, extracted from
+> `.github/copilot-instructions.md` so the always-loaded instruction *core* stays small.
+> This is the on-demand reference — **consult it before editing `R/`**. New gotchas and
+> pitfalls go here, not in the core instructions.
+>
+> **How it loads**: Kiro pulls this in via a `fileMatch` steering rule when R files are in
+> context; Copilot users reference it from chat when working in `R/`. The core
+> `.github/copilot-instructions.md` links here prominently.
+>
+> **Maintenance**: living doc. Entries are vetted against the *current* code. Where a gotcha
+> concerns the governance write surface, the pending `gov-seam-liftout`
+> (`.kiro/specs/gov-seam-liftout/`) will relocate that surface to datomanager — those entries
+> stay accurate until that change lands.
+>
+> **Vet note for this extraction**: corrected one stale reference — the gov sub-connection
+> helper is now `.datom_conn_for(conn, "gov")`, not the former `.datom_gov_conn()`. Remaining
+> entries were carried over unchanged and remain valid against the current codebase; a deeper
+> line-by-line re-verification against source is a separate task.
+>
+> **gov-seam-liftout landed (2026-06-20).** The governance **write** surface (5 exports +
+> 9 `.datom_gov_*` write helpers) has been removed from datom and now lives in `datomanager`.
+> Entries below that concerned removed functions have been updated to the post-lift-out
+> reality. datom keeps all gov **reads** + the data-side helpers (`datom_repo_delete`,
+> `datom_repo_attach_governance`).
+
+## Workspace and workflow notes
+
+Standing facts about working in this repo. (The transient `datom-cv1` work-handoff section
+that used to sit here was removed at spec completion, 2026-07-26 -- its durable content is
+now in `dev/datom_specification.md`, `dev/datom_pathways.md`, the
+`.kiro/specs/datom-cv1-identity/` docs, and the Gotchas below.)
+

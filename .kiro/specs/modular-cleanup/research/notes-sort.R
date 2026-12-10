@@ -8,18 +8,18 @@ lines <- readLines("dev/engineering-notes.md")
 # value after "|" is the other place the index also names.
 sort <- c(
   # Workspace and workflow notes
-  "35" = "rules", "53" = "rules", "61" = "rules", "66" = "rules",
+  "35" = "rules", "53" = "background", "61" = "index", "66" = "releasing",
   # Unheaded bullets under "Gotchas"
   "85" = "rules", "95" = "documents", "110" = "rules", "120" = "rules|testing", "124" = "rules",
   "125" = "git", "126" = "git", "127" = "git", "128" = "rules", "129" = "rules",
   "130" = "inspect", "131" = "sync|lineage", "132" = "lineage", "133" = "lineage|tables",
   "134" = "git", "135" = "documents", "136" = "documents", "148" = "documents", "154" = "documents",
-  "163" = "write protocol", "164" = "write protocol", "165" = "governance",
-  "166" = "documents|connection", "167" = "repo admin", "168" = "storage", "169" = "storage",
+  "163" = "write protocol", "164" = "sync|write protocol", "165" = "governance",
+  "166" = "documents|repo admin", "167" = "repo admin", "168" = "storage", "169" = "storage",
   "170" = "storage", "171" = "storage", "172" = "storage", "173" = "storage", "174" = "storage",
   "175" = "storage", "176" = "storage", "177" = "governance", "178" = "governance",
-  "179" = "connection|governance", "180" = "storage", "181" = "connection", "182" = "connection",
-  "183" = "governance", "184" = "governance", "185" = "governance", "186" = "connection",
+  "179" = "connection|governance", "180" = "storage", "181" = "repo admin", "182" = "connection",
+  "183" = "governance", "184" = "governance", "185" = "governance", "186" = "repo admin",
   "187" = "repo admin|governance", "188" = "write protocol", "189" = "governance",
   "190" = "repo admin", "191" = "repo admin", "192" = "rules", "193" = "governance",
   "194" = "governance", "195" = "governance", "196" = "write protocol", "197" = "governance",
@@ -33,25 +33,34 @@ sort <- c(
   "242" = "testing", "244" = "documents|governance", "246" = "testing", "262" = "testing",
   "275" = "rules", "288" = "rules",
   # Headed notes
-  "296" = "foundation|documents", "434" = "foundation", "486" = "testing", "518" = "testing|rules",
+  "296" = "identity", "434" = "identity", "486" = "testing", "518" = "testing|rules",
   "547" = "documents|testing", "588" = "rules", "666" = "documents", "696" = "rules|documents",
   "749" = "storage|testing", "759" = "testing", "778" = "rules", "796" = "testing", "864" = "testing",
-  "872" = "sets", "891" = "git|testing", "956" = "git", "977" = "documents|write protocol",
+  "872" = "rules|sets", "891" = "git|testing", "956" = "git", "977" = "documents|write protocol",
   "1001" = "testing", "1013" = "rules", "1053" = "testing", "1091" = "testing", "1125" = "testing",
   "1177" = "testing", "1202" = "testing", "1227" = "testing", "1256" = "docs", "1284" = "testing",
-  "1316" = "rules", "1331" = "storage|connection", "1364" = "documents|write protocol",
+  "1316" = "background", "1331" = "storage|connection", "1364" = "documents|write protocol",
   "1386" = "testing", "1395" = "write protocol", "1472" = "write protocol"
 )
 
 title <- function(n) {
-  x <- lines[as.integer(n)]
+  i <- as.integer(n)
+  x <- lines[i]
+  # A bold title may run onto the next lines; join until it closes.
+  if (!startsWith(x, "### ")) {
+    k <- i
+    while (lengths(regmatches(x, gregexpr("\\*\\*", x))) < 2 && k < i + 3) {
+      k <- k + 1
+      x <- paste(x, trimws(lines[k]))
+    }
+  }
   x <- sub("^### ", "", x)
   x <- sub("^- \\*\\*", "", x)
   x <- sub("^\\*\\*", "", x)
   x <- sub("\\*\\*.*$", "", x)
   x <- gsub("`", "", x)
   x <- trimws(sub("[:.]+$", "", x))
-  if (nchar(x) > 95) paste0(substr(x, 1, 92), "...") else x
+  if (nchar(x) > 160) paste0(substr(x, 1, 157), "...") else x
 }
 
 # Check every note in the file is sorted once.
@@ -68,7 +77,7 @@ if (length(unsorted) || length(extra)) {
 
 dest <- sub("\\|.*$", "", sort)
 also <- ifelse(grepl("\\|", sort), sub("^.*\\|", "", sort), "")
-order_dest <- c("rules", "testing", "docs", "foundation", "storage", "git", "documents", "governance",
+order_dest <- c("index", "background", "releasing", "rules", "testing", "docs", "identity", "foundation", "storage", "git", "documents", "governance",
                 "write protocol", "connection", "tables", "sets", "lineage", "sync", "inspect",
                 "repo admin")
 stopifnot(all(dest %in% order_dest), all(also[nzchar(also)] %in% order_dest))
@@ -85,7 +94,7 @@ size <- vapply(names(sort), function(n) {
 }, numeric(1))
 sz <- tapply(size, factor(dest, levels = order_dest), sum)
 when <- c(rules = "any `.R` file", testing = "a file under `tests/testthat/`",
-          docs = "a vignette, `_pkgdown.yml` or `NEWS.md`")
+          docs = "a vignette, `_pkgdown.yml` or `NEWS.md`", index = "any `.R` file (the index)", background = "never; read on demand (`dev/conventions-background.md`)", releasing = "never; read on demand (`dev/releasing.md`)", identity = "`hashable.R`, `hashable-set.R` or `utils-sha.R`")
 loads <- function(d) if (d %in% names(when)) when[[d]] else "one of the block's `R/` files"
 out <- c(
   "# Sorting list: `dev/engineering-notes.md` (task 5, R1.3)",

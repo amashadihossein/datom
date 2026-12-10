@@ -32,3 +32,5 @@ b9c89102a974669a391dff224e1374eee01350ef
 7a0262bad7f80c7b107958ba8c7c18a1062eb31d
 # Blank lines only after the moved section headers
 5e7a35feb0c8363e3d36e795898a507899b7b648
+# Move 13: init and clone to R/repo.R (after the review of the notes sorting list)
+0d513e058d1b1f3a95dcf29dba027da0cedd27fa
