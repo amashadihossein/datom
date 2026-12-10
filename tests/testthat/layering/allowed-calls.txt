@@ -2,10 +2,3 @@
 # The layering test fails on a wrong-way call not listed here, and on a line
 # that is no longer a wrong-way call. Lines are only ever deleted.
 
-.datom_check_namespace_free -> .datom_backend_label
-.datom_check_namespace_free -> .datom_pass_credentials
-.datom_check_namespace_free -> .datom_storage_exists
-.datom_check_namespace_free -> .datom_storage_read_json
-.datom_parent_record -> .datom_declared_project
-.datom_parent_record -> .datom_pass_credentials
-.datom_parent_record -> .datom_storage_read_json

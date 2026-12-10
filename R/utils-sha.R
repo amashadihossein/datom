@@ -589,3 +589,191 @@
   if (!is.character(sha)) return(sha)
   ifelse(is.na(sha), NA_character_, substr(sha, 1L, n))
 }
+
+#' Resolve One Parent Record From Its Versioned Snapshot
+#'
+#' The body of [datom_parent()] for one table at one named version, shared by
+#' both of its routes so a parent declared by version and one declared from a
+#' set are read, checked and shaped by the same code.
+#'
+#' @param conn A `datom_conn` scoped to the parent's project.
+#' @param table Parent table name.
+#' @param version Parent version.
+#' @return One parent record.
+#' @keywords internal
+.datom_parent_record <- function(conn, table, version) {
+
+  .datom_validate_name(table)
+
+  if (!is.character(version) || length(version) != 1L ||
+      is.na(version) || !nzchar(version)) {
+    cli::cli_abort("{.arg version} must be a single non-empty string.")
+  }
+  # version is spliced into a storage key; reject path-traversal / non-hex.
+  .datom_validate_sha(version, arg = "version")
+
+  key <- .datom_artifact_snapshot_key(table, version)
+
+  snap <- tryCatch(
+    .datom_storage_read_json(conn, key),
+    error = function(e) {
+      .datom_pass_credentials(e)
+      cli::cli_abort(c(
+        paste0("Parent {.val {table}@{version}} not found in ",
+               "project {.val {conn$project_name}}."),
+        "i" = "Underlying error: {conditionMessage(e)}"
+      ))
+    }
+  )
+
+  # Refuse a snapshot written by a build whose format this one does not know,
+  # before reading anything out of it. Both fields taken below are durable: the
+  # `data_sha` becomes a storage address and the `source_lineage` is unioned
+  # into the lineage of whatever table declares this parent, so a half-understood
+  # document is copied forward rather than merely misread once.
+  #
+  # Deliberately OUTSIDE the handler above, which would otherwise reword the
+  # refusal as "parent not found". Same pairing as `datom_member()` and
+  # `.datom_rebuild_manifest_entry()`.
+  .datom_check_schema_version(snap, key)
+
+  data_sha <- snap$data_sha %||% ""
+  if (!is.character(data_sha) || length(data_sha) != 1L ||
+      is.na(data_sha) || !nzchar(data_sha)) {
+    cli::cli_abort(c(
+      paste0("Parent snapshot for {.val {table}@{version}} is ",
+             "missing {.field data_sha}."),
+      "i" = paste0("The snapshot at {.val {key}} in project ",
+                   "{.val {conn$project_name}} has no {.field data_sha}.")
+    ))
+  }
+
+  source_lineage <- snap$source_lineage %||% NULL
+
+  list(
+    # NOT `conn$project_name`. The same one-line defect a member had, and worse
+    # here: `parents` is part of the declaring table's identity, so an unverified
+    # label read off a reader connection would change a VERSION rather than only a
+    # citation. See `.datom_declared_project()`.
+    source         = .datom_declared_project(conn, snap, "parent"),
+    table          = table,
+    version        = version,
+    data_sha       = data_sha,
+    source_lineage = source_lineage
+  )
+}
+
+# --- S3 namespace safety -------------------------------------------------------
+
+
+#' Check Whether a Storage Namespace is Free
+#'
+#' Checks for the existence of `.metadata/manifest.json` in the target
+#' namespace. If found, the namespace is occupied by an existing datom project
+#' and this aborts with `datom_namespace_occupied`, naming the occupying project
+#' when it can be read.
+#'
+#' Checks for the object first (cheap) and only reads the manifest when the
+#' namespace is occupied, to extract the project name for the error message.
+#'
+#' **A store this connection cannot reach means *unknown*, and unknown fails
+#' closed.** It used to warn and continue, which was not a deferral of the check
+#' but a silent removal of it: `datom_init_repo()` went on to push the git repo and
+#' then aborted at the manifest upload, and the recovery it pointed at performs no
+#' occupancy check of any kind. So the tolerance never produced a working offline
+#' init -- storage is required to finish one -- and its only reachable effect was
+#' getting past this check, with the outcome being a manifest written over another
+#' project's. Refusing here instead names the real problem at the moment it is
+#' known, rather than surfacing later as an unrelated upload failure.
+#'
+#' There is no `.force` advice in that refusal, deliberately: `.force` skips this
+#' check but not the manifest upload, so it cannot rescue an init without storage
+#' either. Offering it would be advice that does not work.
+#'
+#' **The tolerated-failure detection lives here, around the one call that touches
+#' storage**, rather than in a handler wrapping this whole function -- which is
+#' what the caller used to do. That shape had two defects worth not
+#' reintroducing: it recognised the occupied refusal by **matching its message
+#' text**, so rewording the message would have quietly downgraded a refusal to a
+#' warning; and it swallowed anything it could not recognise, so any abort added to
+#' this function later would have been downgraded too, with nothing failing to say
+#' so.
+#'
+#' **The condition classes are what callers dispatch on** -- never the message.
+#'
+#' @param conn A `datom_conn` object (typically a temporary conn built by
+#'   `datom_init_repo()` before the repo is fully initialised).
+#' @param overridable Whether the caller honours `.force` as a way past an
+#'   occupied namespace. `TRUE` (the default) adds that route to the refusal's
+#'   recourse; `FALSE` says the override does not apply and why.
+#'
+#'   **It exists because this function cannot know its caller's policy, which is
+#'   the same reason the backend label is an argument's worth of work rather than
+#'   a constant.** A product repo is checked with no opt-out, so a static
+#'   "pass `.force = TRUE` to override" bullet sent exactly those users into a
+#'   flag that changes nothing -- a message routing somebody in a circle, which is
+#'   the failure this function's own backend-neutral wording was fixed for one
+#'   commit earlier.
+#' @return Invisible `TRUE` when the namespace is free. Aborts with class
+#'   `datom_namespace_occupied` when it is occupied, or
+#'   `datom_namespace_unverified` when the store could not be reached.
+#' @keywords internal
+.datom_check_namespace_free <- function(conn, overridable = TRUE) {
+  label <- .datom_backend_label(conn)
+
+  occupied <- tryCatch(
+    .datom_storage_exists(conn, ".metadata/manifest.json"),
+    error = function(e) {
+      .datom_pass_credentials(e)
+      cli::cli_abort(
+        c(
+          "Could not check whether the {label} namespace is already in use.",
+          "x" = conditionMessage(e),
+          "i" = "Refusing rather than assuming it is free: another project's \\
+                 manifest would be overwritten, and nothing downstream checks \\
+                 again.",
+          "i" = "Fix the cause (credentials, connectivity, permissions) and retry."
+        ),
+        class = "datom_namespace_unverified"
+      )
+    }
+  )
+
+  if (!occupied) return(invisible(TRUE))
+
+  # Namespace is occupied — try to read the project name for a helpful message
+
+  existing_project <- tryCatch({
+    manifest <- .datom_storage_read_json(conn, ".metadata/manifest.json")
+    manifest$project_name %||% "<unknown>"
+  }, error = function(e) {
+    .datom_pass_credentials(e)
+    "<unreadable>"
+  })
+
+  # Backend-neutral: an `s3://` scheme in front of a filesystem path, or advice to
+  # change a bucket the user does not have, is a confidently wrong message.
+  location <- paste0(
+    if (identical(conn$backend %||% "s3", "s3")) "s3://" else "",
+    conn$root, "/",
+    if (!is.null(conn$prefix)) paste0(gsub("/+$", "", conn$prefix), "/") else "",
+    "datom/"
+  )
+
+  cli::cli_abort(
+    c(
+      "{label} namespace is already occupied by project {.val {existing_project}}.",
+      "x" = "Location: {.val {location}}",
+      "i" = "Each datom project must use a unique namespace (location + prefix).",
+      "i" = if (isTRUE(overridable)) {
+        "Use a different {.arg prefix} or location, or pass \\
+         {.code .force = TRUE} to override."
+      } else {
+        "Use a different {.arg prefix} or location. There is no override here: \\
+         a whole namespace is what teardown and prefix-delete operate on, so \\
+         sharing one means deleting this project can delete the other's data."
+      }
+    ),
+    class = "datom_namespace_occupied"
+  )
+}
