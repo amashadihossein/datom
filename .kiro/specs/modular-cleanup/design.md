@@ -1,7 +1,8 @@
 # Design -- modular cleanup and lean session context
 
-**Status**: draft, for the owner's review. Reviewed by Claude Code at `d71942e`; its seven points
-were taken with the owner on 2026-12-08 (`reviews.md`): sections 3, 4, 5 and 6.2 changed.
+**Status**: **approved by the owner on 2026-12-08.** Reviewed by Claude Code at `d71942e`; its seven
+points were taken with the owner the same day (`reviews.md`): sections 3, 4, 5 and 6.2 changed. The
+move check's own probes (M1-M5, section 1) were added at approval, in place of a second review.
 **Requirements**: `requirements.md`, approved 2026-12-08.
 **Research**: the scripts in `research/` measure today's call graph (`measure.R`), simulate the moves
 (`simulate-moves.R`), check the move order commit by commit (`move-order.R`), list section headers
@@ -35,6 +36,18 @@ expected: `codetools` is already in `Suggests`); `.Rbuildignore`; and a new
 | P3 | a file holding functions is missing from the block list | delete one file's line from the block list |
 | P4 | the block list names a file holding no function | add a made-up file name |
 | P5 | some functions have no source file while others do | strip the source reference from one function before the check |
+
+The move check (section 4) is the main proof that a move changed nothing (R0.2), so it is shown to
+fail too, once each, in task 1, on a scratch copy of the repo (owner, 2026-12-08, in place of a
+second review of the design):
+
+| | The move check fails when ... | Probe |
+|---|---|---|
+| M1 | a comment inside a function's body is edited | R's `identical()` ignores this by default |
+| M2 | one line of a function's roxygen is edited | roxygen is not part of the loaded package |
+| M3 | a function is copied into a second file instead of moved | R would keep one of the two copies silently |
+| M4 | a section header is edited, and separately when one is deleted | loose comments may change file but not text |
+| M5 | a constant's value is changed | values other than functions are compared |
 
 ## 2. The block list
 
@@ -320,8 +333,8 @@ adds a call.
 
 `tasks.md` will hold these; listed here so the design can be judged against the order.
 
-1. The layering test, the block list, the allowed list (69 lines), `dev/move-check.R`; probes P1-P5;
-   the per-move lines each move clears. Coverage-tool check.
+1. The layering test, the block list, the allowed list (69 lines), `dev/move-check.R`; probes P1-P5
+   and M1-M5; the per-move lines each move clears; the load-order result. Coverage-tool check.
 2. Slim the instructions: cut list (owner stop), then the edit and the line check.
 3. Reading specs in parts, and `reviews.md` (docs).
 4. The moves, twelve commits in the order of section 5, then `.git-blame-ignore-revs`.
