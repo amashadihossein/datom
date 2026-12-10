@@ -9,7 +9,6 @@
 .datom_check_namespace_free -> .datom_pass_credentials
 .datom_check_namespace_free -> .datom_storage_exists
 .datom_check_namespace_free -> .datom_storage_read_json
-.datom_check_project_field -> .datom_is_text_scalar
 .datom_check_write_entry -> .datom_check_location_agrees
 .datom_check_write_entry -> .datom_clone_artifact_names
 .datom_check_write_entry -> .datom_read_manifest
@@ -22,15 +21,11 @@
 .datom_git_pull -> .datom_resolve_manifest_conflict
 .datom_git_pull -> .datom_stop_merge_conflict
 .datom_heal_publish -> .datom_git_ahead
-.datom_heal_publish -> .datom_is_text_scalar
-.datom_history_versions -> .datom_is_text_scalar
-.datom_history_with_commit_shas -> .datom_is_text_scalar
 .datom_parent_record -> .datom_declared_project
 .datom_parent_record -> .datom_pass_credentials
 .datom_parent_record -> .datom_storage_read_json
 .datom_parents_from_set -> .datom_member_id
 .datom_parents_from_set -> .datom_set_members
-.datom_parents_from_set -> .datom_validate_tag_map
 .datom_parents_from_set -> datom_find_member
 .datom_projects_resolve_input -> .datom_conn_for
 .datom_projects_resolve_input -> .datom_require_gov
@@ -41,7 +36,6 @@
 .datom_pushed_artifacts -> .datom_clone_artifact_names
 .datom_rebuild_manifest -> .datom_manifest_skeleton
 .datom_rebuild_manifest -> .datom_manifest_summary
-.datom_render_readme -> .datom_git_address_kind
 .datom_reset_floor_leftover -> .datom_restore_files
 .datom_resolve_manifest_conflict -> .datom_clone_artifact_names
 .datom_resolve_manifest_conflict -> .datom_manifest_summary
@@ -56,7 +50,6 @@
 .datom_store_constructor_snippet -> .datom_store_backend
 .datom_store_constructor_snippet -> .datom_store_region
 .datom_store_constructor_snippet -> .datom_store_root
-.datom_stored_commit_shas -> .datom_is_text_scalar
 .datom_stored_manifest -> .datom_read_manifest
 .datom_sync_metadata -> .datom_has_changes
 .datom_sync_metadata -> .datom_heal
@@ -65,9 +58,7 @@
 .datom_sync_metadata -> .datom_pull_before_write
 .datom_sync_metadata -> .datom_read_clone_json
 .datom_unfinished_files -> .datom_clone_artifact_names
-datom_init_repo -> .datom_is_text_scalar
 datom_init_repo -> .datom_manifest_skeleton
-datom_store -> .datom_check_repo_address
 datom_write -> .datom_sync_data_metadata
 datom_write -> .datom_update_manifest_entry
 datom_write_set -> .datom_update_manifest_entry

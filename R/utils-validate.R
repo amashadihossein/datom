@@ -507,3 +507,208 @@ NULL
 # vocabulary check -- one sequence rather than four doors, because they all have
 # to happen at the same moment: before any hashing, any local file write and any
 # commit.
+
+#' Is a Value a Single Non-Empty, Non-Missing String?
+#'
+#' The field test used by the member validator. Deliberately **stricter than
+#' `.datom_validate_parents()`'s equivalent**, which accepts `NA_character_`:
+#' that value is character, has length 1, and `nzchar(NA_character_)` is `TRUE`,
+#' so the obvious three-part test lets it through. A missing value in a member's
+#' `id` would be spliced into a storage key or written into a citable payload,
+#' so it is refused here.
+#'
+#' @param x Value to test.
+#' @return `TRUE` or `FALSE`.
+#' @keywords internal
+.datom_is_text_scalar <- function(x) {
+  is.character(x) && length(x) == 1L && !is.na(x) && nzchar(x)
+}
+
+#' Drop Tag Keys Whose Value Is Empty
+#'
+#' The one tidy rule this file owns: a key that points at nothing is removed,
+#' because a tag with no values is spelled by omitting the key. Note this is
+#' about a tag *value*, not about a member having no tags at all -- a member with
+#' no tags is the ordinary case and is simply accepted. Nothing is lost here --
+#' an empty value states no fact -- and leaving it in would be worse than
+#' cosmetic:
+#' a present key with an empty value hashes differently from an absent key, so
+#' the same fact would mint two different `data_sha` values.
+#'
+#' Covers both empty spellings R produces. `character(0)` is the documented one;
+#' `NULL` is what an absent value looks like when a tag map is composed
+#' programmatically (`list(domain = f())` where `f()` returned nothing), and it
+#' means exactly the same thing. Note the encoder still refuses a `NULL` value,
+#' and must: there it arrives from a parsed file rather than from a caller, so
+#' there is no caller intent to tidy toward.
+#'
+#' Full canonicalization -- sorting keys, sorting and deduplicating values,
+#' unboxing single values, ordering members -- is **not** done here. It belongs
+#' to the set write, so that canonical form has exactly one implementation.
+#'
+#' @param tags A named list, or `NULL`.
+#' @return `tags` with empty-valued keys removed; `NULL` unchanged. A
+#'   non-list is returned untouched, so the validator reports the type rather
+#'   than this function failing on it.
+#' @keywords internal
+.datom_drop_empty_tags <- function(tags) {
+  if (is.null(tags) || !is.list(tags) || length(tags) == 0L) return(tags)
+
+  empty <- vapply(tags, function(v) length(v) == 0L, logical(1L))
+  if (!any(empty)) return(tags)
+
+  tags[!empty]
+}
+
+#' Validate a Tag Map
+#'
+#' The tag grammar, in one place, shared by [datom_member()] (its `tags`
+#' argument), the member validator (each member's `tags`), and the set write
+#' (set-level `tags`). A tag map is a named list whose values are UTF-8 strings
+#' or arrays of them -- no numbers, booleans, `null`, or nesting.
+#'
+#' Per-value type checking delegates to `.datom_sv1_as_strings()`, the same
+#' coercion the hash encoder uses, rather than restating its rules. That is
+#' deliberate: two copies of "what counts as text here" would eventually
+#' disagree, and the encoder's messages already name the offending key and the
+#' allowed types. What this function adds on top is the **empty-label** refusal,
+#' which the encoder does not make -- there, `""` hashes as an ordinary label.
+#'
+#' An empty value is **not** refused, because it is a tidy case rather than an
+#' error: call [.datom_drop_empty_tags()] first, which every caller does.
+#'
+#' @param tags A named list, or `NULL` (no tags).
+#' @param what Label used in error messages, e.g. `"tags"` or
+#'   `"members[[2]]$tags"`.
+#' @param remedy Optional `cli` bullet appended to every abort.
+#' @return Invisibly `TRUE`.
+#' @keywords internal
+.datom_validate_tag_map <- function(tags, what = "tags", remedy = NULL) {
+  if (is.null(tags)) return(invisible(TRUE))
+
+  bullets <- function(...) {
+    msg <- c(...)
+    if (!is.null(remedy)) msg <- c(msg, "i" = remedy)
+    msg
+  }
+
+  if (!is.list(tags) || (length(tags) > 0L && is.null(names(tags)))) {
+    cli::cli_abort(bullets(
+      paste0("{.field {what}} must be a named list, not ",
+             "{.cls {class(tags)}}."),
+      "i" = "For example: {.code list(type = \"output\")}."
+    ))
+  }
+  if (length(tags) == 0L) return(invisible(TRUE))
+
+  keys <- names(tags)
+  if (any(is.na(keys)) || !all(nzchar(keys))) {
+    cli::cli_abort(bullets(
+      "Every key in {.field {what}} must be a non-empty name.",
+      "i" = "An unnamed or blank key has no meaning as a tag."
+    ))
+  }
+  if (anyDuplicated(keys) > 0L) {
+    dup <- unique(keys[duplicated(keys)])
+    cli::cli_abort(bullets(
+      "{.field {what}} has {length(dup)} duplicate key{?s}: {.val {dup}}.",
+      "i" = paste0("Give one key several labels instead, e.g. ",
+                   "{.code list(domain = c(\"safety\", \"efficacy\"))}.")
+    ))
+  }
+
+  for (k in keys) {
+    label <- paste0(what, "$", k)
+    vals <- .datom_sv1_as_strings(tags[[k]], label)
+    if (length(vals) > 0L && !all(nzchar(vals))) {
+      cli::cli_abort(bullets(
+        "{.field {label}} contains an empty label.",
+        "i" = paste0("A zero-length string is a label with no name -- almost ",
+                     "always an accident. To mean {.emph no value here}, omit ",
+                     "the key; to mean {.emph no tags at all}, omit tags.")
+      ))
+    }
+  }
+
+  invisible(TRUE)
+}
+
+#' Classify a Git Repo Address
+#'
+#' Sorts a data repo address into the kinds datom treats differently, using
+#' git's own rules for telling a path from a URL:
+#'
+#' - `"folder"`: a `file://` URL or a plain path -- relative, absolute, a
+#'   Windows drive path (`C:\...`, `C:/...`: a single letter before the colon
+#'   is a drive, as in git) or a UNC share (`\\server\share`, `//server/share`).
+#' - `"https"`: an `https://` URL.
+#' - `"ssh"`: an `ssh://` (or `git+ssh://`, `ssh+git://`) URL, or the scp-like
+#'   form `user@host:path` / `host:path`, which git reads as SSH whenever a
+#'   colon comes before the first slash.
+#' - `"other"`: any other `scheme://` URL (`http://`, `git://`, ...).
+#'
+#' Pure string work: no network and no file system, so a reader-only session
+#' (no git2r) can call it.
+#'
+#' @param url A single non-empty string.
+#' @return One of `"folder"`, `"https"`, `"ssh"`, `"other"`.
+#' @keywords internal
+.datom_git_address_kind <- function(url) {
+  if (grepl("^file://", url, ignore.case = TRUE)) return("folder")
+  if (grepl("^https://", url, ignore.case = TRUE)) return("https")
+  if (grepl("^(ssh|git\\+ssh|ssh\\+git)://", url, ignore.case = TRUE)) return("ssh")
+  if (grepl("^[A-Za-z][A-Za-z0-9+.-]*://", url)) return("other")
+  # Before the scp-like test: "C:\data" has a colon before any slash.
+  if (grepl("^[A-Za-z]:", url)) return("folder")
+  if (grepl("^\\\\\\\\|^//", url)) return("folder")
+  if (grepl("^[^/\\\\]+:", url)) return("ssh")
+  "folder"
+}
+
+#' Refuse a Repo Address datom Cannot Write Through
+#'
+#' The address half of the writer rule in [datom_store()]: a folder needs no
+#' credential, an `https://` address needs `github_pat`, and every other kind
+#' is refused. Runs before any token check, clone, write or push.
+#'
+#' SSH is refused with or without a token: pushing over SSH would use the keys
+#' of the user's SSH agent, which is datom finding a credential on its own.
+#' Support for an explicitly supplied SSH key belongs to pluggable git hosts,
+#' and lifting this refusal then breaks no caller.
+#'
+#' @param url The repo address, or `NULL`.
+#' @param pat The GitHub token, or `NULL`.
+#' @param arg Argument name used in messages.
+#' @return Invisible `TRUE`; aborts otherwise.
+#' @keywords internal
+.datom_check_repo_address <- function(url, pat, arg = "data_repo_url") {
+  if (is.null(url)) return(invisible(TRUE))
+
+  kind <- .datom_git_address_kind(url)
+
+  if (kind == "folder") return(invisible(TRUE))
+
+  if (kind == "https") {
+    if (!is.null(pat)) return(invisible(TRUE))
+    cli::cli_abort(c(
+      "{.arg {arg}} {.val {url}} is a web address, which needs {.arg github_pat}.",
+      "i" = "Pass {.arg github_pat} to write to it.",
+      "i" = "To write without a token, use a folder address instead: the path to a bare git repo.",
+      "i" = "To read only, leave {.arg {arg}} out."
+    ))
+  }
+
+  if (kind == "ssh") {
+    cli::cli_abort(c(
+      "SSH repo addresses are not supported yet: {.val {url}}.",
+      "i" = "Use an {.code https://} address with {.arg github_pat}, or a folder address.",
+      "i" = "datom does not push with your SSH agent's keys, because it never picks up a credential on its own."
+    ))
+  }
+
+  cli::cli_abort(c(
+    "{.arg {arg}} {.val {url}} is not an address datom can write to.",
+    "i" = "Use an {.code https://} address with {.arg github_pat}, or a folder address.",
+    "i" = "datom sends a token only over {.code https://}."
+  ))
+}
