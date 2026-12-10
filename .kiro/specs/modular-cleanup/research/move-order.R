@@ -29,13 +29,28 @@ args <- as.integer(commandArgs(trailingOnly = TRUE))
 if (!length(args)) args <- seq_along(design_order)
 f <- file_of
 ok <- TRUE
+cleared <- list()
+allowed_file <- "tests/testthat/layering/allowed-calls.txt"
+if (file.exists(allowed_file)) {
+  allowed <- trimws(readLines(allowed_file))
+  allowed <- allowed[nzchar(allowed) & !startsWith(allowed, "#")]
+  cat("the allowed list matches the measured wrong-way calls:", setequal(allowed, start), "\n")
+}
 for (i in args) {
   dest <- design_order[i]
   f[intersect(moves[[dest]], names(f))] <- dest
+  prev <- if (exists("now")) now else start
   now <- wrong_now(f)
   added <- setdiff(now, start)
+  cleared[[dest]] <- setdiff(prev, now)
   cat(sprintf("move %2d (%s): %d wrong-way calls left%s\n", i, dest, length(now),
               if (length(added)) paste0(", ADDS: ", paste(added, collapse = "; ")) else ""))
   if (length(added)) ok <- FALSE
 }
 cat(if (ok) "order OK: no move adds a wrong-way call\n" else "order FAILS\n")
+cat("\nAllowed lines each move clears:\n")
+for (i in args) {
+  dest <- design_order[i]
+  cat(sprintf("move %d, %s (%d):\n", i, dest, length(cleared[[dest]])))
+  if (length(cleared[[dest]])) cat(paste0("  ", cleared[[dest]]), sep = "\n")
+}

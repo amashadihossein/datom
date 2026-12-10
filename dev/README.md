@@ -105,7 +105,7 @@ Units of work are **Kiro specs** under `.kiro/specs/{feature}/` (see Workflow mo
 
 | Spec | Branch | Status |
 |---|---|---|
-| `modular-cleanup` | `spec/modular-cleanup` | Requirements and design approved 2026-12-08; task list drafted, awaiting the owner's approval. Previously: `s3-credential-function` completed 2026-12-07 (in `dev/history.md`), merged into `dev` 2026-12-08 ([#161](https://github.com/amashadihossein/datom/pull/161)). |
+| `modular-cleanup` | `spec/modular-cleanup` | Requirements, design and task list approved 2026-12-08; task 1 (layering test, move check) done 2026-12-08; next: task 2. Previously: `s3-credential-function` completed 2026-12-07 (in `dev/history.md`), merged into `dev` 2026-12-08 ([#161](https://github.com/amashadihossein/datom/pull/161)). |
 
 In the sibling repo `datom-py` (the Python reader, #129 part 2): 0.1.0 is on PyPI (released
 2026-10-20), with S3 as a preview. Its spec `s3-reader` still has three hardening tasks open

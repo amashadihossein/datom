@@ -5,15 +5,16 @@
 **Branch** `spec/modular-cleanup`, off `dev` at `44c5fd6`; one PR into `dev`, **merged with a merge
 commit** (design section 5). Tier 2, lighter process (requirements, decision 9).
 
-Requirements approved 2026-12-08; design approved 2026-12-08. **Task list drafted 2026-12-08, for the
-owner's approval.** Reviews are in `reviews.md`, not here (R1.5).
+Requirements, design and task list approved by the owner on 2026-12-08. Task 1 done 2026-12-08.
+Reviews are in `reviews.md`, not here (R1.5).
 
-**Next task:** 1, once the task list is approved.
+**Next task:** 2 (the instructions cut list, which stops for the owner).
 
-**Test count:** 7671 expectations, 0 failed, 0 skipped (at `90a1934`). Task 1 adds the layering test,
-and its count becomes the baseline every move must keep.
+**Test count (the baseline every move keeps):** 7683 expectations, 0 failed, 0 skipped, after task 1
+(7671 before it).
 
-**Allowed wrong-way calls:** 69 (measured, not yet a file). Reported at every checkpoint.
+**Allowed wrong-way calls:** 69 (`tests/testthat/layering/allowed-calls.txt`). Reported at every
+checkpoint.
 
 **Stops for the owner during the work** (decision 9): the instructions cut list (task 2), the notes
 sorting list and the IDE pattern check (task 5), the block purposes and how to recall the order
@@ -32,7 +33,7 @@ sorting list and the IDE pattern check (task 5), the block purposes and how to r
 
 ## Tasks
 
-- [ ] **1. The layering test and the move check** (R2.2, R3, R4.2, R4.7; design sections 1-4)
+- [x] **1. The layering test and the move check** (R2.2, R3, R4.2, R4.7; design sections 1-4)
   - `tests/testthat/layering/blocks.txt`: the 13 blocks in order, today's 36 files with functions
     (not `datom-package.R`, design section 2).
   - `tests/testthat/helper-layering.R`: reads the namespace, each function's file, its calls
@@ -59,6 +60,38 @@ sorting list and the IDE pattern check (task 5), the block purposes and how to r
   - Full suite: the new count becomes the baseline.
   - Acceptance: the layering test passes on the unmoved code; all ten probes went red and their
     controls stayed green; the allowed list's length and the baseline count are recorded here.
+  - **Done 2026-12-08.** Suite 7671 -> 7683 expectations, 0 failed, 0 skipped. Allowed list: 69
+    lines, the same 69 calls as `research/measure.R` found. 450 functions, 994 calls.
+    - **Probes** (`research/task1-probes.R`, each on a scratch copy; real tree checked untouched):
+      15 of 15 as expected. Layering test: control green; P1-P5 red, each with its own message
+      (P1 "wrong-way call .datom_validate_name -> .datom_read_manifest: [foundation] calls [sync]",
+      P2 "lists made_up -> also_made_up", P3 "hashable.R holds functions but is not in
+      blocks.txt", P4 "gone.R is in blocks.txt but holds no function", P5 "no source file for 1 of
+      451 functions"). Move check: no-edit control, a pure move of `.datom_git_ahead` (listed as
+      moved) and a header moved to another file (listed as a moved loose comment) all green; M1,
+      M2, M3, M4a (header edited), M4b (one of the two `datom_store_s3` headers deleted: "appeared
+      2 time(s), now 1") and M5 red.
+    - **First P1 probe tested nothing**: it planted the call under `if (FALSE)`, which `codetools`
+      skips because that code can never run. Re-planted under a condition that can run; design
+      section 3 lists the case. The probe harness also had to set `NOT_CRAN`, or `skip_on_cran()`
+      skipped the test and every probe looked green; it now counts a skipped run as "did not run".
+    - **Differences from the plan:** the refusals are also permanent unit tests on a made-up
+      three-file package (seven tests in `test-layering.R`, run everywhere, `codetools` not
+      needed), beside the one-off probes. `setup.R` swaps `.datom_s3_client` for a network guard
+      while tests run, so the test passes the real one to the helper (`originals =`); otherwise
+      `setup.R` shows up as a file with functions. The move check's first control failed on
+      `.datom_manifest_upgrade_steps`, a list of functions whose enclosing environment differs
+      between sessions; it now compares lists item by item.
+    - **Coverage tool:** the layering test passes under `covr::package_coverage()` with nothing
+      skipped, so it has no `skip_on_covr()`. Without `codetools` (the noSuggests job) the real
+      check skips; the made-up-package tests still run.
+    - **Load order** (R4.7, AC11): `research/file-order-check.R`: 25 top-level expressions run at
+      load time besides function definitions, and none reads a name defined in another file.
+    - **Per move**, the allowed lines each clears (`research/per-move-cleared.txt`, from
+      `research/move-order.R` against the real list): 1 `utils-validate.R` 9; 2 `utils-git.R` 2;
+      3 `manifest.R` 20; 4 `conn-class.R` 4; 5 `heal.R` 1; 6 `write-steps.R` 4; 7 `conn.R` 0 (it
+      clears nothing itself, but must precede moves 8 and 9); 8 `store.R` 3; 9 `pull-push.R` 10;
+      10 `read_write.R` 6; 11 `lineage-commands.R` 3; 12 `utils-sha.R` 7. Total 69, none added.
 
 - [ ] **2. Slim `.github/copilot-instructions.md`** (R1.2; decision 6; design section 6.1)
   - Write `research/instructions-cut-list.md`: one row per passage to move, with its section, its

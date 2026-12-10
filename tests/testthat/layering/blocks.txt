@@ -1,0 +1,71 @@
+# datom's blocks, bottom to top. A function may call functions in its own block
+# and in blocks listed earlier in this file, never in a block listed later.
+#
+# [name] starts a block; the files below it belong to it. Lines starting with >
+# straight after a block name hold its purpose. Blank lines and # lines are
+# ignored. Every R/ file that holds a function is listed exactly once; a file
+# with no function (datom-package.R) is not listed.
+#
+# Read by tests/testthat/test-layering.R and dev/map.R.
+
+[foundation]
+utils-validate.R
+utils-path.R
+hashable.R
+hashable-set.R
+manifest-upgrade.R
+lineage.R
+example-data.R
+
+[storage]
+utils-local.R
+credentials.R
+utils-s3.R
+utils-storage.R
+store.R
+storage.R
+
+[git]
+utils-git.R
+
+[documents]
+utils-sha.R
+version-commit.R
+forward-compat.R
+manifest-rebuild.R
+
+[governance]
+governance_json.R
+ref.R
+utils-gov.R
+projects.R
+
+[write protocol]
+heal.R
+
+[connection]
+conn.R
+
+[tables]
+read_write.R
+
+[sets]
+set.R
+set-draft.R
+set-edit.R
+set-members.R
+member.R
+sync-set.R
+
+[lineage]
+
+[sync]
+sync.R
+
+[inspect]
+validate.R
+query.R
+summary.R
+
+[repo admin]
+repo.R

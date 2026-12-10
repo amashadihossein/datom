@@ -100,7 +100,9 @@ commit that creates a file adds it, in its block, in the same commit (I4 fails o
 Calls `codetools` cannot see are not counted: a name built as a string (`do.call("f")`,
 `match.fun()`); S3 dispatch through `UseMethod()`; and a call inside a cli or glue message string,
 which runs when the message is shown, such as
-`"GitHub PAT: {.val {(.datom_mask_secret(x$github_pat))}}"`. All are rare in datom (the last: 4 in
+`"GitHub PAT: {.val {(.datom_mask_secret(x$github_pat))}}"`; and code under a literal
+`if (FALSE)`, which `codetools` skips because it can never run (found by task 1's first P1 probe,
+which planted its call there and so tested nothing). All are rare in datom (the last: 4 in
 `store.R` at `d71942e`, each calling a `store.R` function, so none hides a call between files), and
 a call the test cannot see cannot make it fail falsely.
 
