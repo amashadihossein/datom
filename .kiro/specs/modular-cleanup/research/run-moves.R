@@ -59,10 +59,16 @@ moves <- list(
        fns = c("datom_parent", ".datom_parents_from_set", "datom_get_parents", "datom_get_lineage")),
   list(dest = "utils-sha.R", block = NULL,
        headers = "# --- S3 namespace safety ----------------------------------------------------",
-       fns = c(".datom_parent_record", ".datom_check_namespace_free"))
+       fns = c(".datom_parent_record", ".datom_check_namespace_free")),
+  # Added after the review of the notes sorting list (owner, option b): init and
+  # clone join the other repo commands. Nothing calls them; they call only lower
+  # blocks, so no wrong-way call is cleared or added.
+  list(dest = "repo.R", block = NULL, headers = character(),
+       fns = c("datom_init_repo", ".datom_check_init_folder_free", ".datom_init_connect_cmd",
+               "datom_clone", ".datom_render_readme"))
 )
 
-expected_cleared <- c(9L, 2L, 20L, 4L, 1L, 4L, 0L, 3L, 10L, 6L, 3L, 7L)
+expected_cleared <- c(9L, 2L, 20L, 4L, 1L, 4L, 0L, 3L, 10L, 6L, 3L, 7L, 0L)
 
 say <- function(...) cat(..., "\n", sep = "")
 fail <- function(...) {
@@ -237,7 +243,7 @@ do_move <- function(k, m) {
     sprintf("Move only: %s to %s", if (length(m$fns) <= 3) paste(m$fns, collapse = ", ") else
       sprintf("%d functions", length(m$fns)), m$dest),
     "",
-    sprintf("modular-cleanup task 4, move %d of 12 (design section 5). No line inside a", k),
+    sprintf("modular-cleanup task 4, move %d of 13 (design section 5). No line inside a", k),
     "definition changes; each moves with the comments directly above it.",
     "",
     sprintf("From %s:", from),
