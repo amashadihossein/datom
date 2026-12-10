@@ -46,7 +46,7 @@ second review of the design):
 | M1 | a comment inside a function's body is edited | R's `identical()` ignores this by default |
 | M2 | one line of a function's roxygen is edited | roxygen is not part of the loaded package |
 | M3 | a function is copied into a second file instead of moved | R would keep one of the two copies silently |
-| M4 | a section header is edited, and separately when one is deleted | loose comments may change file but not text |
+| M4 | a section header is edited, and separately when one is deleted; the deletion removes one of the two copies of `# --- datom_store_s3: S3 component constructor ---` in `store.R` | loose comments may change file but not text, and are counted with repeats |
 | M5 | a constant's value is changed | values other than functions are compared |
 
 ## 2. The block list
@@ -158,8 +158,11 @@ count after task 1, not the 7671 recorded in the requirements.
 - Namespace records are equal.
 - Source records are equal, except that a definition's file may differ. The script prints every
   definition whose file changed: that list is what the commit moved.
-- The loose comments across all files are equal as a collection, each unchanged in text. One may
-  change file, and the script lists every one that did, as it lists moved definitions. This lets a
+- The loose comments across all files are equal as a collection counted with repeats (each text,
+  and how many times it appears), each unchanged in text. Counting matters: one loose comment,
+  `# --- datom_store_s3: S3 component constructor ---`, appears twice in `store.R`, and a plain set
+  would let one copy be deleted unseen. One may change file, and the script lists every one that
+  did, as it lists moved definitions. This lets a
   section header move, unchanged, with its section (owner, 2026-12-08); an edited or deleted one
   fails.
 - No name is defined in more than one file (I2; 471 names today, none duplicated).
@@ -174,8 +177,9 @@ old file. No new comment is written; the block's card in the map describes each 
 `# --- Shared manifest access ---`. When every function under a header moves, the header moves with
 them, unchanged, above them in the new file. At `d71942e` that is four headers
 (`research/orphan-headers.R`): `datom_conn S3 class` (`conn.R` to `conn-class.R`), `Parent
-constructor` (`lineage.R` to `lineage-commands.R`, with `datom_parent()`; one of its three functions
-goes to `utils-sha.R`), `Shared manifest access` (`sync.R` to `manifest.R`) and `S3 namespace safety`
+constructor` (`lineage.R` to `lineage-commands.R`, in move 11 with `datom_parent()`, the function it
+names, although its third function, `.datom_parent_record()`, leaves only in move 12, for
+`utils-sha.R`), `Shared manifest access` (`sync.R` to `manifest.R`) and `S3 namespace safety`
 (`utils-validate.R` to `utils-sha.R`). A header that keeps some of its functions stays where it is
 (ten of them).
 

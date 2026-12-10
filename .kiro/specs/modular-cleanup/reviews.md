@@ -49,3 +49,15 @@ function, no help page shared between a moved and an unmoved function. Each poin
 | 5 | Section headers would be left over emptied sections | Partly: `research/orphan-headers.R` finds four (`conn.R`, `lineage.R`, `sync.R`, `utils-validate.R`); of the review's two, `read_write.R`'s "Read infrastructure" keeps one of its three functions, so it is not orphaned | Section 4 and 5: a header moves, unchanged, with its section; the move check compares loose comments across files and lists any that changed file (owner, option a) | Four headers, not two |
 | 6 | Calls inside cli or glue strings are invisible to `codetools` | Yes: 4, all in `store.R` calling `.datom_mask_secret()` in `store.R` | Section 3's list of calls the test cannot see | No |
 | 7 | The probe script is not in the commit; the file-order result is not in the design | Partly: `research/identical-probe.R` was added in `60e1dbd`, before the reviewed range | Section 5 gains the load-order result | The probe was already on the branch |
+
+## Look at the approved design, `d71942e...b39ce02` (2026-12-08)
+
+By Claude Code, from `claudecode_office/inbox-kiro/2026-12-10-review-design-approved/`. Nothing
+blocking. It agreed with the two places the outcome differed from its earlier review (the probe was
+already on the branch; "Read infrastructure" is not orphaned) and with `**/tests/testthat/**`. Two
+notes, folded in while writing `tasks.md` at the owner's request.
+
+| # | Finding | Verified | Outcome | Differs from the review |
+|---|---|---|---|---|
+| 1 | Comparing loose comments as a set would let one of two identical comments be deleted | Yes: `# --- datom_store_s3: S3 component constructor ---` is the only loose comment in `R/` that appears twice, both in `store.R`; the first heads an empty section | Design section 4 counts repeats; M4's deletion removes one copy; the stray header is noted under "Not part of this spec" in `tasks.md` | No |
+| 2 | Say which move carries the "Parent constructor" header | Yes: its functions leave in moves 11 and 12 | Design section 5 and task 4: move 11, with `datom_parent()` | No |
