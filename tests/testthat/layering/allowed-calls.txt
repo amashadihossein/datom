@@ -12,9 +12,3 @@
 .datom_parents_from_set -> .datom_member_id
 .datom_parents_from_set -> .datom_set_members
 .datom_parents_from_set -> datom_find_member
-.datom_sync_metadata -> .datom_has_changes
-.datom_sync_metadata -> .datom_heal
-.datom_sync_metadata -> .datom_heal_publish
-.datom_sync_metadata -> .datom_publish_artifacts
-.datom_sync_metadata -> .datom_pull_before_write
-.datom_sync_metadata -> .datom_read_clone_json
