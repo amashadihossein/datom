@@ -4,7 +4,10 @@
 
 1. **Check active work**: Open `dev/README.md` → see the "Active Specs" table.
 2. **Load context**: Open the active spec under `.kiro/specs/{feature}/` — read `requirements.md`, `design.md`, and `tasks.md`.
-3. **Find your place**: In `tasks.md`, the next unchecked task is where to resume.
+3. **Find your place**: Read the state block at the top of `tasks.md` -- an active spec carries its
+   branch, its PR target, the current test count, the next task, and anything still open with the
+   owner there. Then find the next unchecked task. When the spec suits it, run
+   `Rscript dev/check-spec.R` with each chunk (what it checks and cannot: `dev/tooling.md`).
 4. **Continue work**: As you complete each task, check it off in `tasks.md` in the **same commit** as its code, and update the `dev/README.md` Active Specs status line. See "Workflow model — spec = phase" under Operational Discipline.
 
 **How to talk to the owner** (chat, checkpoints, design discussions): follow
@@ -18,22 +21,11 @@ datom is an R package for version-controlled data management. It stores tabular 
 
 **Core concept**: Tables abstracted as code in git; actual data in cloud storage (parquet format).
 
-**Git + GitHub for the data repo are mandatory, always; the governance layer is optional and on-demand** (amended Phase 18, 2026-05-02; supersedes the Phase-16 lock that required gov from day one). Every datom project requires a data git repo with a remote (today: GitHub) and a storage backend for parquet bytes. The governance layer -- portfolio register, dispatch routing, managed migration -- is adopted on-demand via `datom_attach_gov()`, typically when graduating to object storage or migrating data. Once attached, gov cannot be detached; `project.yaml`'s `storage.governance` block, once populated, is permanent. The companion governance package (`datomanager`) will eventually own the gov surface; the `# GOV_SEAM:` boundary already marks the lift-out. See `dev/datomanager_scope.md` for full scope. There is still no "local-only / no-remote" mode for the data repo: a `data_repo_url` is required. Single-user no-GitHub demos are explicitly rejected scope.
+**Git + GitHub for the data repo are mandatory, always; the governance layer is optional and on-demand.** Every datom project requires a data git repo with a remote (today: GitHub) and a storage backend for parquet bytes. The governance layer -- portfolio register, dispatch routing, managed migration -- is adopted on-demand via `datom_attach_gov()`, typically when graduating to object storage or migrating data. Once attached, gov cannot be detached; `project.yaml`'s `storage.governance` block, once populated, is permanent. The companion governance package (`datomanager`) will eventually own the gov surface; the `# GOV_SEAM:` boundary already marks the lift-out. See `dev/datomanager_scope.md` for full scope. There is still no "local-only / no-remote" mode for the data repo: a `data_repo_url` is required. Single-user no-GitHub demos are explicitly rejected scope.
 
 ## Documentation Hierarchy
 
-```
-.github/copilot-instructions.md  ← You are here (coding conventions, quick start)
-         ↓
-dev/README.md                    ← Development hub (navigation, spec status)
-         ↓
-dev/datom_specification.md        ← Design spec (authoritative reference)
-dev/datom_pathways.md             ← Canonical routes across metadata/gov/storage/access
-dev/daapr_architecture.md        ← Ecosystem context
-dev/engineering-notes.md         ← Gotchas & pitfalls (read before editing R/)
-         ↓
-.kiro/specs/{feature}/           ← Active work (spec: requirements / design / tasks)
-```
+The map of the dev docs is in `dev/README.md`, "Documentation Hierarchy".
 
 **Navigation rules**:
 - Start here for conventions → go to `dev/README.md` for current work
@@ -43,7 +35,7 @@ dev/engineering-notes.md         ← Gotchas & pitfalls (read before editing R/)
 
 ## Working beside datom-py (one workspace, two repos)
 
-Added 2026-10-17. The Python reader, `amashadihossein/datom-py`, is a sibling clone (`../datom-py`)
+The Python reader, `amashadihossein/datom-py`, is a sibling clone (`../datom-py`)
 opened in the same editor workspace, so its code is in view when it helps. The two repos stay
 separate:
 
@@ -152,35 +144,31 @@ datom receives secrets explicitly at runtime; it never discovers, persists, or t
 
 ## Schema Evolution and Forward Compatibility
 
-Added 2026-08-23, from the datom-sets spec. The goal this serves: **code that worked once keeps
-working.** A pinned analysis should not stop reading a repo because someone else upgraded datom.
+The goal this serves: **code that worked once keeps working.** A pinned analysis should not stop
+reading a repo because someone else upgraded datom. (Background for this section, by heading:
+`dev/conventions-background.md`, "Schema evolution".)
 
-**Forward compatibility is a writer-side problem.** A new build can always read old files, because
-it knows both shapes. An old build can only read new files if the writer left it something it
-already understands. Nothing can be retrofitted into a package that is already installed and locked
-in an `renv.lock`, so a "converter for old readers" is not buildable -- the converter would have to
-ship inside the build that predates the change.
+**Forward compatibility is a writer-side problem.** Nothing can be retrofitted into a build already
+installed, so a "converter for old readers" is not buildable. (Background: "Why forward
+compatibility is a writer-side problem".)
 
 **Reader compatibility and writer compatibility are separate guarantees.** Only the reader one
-survives an addition. An older **reader** never asks for a key it does not know, so an added field is
-invisible to it. An older **writer** recomputes identity before writing, so any added field makes it
-disagree with the recorded version -- which is why datom **refuses** such a writer outright (see "The
-writer refusals" below). Do not reason from "additive changes are free" without saying free *for
-whom*.
+survives an addition; datom **refuses** an older writer outright (see "The writer refusals" below).
+Do not reason from "additive changes are free" without saying free *for whom*. (Background: "Reader
+and writer guarantees".)
 
 ### The four rules, in decreasing order of what they buy
 
 1. **Additive only, by default.** Add fields; never rename, move, or remove one. This keeps **readers**
    working, which is the guarantee that can be kept. It does **not** keep older writers working -- a
    release that adds any field to a datom-owned document forces a fleet-wide writer upgrade, cosmetic
-   additions included. Accepted deliberately: writes are infrequent and done by few people, and a
-   false refusal costs one person an install while a miss costs corrupted data.
+   additions included. Accepted deliberately. (Background: "Why additive-only forces a writer
+   upgrade".)
 2. **A field's name and meaning are fixed forever.** Never repurpose. Renaming is the loud version
    of the same violation.
 3. **If a break is genuinely unavoidable, dual-write** the old shape alongside the new for a
-   declared window. This is the only mechanism that helps builds **already released**, because it
-   asks nothing of them. The danger is a **stale** legacy copy, not a leftover one -- an old reader
-   consuming an out-of-date file looks like it worked. So: repo-level policy rather than a per-call
+   declared window. The danger is a **stale** legacy copy, not a leftover one. (Background: "Why
+   dual-write, and its danger".) So: repo-level policy rather than a per-call
    argument, removal as a verb that deletes the copies in the same operation, and the sunset
    recorded inside the legacy file.
 4. **`schema_version` is the alarm, not the mechanism.** It exists for when rules 1-3 could not be
@@ -197,8 +185,8 @@ Two separate decisions, routinely confused:
   a different parent, removing one, changing what one means or its type, restructuring a container.
   **Not** breaking: adding a field.
 
-Incrementing on an additive change refuses a reader that could have read the file perfectly well.
 The call is made at design time, alongside model-escalation flags -- not at implementation time.
+(Background: "Why increment only on a break".)
 
 **Classify by effect on a reader, not by the shape of the edit.** A content-bearing addition is
 reader-safe and writer-breaking: the number must not move, and the writer-side stop comes from the
@@ -208,8 +196,7 @@ vocabulary check instead.
 the file actually has. What differs is the reader's response, because only one file is rebuildable:
 a too-new **manifest** makes a reader warn and rebuild; a too-new **per-artifact metadata** document
 makes a reader refuse. Writers refuse in both cases. Do not "simplify" this by freezing the manifest's
-number -- a frozen number cannot distinguish a truncated manifest from a future-shaped one, since both
-present with the expected key missing.
+number. (Background: "Why the manifest's number is not frozen".)
 
 ### The writer refusals
 
@@ -227,18 +214,14 @@ whichever you name.
 
 **The vocabulary check**: before writing, a build inspects the top-level keys of each datom-owned
 document and refuses if it meets one it cannot classify -- neither in its identity list nor on its
-documented excluded list. Evidence-based, so no configuration and no network. `custom` is opaque and
-classified as a whole. Chosen over a declared floor as the primary mechanism because **it cannot be
-forgotten**: a floor protects a repo only if somebody remembers to raise it.
+documented excluded list. `custom` is opaque and classified as a whole. It is the primary mechanism
+because **it cannot be forgotten**. (Background: "Why the vocabulary check is primary".)
 
 **The vocabulary list is append-only, and this is the discipline the rest depends on.** Never stop
 recognising a name that has ever existed, including names you no longer write; retire by marking, never
-by deleting. A build that forgets a name meets an *older* file, fails to classify a key it should know,
-and refuses it -- blocking the **upgrade** direction, the one direction that must always work.
+by deleting. (Background: "Why the vocabulary list is append-only".)
 
-**Do not add directional logic to it.** A newer build's vocabulary is a superset of every older one's,
-so the check cannot fire on the upgrade path. A guard for that case would be dead code protecting an
-unreachable state.
+**Do not add directional logic to it.** (Background: "Why no directional logic".)
 
 **All write-side refusals bind from 0.2.0 forward only.** 0.1.0 to 0.1.2 have no schema check, no
 vocabulary check and no floor read, and none can be added to a released build. When describing these refusals,
@@ -264,37 +247,24 @@ For per-artifact metadata the four rules are **absolute**: additive only, foreve
 
 ### Pitfalls worth knowing before you touch either file
 
-<!-- Deliberately not counted in the heading. It read "Two pitfalls" while carrying three, which is
-     the same restate-a-count defect these documents keep finding elsewhere. Derive the list. -->
-
-
-- **Identity hashing must select fields by allowlist, never by exclusion.** Hashing
-  everything-except-a-list means a build that has never heard of a field folds it into the hash and
-  reports a change on content that did not move. An allowlist fails the **opposite** way, and it is
-  the more dangerous way if untested: it silently *excludes* a new field, so identity quietly stops
-  responding to real content. Whenever you add a field to a metadata builder, classify it -- in the
-  hash list or on the documented excluded list -- and there is a test that fails if you do not.
-- **Classify a field WHEN you start writing it, never earlier.** Classifying a name ahead of the code
-  that produces it looks like tidy preparation and quietly costs the field its protection: the
-  carry-forward rule below rescues only names a build cannot place, so a name that is already on a
-  list is invisible to it. A document arriving from a newer datom with that field on it therefore
-  loses it on rewrite -- silently, if the field is on the not-identity list, because no version moves
-  to signal the loss. If you must classify early, say why at the site and add the name to the
-  exception list in the classification test, which is what forces the decision into the open.
+- **Identity hashing must select fields by allowlist, never by exclusion.** Whenever you add a field
+  to a metadata builder, classify it -- in the hash list or on the documented excluded list -- and
+  there is a test that fails if you do not. (Background: "Why identity hashing uses an
+  allowlist".)
+- **Classify a field WHEN you start writing it, never earlier.** If you must classify early, say why
+  at the site and add the name to the exception list in the classification test, which is what
+  forces the decision into the open. (Background: "Why classify a field only when it is
+  written".)
 - **A field added to any datom-owned document is never destroyed by a build that does not understand
   it.** Preserve unrecognised top-level keys rather than rebuilding the document from scratch, at
   **four** levels: per-artifact metadata, manifest entries, manifest top level, and version-history
-  entries. The reason is information loss, not version churn -- churn settles either way. Two of the
-  four need no code, because those documents are read-edited-written rather than rebuilt; they are
-  tested anyway, since a refactor to rebuilding removes the guarantee without failing anything else.
+  entries. (Background: "Why unknown fields are preserved".)
 - **A silent repair is a silent degradation.** If a read path recovers from an unreadable document
   -- by rebuilding a derived file, for instance -- it must say so and point at the upgrade. A
   recovery nobody is told about becomes a permanent invisible fallback, which is the failure the
   schema check exists to remove.
 
 ## Commands that change state: a re-run finishes the job
-
-Added by #155 (spec `interrupted-commands`).
 
 - Order: the data file first (never overwriting a stored one), then the clone's
   files, commit, push, then metadata and manifest to storage. A version exists once
@@ -342,10 +312,7 @@ there (not here).
 
 These patterns are non-negotiable for every session:
 
-**Rigor matches risk: name the tier before starting.** Added 2026-10-16, after issue #131 (a fix
-of a few hundred lines) took hours: every step ran as a separate review loop, the full suite and
-the guard probes ran several times per commit, and work stopped for approval after every commit.
-That is the right price for changing how datom hashes; it is the wrong price for a bug fix.
+**Rigor matches risk: name the tier before starting.** (Background: "Why rigor matches risk".)
 
 **Classify by the worst thing a mistake could do**, not by the size of the diff:
 
@@ -376,10 +343,9 @@ before continuing. De-escalating works the same way.
 **Workflow model — spec = phase.** A unit of multi-step work is a **Kiro spec** under
 `.kiro/specs/{feature}/`. Its `requirements.md` + `design.md` + `tasks.md` replace the legacy
 `dev/phase_{n}_{name}.md` phase doc. All branch, chunk, checkpoint, test, and review
-discipline below applies to spec-driven work **unchanged**. Translate legacy wording as you
-read: "phase doc" → "the spec"; "Chunks table" / "Progress Log" → "tasks.md" (task checkboxes
-+ commit history); "Active Phases" → "Active Specs". **Specs persist — they are NOT deleted
-on completion** (the old "delete the phase doc" step does not apply). This works identically
+discipline below applies to spec-driven work **unchanged**. Old terms (phase, chunk): see
+`dev/README.md`, "Workflow model". **Specs persist — they are NOT deleted
+on completion**. This works identically
 in Kiro (native specs) and Copilot (read/maintain the same `.kiro/specs/` files).
 
 0a. **Issue resolution workflow**: Every code change starts as a GitHub issue.
@@ -404,14 +370,16 @@ in Kiro (native specs) and Copilot (read/maintain the same `.kiro/specs/` files)
       **same commit** as its code, and update the `dev/README.md` Active Specs status line.
       The spec's `design.md` already holds the "read first" context, invariants, and
       correctness properties; add task-specific notes there when a task spans multiple files
-      or carries strict must-never rules.
+      or carries strict must-never rules. If the task changes the metadata schema, storage
+      layout, governance refs, lineage, access control, roles, migration or decommissioning,
+      update `dev/datom_pathways.md` or record "no pathway impact".
    f. Complete the Spec Completion Procedure (item 7) when done. PR into `dev`, merge, delete branch.
       (`dev` -> `main` happens only at release time; see `dev/README.md` "Branching and Releases".)
    Never jump straight to coding on multi-step work. The spec is the plan AND the audit trail.
 1. **Read before writing**: At the start of each chunk, read the relevant source functions AND their callers before editing. Trace the full call chain — don't edit based on the spec's task description alone.
 2. **Full test suite before every commit (Tier 3)**: Run `devtools::test()` (unfiltered) and verify the total count. Report the count in every commit message. If the count drops, something was lost. **Tiers 1-2**: filtered runs (`devtools::test(filter = ...)`) while working, then the unfiltered suite once before the PR; report the count and its delta against `dev` in the PR description and the last commit, and explain any drop.
-2a. **A guard's test must fail when that guard ALONE is removed.** Delete the condition, run the suite, and watch. A test that stays green under the deletion is testing a different guarantee than its name claims -- so a green suite is evidence only for the guards whose tests have been watched going red. Where a behaviour is protected by more than one condition, each condition needs a case that isolates it; one break that reddens both proves neither. This is a convention rather than an anecdote because it produced an instance in **four** separate tasks, two of them shipped and found afterwards by probing. **Do not restate the catalogue here** -- the four instances, the canonical case, and the procedure (run a control; a probe that reddens nothing is ambiguous rather than a pass; a crude probe is not evidence) live in `dev/engineering-notes.md` under "A test can observe a layer that cannot distinguish the two behaviours" and "Probing a guard". Read those before writing a test for a guard whose failure mode you cannot state. **Cost control**: probe a guard once, against its own test file rather than the full suite, and record the result in the commit message; nobody re-runs a recorded probe.
-3. **One logical change per commit**: Don't bundle unrelated fixes. Squash related incremental commits before pushing if they tell a cleaner story as one. Scope chunks so this is the natural outcome — if a chunk's scope feels ambiguous before you start, that's a signal to split it.
+2a. **A guard's test must fail when that guard ALONE is removed.** Delete the condition, run the suite, and watch. A test that stays green under the deletion is testing a different guarantee than its name claims -- so a green suite is evidence only for the guards whose tests have been watched going red. Where a behaviour is protected by more than one condition, each condition needs a case that isolates it; one break that reddens both proves neither. (Background: "Why guards are probed".) **Do not restate the catalogue here** -- the four instances, the canonical case, and the procedure (run a control; a probe that reddens nothing is ambiguous rather than a pass; a crude probe is not evidence) live in `dev/engineering-notes.md` under "A test can observe a layer that cannot distinguish the two behaviours" and "Probing a guard". Read those before writing a test for a guard whose failure mode you cannot state. **Cost control**: probe a guard once, against its own test file rather than the full suite, and record the result in the commit message; nobody re-runs a recorded probe.
+3. **One logical change per commit**: Message format: `{feature}: brief description`. Don't bundle unrelated fixes. Squash related incremental commits before pushing if they tell a cleaner story as one. Scope chunks so this is the natural outcome — if a chunk's scope feels ambiguous before you start, that's a signal to split it.
 4. **Simplicity over cleverness**: If a change doesn't alter behavior, don't add it. When in doubt, do less. Actively resist complexity that exists only for marginally better UX or edge-case coverage.
 5. **E2E after spec completion**: Unit tests are necessary but not sufficient. Before marking a spec complete, run real end-to-end workflows via `dev/dev-sandbox.R` to catch integration bugs.
 5a. **Long text in CLI calls — always use a temp file, first try**: For `gh issue create --body`, `gh pr create --body`, `git commit -F`, or any CLI call that takes multi-line text: write the text to a temp file with `create_file` first, then pass `--body-file /tmp/filename.md` or `git commit -F /tmp/msg.md`. Never attempt the inline heredoc (`<< 'EOF'`) or `--body "..."` form first — shell quoting and terminal emulation always mangle them and risk duplicate side effects (e.g. duplicate issues). For short single-line messages (< 80 chars), inline `--message` / `-m` is fine.
@@ -419,8 +387,8 @@ in Kiro (native specs) and Copilot (read/maintain the same `.kiro/specs/` files)
 5d. **Mandatory chunk checkpoint (Tier 3)**: Tiers 0-2 stop once, at the PR, instead. After completing and committing a chunk, STOP. Post a one-paragraph summary of what shipped and any decisions made, then ask: "Ready to proceed to Chunk N: [name]?" Do not start the next chunk until the user replies with an explicit go-ahead. This applies even if the next chunk seems obvious or low-risk. Completing a chunk is not permission to start the next one.
 5e. **Approval signals are explicit, not contextual**: The following are NOT approval to proceed: silence, a question about the work just done, a comment about model behavior, a request to "queue" a model switch, or any message that does not directly address the next action. Explicit approval looks like: "go ahead", "yes", "do it", "proceed", "continue", or equivalent affirmatives directed at the next step.
 5c. **Before retrying any remote-mutating action, verify remote state first**: Before a second attempt at `gh issue create`, `git push`, `gh pr create`, etc., run a read-only check (`gh issue list`, `git log --remotes`, `gh pr list`) to confirm whether the first attempt already succeeded. Acting on stale local evidence is how duplicates happen.
-7. **Spec completion is mandatory**: When all tasks are done, harvest durable learnings (API/design → `dev/datom_specification.md`; gotchas/pitfalls → `dev/engineering-notes.md`; conventions → these instructions; deferrals → `dev/backlog.md`), add a row to `dev/history.md`, update the `dev/README.md` Active Specs table, and commit. **Specs persist — do NOT delete them** (this replaces the old "delete the phase doc" rule). Then PR into `dev` + merge + delete the branch. Do NOT start the next spec until this is done.
-7a. **`NEWS.md` states what changed, whether it breaks, and what to do — reasoning goes elsewhere.** One or two lines per change, with the upgrade-critical items first, because a reader who stops after two items must have hit the two that can cost them data or discovery. Detail belongs in roxygen (per-verb behaviour, refusals, return shape) or a vignette (cross-cutting narrative), and NEWS points at it: `?verb`, `vignette("name")`. **Never cite `dev/` or `.kiro/` from NEWS, a vignette, or roxygen** — both are `.Rbuildignore`d, so from an installed package those paths do not exist. That is not hypothetical: one spec satisfied its documentation requirement by writing to two files that do not ship, and nobody noticed until a user asked where the article was. **Do not delete an explanation that has nowhere to go** — verbose beats lost, so move the destination first and cut second. The datom-sets release block went from 7,700 words to 1,500 this way; the mapping of every removed claim to its destination is in the `sets-release-readiness` spec's Task 4 record, which is the format to reuse.
+7. **Spec completion is mandatory**: When all tasks are done, harvest durable learnings (API/design → `dev/datom_specification.md`; lookup/traversal routes → `dev/datom_pathways.md`; gotchas/pitfalls → `dev/engineering-notes.md`; conventions → these instructions; ecosystem → `dev/daapr_architecture.md`; deferrals → `dev/backlog.md`), add a row at the top of `dev/history.md` (date, test count, summary, link to the spec), update the `dev/README.md` Active Specs table, and commit. **Specs persist — do NOT delete them** (this replaces the old "delete the phase doc" rule). Then PR into `dev` + merge + delete the branch (remote and local). Squash or merge, but **a merge commit when the branch's commit ids are cited elsewhere** (a spec's `tasks.md`, `.git-blame-ignore-revs`): a squash or rebase leaves those ids pointing at nothing on `dev`. Do NOT start the next spec until this is done.
+7a. **`NEWS.md` states what changed, whether it breaks, and what to do — reasoning goes elsewhere.** One or two lines per change, with the upgrade-critical items first, because a reader who stops after two items must have hit the two that can cost them data or discovery. Detail belongs in roxygen (per-verb behaviour, refusals, return shape) or a vignette (cross-cutting narrative), and NEWS points at it: `?verb`, `vignette("name")`. **Never cite `dev/` or `.kiro/` from NEWS, a vignette, or roxygen** — both are `.Rbuildignore`d, so from an installed package those paths do not exist. (Background: "Why NEWS never cites dev/ or .kiro/".) **Do not delete an explanation that has nowhere to go** — verbose beats lost, so move the destination first and cut second. (Background: "The NEWS slimming precedent", which names the record format to reuse.)
 
 ## Model Escalation
 

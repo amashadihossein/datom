@@ -2,8 +2,8 @@
 
 > Moved out of `dev/README.md` on 2026-12-08 so the always-loaded hub stays small. Read it when you need what an earlier spec shipped or why; it is not loaded into every session.
 
-Add a row at the top of the first table when a spec completes (see "Spec Completion Procedure" in
-`dev/README.md`). Specs persist under `.kiro/specs/{feature}/`, so each row points at the full record.
+Add a row at the top of the first table when a spec completes (see item 7, "Spec completion is
+mandatory", in `.github/copilot-instructions.md`). Specs persist under `.kiro/specs/{feature}/`, so each row points at the full record.
 
 ## Completed Specs
 

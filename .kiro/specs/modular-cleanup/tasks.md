@@ -5,10 +5,10 @@
 **Branch** `spec/modular-cleanup`, off `dev` at `44c5fd6`; one PR into `dev`, **merged with a merge
 commit** (design section 5). Tier 2, lighter process (requirements, decision 9).
 
-Requirements, design and task list approved by the owner on 2026-12-08. Task 1 done 2026-12-08.
+Requirements, design and task list approved by the owner on 2026-12-08. Tasks 1 and 2 done 2026-12-08.
 Reviews are in `reviews.md`, not here (R1.5).
 
-**Next task:** 2 (the instructions cut list, which stops for the owner).
+**Next task:** 3 (read a spec in parts; reviews in their own file).
 
 **Test count (the baseline every move keeps):** 7683 expectations, 0 failed, 0 skipped, after task 1
 (7671 before it).
@@ -93,7 +93,7 @@ sorting list and the IDE pattern check (task 5), the block purposes and how to r
       clears nothing itself, but must precede moves 8 and 9); 8 `store.R` 3; 9 `pull-push.R` 10;
       10 `read_write.R` 6; 11 `lineage-commands.R` 3; 12 `utils-sha.R` 7. Total 69, none added.
 
-- [ ] **2. Slim `.github/copilot-instructions.md`** (R1.2; decision 6; design section 6.1)
+- [x] **2. Slim `.github/copilot-instructions.md`** (R1.2; decision 6; design section 6.1)
   - Write `research/instructions-cut-list.md`: one row per passage to move, with its section, its
     first words, its size, its new heading in `dev/conventions-background.md`, and the pointer left
     behind. **Stop: the owner reviews the cut list.**
@@ -103,6 +103,36 @@ sorting list and the IDE pattern check (task 5), the block purposes and how to r
     commit message.
   - Acceptance: the file is about half its size; every rule, table and "Don't" is still in it;
     every removed line is in `dev/conventions-background.md` or named as reworded (AC1).
+  - **Done 2026-12-08.** Cut list `research/instructions-cut-list.md`, approved by the owner with
+    a second list added (option b) and three decisions taken the same day: drop the README's
+    per-chunk approvals and walkthrough snippets, drop "avoid long pipe chains, use named
+    variables" (the owner: keep the code tidy, not crowded), and require a merge commit when a
+    branch's commit ids are cited elsewhere.
+    - **Sizes**: instructions 36,436 -> 33,716 characters; README 15,704 -> 8,700;
+      `dev/conventions-background.md` new, 6,462 (19 sections, built verbatim from the committed
+      text by `research/build-background.R`). Each session loads about 9,700 characters (about
+      2,400 tokens) less. **Differs from the plan**: not half of the instructions. Moving only
+      history and reasoning frees 15% of it, because most of the file is rules (owner told,
+      2026-12-08); about 1,000 characters came back as pointers and the four rules moved in from
+      the README.
+    - **Moved in from the README**, one line each: the `tasks.md` state block and `check-spec.R`
+      in the Quick Start; the pathway-impact rule in item 0e; the commit message format in item 3;
+      the pathway and ecosystem destinations, the history row's fields and "remote and local" in
+      item 7. The merge-commit rule is in item 7 and in the README's branch table and workflow.
+    - **Line check**: `dev/doc-move-check.R` written and checked on the README patch: 33 lines not
+      found, the 34 found by hand less one line of table punctuation it ignores by design. Word
+      check (`research/word-move-check.R`) on the instructions: 15 deleted word runs not found
+      elsewhere, each accounted for: the old Quick Start step 3 (replaced by the README's newer
+      one); the C1 and C3 dates (in the background's "Where sections came from", quoted); the
+      instructions' copy of the docs diagram (the README's fuller copy stays); C10's lead-in
+      "number --" (the sentence stays); the legacy-term translation and "(the old 'delete the
+      phase doc' step does not apply)" (the README's "Workflow model" carries both); and
+      "`dev/history.md`," (reworded in item 7). README: the 111 lines not found are the deleted
+      sections, each duplicated in the instructions or dropped by the owner's decisions above;
+      also dropped as stale, with nothing depending on them: "push at milestones", "1-3 functions
+      per chunk", the legacy `phase/{n}-{name}` branch name, and the QA and playground snippets.
+    - Every "(Background: ...)" pointer names a heading that exists. `dev/history.md` now points
+      at item 7 instead of the deleted README section.
 
 - [ ] **3. Read a spec in parts; reviews in their own file** (R1.4, R1.5; decision 8; design
   section 6.3)
