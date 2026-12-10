@@ -34,6 +34,7 @@ version-commit.R
 forward-compat.R
 manifest-rebuild.R
 manifest.R
+conn-class.R
 
 [governance]
 governance_json.R
