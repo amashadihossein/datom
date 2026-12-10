@@ -6,7 +6,6 @@
 .datom_check_namespace_free -> .datom_pass_credentials
 .datom_check_namespace_free -> .datom_storage_exists
 .datom_check_namespace_free -> .datom_storage_read_json
-.datom_check_write_entry -> .datom_check_location_agrees
 .datom_git_pull -> .datom_check_merge
 .datom_git_pull -> .datom_git_conflicted
 .datom_git_pull -> .datom_reset_floor_leftover
@@ -32,6 +31,3 @@
 .datom_sync_metadata -> .datom_publish_artifacts
 .datom_sync_metadata -> .datom_pull_before_write
 .datom_sync_metadata -> .datom_read_clone_json
-datom_write -> .datom_sync_data_metadata
-datom_write -> .datom_update_manifest_entry
-datom_write_set -> .datom_update_manifest_entry
