@@ -135,7 +135,8 @@ its sources).
 5. **Update this README** when spec status changes
 6. **Capture deferrals immediately** — when you skip something, add it to `dev/backlog.md`
 7. **Review the backlog** (`dev/backlog.md`) before starting each spec
-8. **Keep pathway map current** — schema/routing changes must update `dev/datom_pathways.md` or record "no pathway impact"
-9. **Keep this file lean** — it is loaded into every session. Anything a session needs only
+8. **Keep the code map current** -- after moving functions or adding an `R/` file, run `Rscript dev/map.R` (it rewrites `dev/map.md`; a new file also needs its line in `tests/testthat/layering/blocks.txt`)
+9. **Keep pathway map current** — schema/routing changes must update `dev/datom_pathways.md` or record "no pathway impact"
+10. **Keep this file lean** — it is loaded into every session. Anything a session needs only
    sometimes (history, reference tables, long rationale) goes in one of the on-demand files listed
    at the top, with a pointer here
