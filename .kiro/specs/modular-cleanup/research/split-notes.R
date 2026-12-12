@@ -42,7 +42,7 @@ about <- c(
   "repo admin" = "The repo admin block: datom_init_repo(), datom_clone() and the datom_repo_* commands."
 )
 patterns <- function(d) {
-  if (d == "rules") return("'*.R'")
+  if (d == "rules") return("'**/*.R'")
   if (d == "testing") return("'**/tests/testthat/**'")
   if (d == "docs") return("['**/vignettes/**', '_pkgdown.yml', 'NEWS.md']")
   files <- if (d == "identity") c("hashable.R", "hashable-set.R", "utils-sha.R") else

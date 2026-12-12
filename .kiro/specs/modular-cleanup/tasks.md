@@ -5,10 +5,10 @@
 **Branch** `spec/modular-cleanup`, off `dev` at `44c5fd6`; one PR into `dev`, **merged with a merge
 commit** (design section 5). Tier 2, lighter process (requirements, decision 9).
 
-Requirements, design and task list approved by the owner on 2026-12-08. Tasks 1-3 done 2026-12-08 and 2026-12-09 (commit dates), task 4 on 2026-12-09.
+Requirements, design and task list approved by the owner on 2026-12-08. Tasks 1-3 done 2026-12-08 and 2026-12-09 (commit dates), tasks 4 and 5 on 2026-12-09.
 Reviews are in `reviews.md`, not here (R1.5).
 
-**Next task:** 5, waiting on the owner's IDE check of which notes load; then 6 (the map).
+**Next task:** 6 (the map; block purposes stop for the owner).
 
 **Test count (the baseline every move keeps):** 7683 expectations, 0 failed, 0 skipped, after task 1
 (7671 before it).
@@ -204,7 +204,7 @@ sorting list and the IDE pattern check (task 5), the block purposes and how to r
       stopped at move 1's `document()` step on a quoting bug in the script, before committing; its
       edits were discarded and the run restarted.
 
-- [ ] **5. Split the engineering notes** (R1.3; decision 7; design section 6.2)
+- [x] **5. Split the engineering notes** (R1.3; decision 7; design section 6.2)
   - Write the sorting list: each of the 33 notes, the file it goes to (`rules.md`, `testing.md` or a
     block's file), and the reason when it could fit two. **Stop: the owner reviews the list.**
   - Create `dev/notes/`, the steering files with their patterns (`**/*.R`, `**/tests/testthat/**`,
@@ -216,7 +216,7 @@ sorting list and the IDE pattern check (task 5), the block purposes and how to r
     confirms which notes loaded for each.**
   - Acceptance: every line of the old file is in a new one; the index lists all 33 notes; the IDE
     check matched the plan (AC2).
-  - **Split done 2026-12-09; the IDE check is still open with the owner.** Sorting list
+  - **Done 2026-12-09.** Sorting list
     `research/notes-sorting-list.md` (`research/notes-sort.R`), reviewed by Claude Code and decided
     with the owner (`reviews.md`); split by `research/split-notes.R`, which copies each note
     verbatim from the committed file.
@@ -248,10 +248,18 @@ sorting list and the IDE pattern check (task 5), the block purposes and how to r
     - **Pointers updated**: the instructions' "Engineering Notes" section, items 0c and 5a; the
       README's map and "What goes where"; `.kiro/steering/conventions.md` and the index's steering
       rule.
-    - **Open**: the owner's IDE check (design section 6.2): open an `R/` file, a datom test and a
-      datom-py test, and confirm which notes load for each. Seen so far from inside this session:
-      with the layering test helper and the moved `R/` files in context, the testing, storage and
-      git notes loaded.
+    - **Pattern check, done 2026-12-09 by the agent** (owner's ok, in place of the owner opening
+      files): read files with the file tool and recorded which steering rules Kiro added. `R/heal.R`
+      brought `notes-write-protocol`; `R/sync.R` brought `notes-sync`; earlier, test helpers and
+      `R/` files brought `notes-testing`, `notes-storage` and `notes-git`; a datom-py test
+      (`tests/test_reader_cases.py`) brought nothing. **But `notes-rules` and the index never
+      loaded**: their pattern `'*.R'` matches only files at the workspace root, not `R/heal.R`. That
+      was the existing index rule's pattern since 2026-06-13, so `dev/engineering-notes.md` had
+      likely not been loading for `R/` files at all. Changed both to `'**/*.R'`; reading
+      `R/utils-validate.R` then brought `notes-rules` and the index. Editing a file in the IDE
+      (rather than the agent reading it) was not checked separately.
+    - Two "also relevant" links in the index named notes files that do not exist (`sets.md`,
+      `tables.md`; those blocks have no notes); reworded to name the block.
 
 - [ ] **6. The map** (R5; design section 7)
   - Draft a one- or two-sentence purpose for each block. **Stop: the owner writes or approves

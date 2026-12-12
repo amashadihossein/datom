@@ -1,6 +1,6 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: '*.R'
+fileMatchPattern: '**/*.R'
 ---
 
 # datom — engineering notes: the index (on-demand)

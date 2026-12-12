@@ -53,7 +53,7 @@ commit with `git log --oneline -1 -- R/ man/ tests/ vignettes/`.
 - Two ways a condition's class silently disappears on its way to a handler
 - A declared-but-unpopulated field has to be spelled list(x = NULL), not a conditional assign; also relevant to `dev/notes/documents.md`
 - l[["missing"]] on a list is a subscript ERROR, not NULL
-- A closure leaks a connection only once the connection has been FORCED; also relevant to `dev/notes/sets.md`
+- A closure leaks a connection only once the connection has been FORCED; also relevant to the sets block (which has no notes file)
 - "Not there" and "could not look" are different answers, and a tryCatch erases the difference
 
 ### `dev/notes/testing.md`
@@ -176,7 +176,7 @@ commit with `git log --oneline -1 -- R/ man/ tests/ vignettes/`.
 ### `dev/notes/lineage.md`
 
 - Walker invariant for lineage traversal
-- Lineage consistency is a composable recipe, not a dedicated function; also relevant to `dev/notes/tables.md`
+- Lineage consistency is a composable recipe, not a dedicated function; also relevant to the tables block (which has no notes file)
 
 ### `dev/notes/sync.md`
 
