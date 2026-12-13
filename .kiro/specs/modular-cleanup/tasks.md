@@ -8,9 +8,9 @@ commit** (design section 5). Tier 2, lighter process (requirements, decision 9).
 Requirements, design and task list approved by the owner on 2026-12-08. Tasks 1-3 done 2026-12-08 and 2026-12-09 (commit dates), tasks 4-6 on 2026-12-09.
 Reviews are in `reviews.md`, not here (R1.5).
 
-**Next task:** 7, waiting on Claude Code's read of the branch; then the PR (merge commit).
+**Next task:** 7, the PR into `dev` (merge commit).
 
-**Test count:** 7683 expectations, 0 failed, 0 skipped (7671 on `dev`); `devtools::check()` clean.
+**Test count:** 7686 expectations, 0 failed, 0 skipped (7671 on `dev`); `devtools::check()` clean at 7683.
 
 **Allowed wrong-way calls:** 0, down from 69 (`tests/testthat/layering/allowed-calls.txt`). Reported at every
 checkpoint.
@@ -316,7 +316,11 @@ sorting list and the IDE pattern check (task 5), the block purposes and how to r
     - **Harvest**: a row in `dev/history.md`; `dev/tooling.md` gains the layering test's blind
       spots and the steering-pattern gotcha. No API or pathway change, so `dev/datom_specification.md`
       and `dev/datom_pathways.md` are unchanged ("no pathway impact").
-    - **Left**: one Claude Code read of the branch, then the PR into `dev` (merge commit).
+    - **Claude Code's read** of `eb6a354` approved the PR after a docs-only cleanup (`reviews.md`):
+      ten stale function-file citations fixed (found by `research/stale-citations.R`), R1.2 and AC1
+      reworded, the README line tidied, and a notes-pattern check added to the layering test
+      (probed red once, control green). Full suite 7686 expectations, 0 failed, 0 skipped (+3).
+    - **Left**: the PR into `dev`, merged with a merge commit.
 
 ## Not part of this spec
 

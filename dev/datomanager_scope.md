@@ -189,8 +189,8 @@ These remain in datom permanently -- datom always needs to read gov regardless o
 | `.datom_resolve_ref_from_clone()` | `R/ref.R` | A developer's fallback ref read, when governance storage cannot be read |
 | `.datom_read_ref_location()` | `R/ref.R` | Reads `ref.json` from governance storage first, the clone only as fallback |
 | `.datom_check_location_agrees()` | `R/ref.R` | Write-time check: `ref.json` (storage), `project.yaml` and the connection agree on every location field |
-| `.datom_resolve_data_location()` | `R/ref.R` | Role-aware ref resolution |
-| `datom_projects()` | `R/conn.R` | Portfolio read (portfolio view stays in datom) |
+| `.datom_resolve_data_location()` | `R/conn.R` | Role-aware ref resolution |
+| `datom_projects()` | `R/projects.R` | Portfolio read (portfolio view stays in datom) |
 | `datom_pull()` | `R/sync.R` | Data repo pull (git-only, no gov writes) |
 
 ---

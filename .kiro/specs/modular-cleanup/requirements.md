@@ -9,7 +9,8 @@ process than a Tier 3 spec (decision 9).
 **Status**: **approved by the owner on 2026-12-08.** Reviewed twice by Claude Code before that
 (`reviews.md`). After the review of `bf8be6c`: R0.2, R1.3, R2.1, R2.2, R3.3, R3.5, R4.2, R4.5, R4.6,
 decisions 1, 4 and 5, AC4 and AC6 changed; R4.9, AC10 and AC11 added. After the review of
-`d85443e`: R2.2 and R4.2 changed.
+`d85443e`: R2.2 and R4.2 changed. After the review of `eb6a354` (2026-12-13), R1.2 and AC1 reworded to the
+result the owner accepted (no size target).
 **Test baseline**: 7671 expectations, 0 failed, 0 skipped (`devtools::test()` on this branch at
 `90a1934`, 2026-12-08).
 **Source**: a brief worked out by the owner with Claude Code (handoff
@@ -61,9 +62,12 @@ may put datom's behaviour at risk.
    Checked: every removed line is in a new file or was reworded in place.
 2. **`.github/copilot-instructions.md` keeps every rule in place, and moves out the history and the
    long reasoning.** Dated stories ("Added 2026-10-16, after #131 ..."), long justifications and long
-   examples go to an on-demand file, and the rule they explain points at it. Rough target: half the
-   size (36 KB today). The owner reviews a cut list (each passage, where it goes, the pointer left
-   behind) before any edit. Afterwards, every removed line is found in its new home. (decision 6)
+   examples go to an on-demand file, and the rule they explain points at it. No size target: most of
+   the file is rules, which stay, so moving the rest frees about 15% (owner, 2026-12-08; the draft
+   aimed at half). The README's older copy of the working rules is removed where the instructions
+   state them (owner, option b). The owner reviews a cut list (each passage, where it goes, the
+   pointer left behind) before any edit. Afterwards, every removed line is found in its new home.
+   (decision 6)
 3. **`dev/engineering-notes.md` is split by kind of note, with an index.** (decision 7)
    - rules for any R code in datom load whenever an `.R` file is in context;
    - notes about writing tests and probes load when a test file is in context;
@@ -226,8 +230,9 @@ All taken with the owner on 2026-12-08.
 
 ## Acceptance criteria
 
-- **AC1.** `.github/copilot-instructions.md` is about half its size, every rule still in it, and every
-  removed line in its new home.
+- **AC1.** `.github/copilot-instructions.md` keeps every rule, its history and long reasoning are in
+  `dev/conventions-background.md` behind pointers, the README no longer repeats the working rules,
+  and every removed line is in its new home.
 - **AC2.** `dev/engineering-notes.md` is split by kind with an index, and every line of it is in a
   new file.
 - **AC3.** The quick start reads a spec in parts, and this spec keeps its reviews in `reviews.md`.

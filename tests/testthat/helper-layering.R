@@ -70,6 +70,29 @@ layering_wrong_way <- function(graph, blocks) {
   sort(paste(e$from[wrong], "->", e$to[wrong]))
 }
 
+# Each block's notes steering rule (.kiro/steering/notes-<block>.md) must list
+# exactly that block's files, so a moved or added file cannot leave its block's
+# notes unloaded. A block with a notes file (dev/notes/<block>.md) must have the
+# rule. Returns readable problem lines; empty when all is well.
+layering_notes_problems <- function(steering_dir, notes_dir, blocks) {
+  slug <- function(b) gsub(" ", "-", b)
+  unlist(lapply(blocks$order, function(b) {
+    rule <- file.path(steering_dir, paste0("notes-", slug(b), ".md"))
+    has_notes <- file.exists(file.path(notes_dir, paste0(slug(b), ".md")))
+    if (!file.exists(rule)) {
+      return(if (has_notes) paste0("dev/notes/", slug(b), ".md has no steering rule notes-", slug(b), ".md") else character())
+    }
+    line <- grep("^fileMatchPattern:", readLines(rule, warn = FALSE), value = TRUE)
+    listed <- regmatches(line, gregexpr("'\\*\\*/R/[^']+'", line))[[1]]
+    listed <- sub("^'\\*\\*/R/", "", sub("'$", "", listed))
+    want <- names(blocks$file_block)[blocks$file_block == b]
+    c(
+      if (length(setdiff(want, listed))) sprintf("notes-%s.md does not list %s", slug(b), paste(setdiff(want, listed), collapse = ", ")),
+      if (length(setdiff(listed, want))) sprintf("notes-%s.md lists %s, not in [%s]", slug(b), paste(setdiff(listed, want), collapse = ", "), b)
+    )
+  }))
+}
+
 # Everything the layering test refuses, as readable lines; empty when all is well.
 layering_problems <- function(graph, blocks, allowed) {
   no_file <- graph$fns[is.na(graph$file_of)]

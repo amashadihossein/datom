@@ -239,7 +239,7 @@ difference.**
 **name is in a variable** -- fails on exactly the documents it exists for.
 
 Hit while generalising the version-history scan to look up either `parquet_sha` or `document_sha` by
-name (`.datom_lookup_history_object_sha()`, `R/read_write.R`): every history entry written before a
+name (`.datom_lookup_history_object_sha()`, `R/write-steps.R`): every history entry written before a
 field existed lacks it, which is the normal case rather than the edge case. Test presence first:
 
 ```r

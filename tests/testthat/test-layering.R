@@ -75,6 +75,32 @@ test_that("the layering check refuses when some functions have no source file", 
                "^no source file for 1 of 3 functions.*hi2$")
 })
 
+test_that("each block's notes steering rule lists exactly that block's files", {
+  # .kiro/ is not shipped, so this runs under devtools::test() only.
+  steering <- test_path("..", "..", ".kiro", "steering")
+  notes <- test_path("..", "..", "dev", "notes")
+  if (!dir.exists(steering) || !dir.exists(notes)) skip("no .kiro/steering or dev/notes here")
+  blocks <- layering_read_blocks(test_path("layering", "blocks.txt"))
+  expect_identical(layering_notes_problems(steering, notes, blocks), character())
+})
+
+test_that("the notes-pattern check refuses a missing, extra or absent file", {
+  dir <- withr::local_tempdir()
+  steering <- file.path(dir, "steering")
+  notes <- file.path(dir, "notes")
+  dir.create(steering)
+  dir.create(notes)
+  lapply(file.path(notes, c("low.md", "high.md")), function(f) writeLines("x", f))
+  writeLines(c("---", "fileMatchPattern: ['**/R/a.R', '**/R/gone.R']", "---"),
+             file.path(steering, "notes-low.md"))
+  b <- list(order = c("low", "high"), file_block = c("a.R" = "low", "z.R" = "low", "b.R" = "high"))
+  expect_setequal(layering_notes_problems(steering, notes, b), c(
+    "notes-low.md does not list z.R",
+    "notes-low.md lists gone.R, not in [low]",
+    "dev/notes/high.md has no steering rule notes-high.md"
+  ))
+})
+
 test_that("blocks.txt is read in order, with purposes, and refuses a file listed twice", {
   path <- withr::local_tempfile(lines = c(
     "# comment", "[low]", "> The bottom.", "a.R", "", "[empty]", "[high]", "b.R"

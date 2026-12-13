@@ -75,3 +75,19 @@ time.
 | 3 | Three notes break the list's own rule | Yes: `datom_clone()` in `conn.R`, `datom_pull()` in `sync.R`; the closure note is about R, not sets | `datom_pull()` to sync (also write protocol); the closure note to rules (also sets). The clone note stays in repo admin, because point 4's move put `datom_clone()` there | The clone note's block: the review's "connection" was right for the code as it was, and point 4 changed the code |
 | 4 | Block 12 is described as holding init and clone, but both are in `conn.R` | Yes; and nothing calls them, and they call only lower blocks | A 13th move: `datom_init_repo()`, `datom_clone()` and the three helpers only they use to `repo.R` (`0d513e0`, every check passed, suite 7683); the init notes follow to repo admin (owner, option b) | The review offered describing the block as it was, or a follow-up issue; the owner chose the move, which the tooling made cheap |
 | 5 | The size comparison leaves out the index | Yes | Measured after the split: the index is 12,335 characters, recorded with the totals in `tasks.md` | No |
+
+## Review of the branch at `eb6a354` (2026-12-13)
+
+By Claude Code, pasted by the owner. Approved for the PR after a docs-only cleanup. It checked
+independently that the non-blank lines of `R/` are identical on `dev` and the branch (24,175 each;
+only 49 blank lines differ), that each move commit removes exactly what it adds apart from `man/`
+source lines, block-list entries and cleared allowed-list lines, that no name is defined in two
+files, that every man page names its defining file, and that all 14 commits are in
+`.git-blame-ignore-revs`.
+
+| # | Finding | Verified | Outcome | Differs from the review |
+|---|---|---|---|---|
+| 1 | Living docs cite moved functions with their old file | Yes, by `research/stale-citations.R` over every living doc: the review's 8, plus `.datom_check_write_entry()` in `dev/datom_pathways.md`, plus `datom_projects()` in `dev/datomanager_scope.md` (already wrong on `dev`: it has always been in `projects.R`) | All ten fixed; the scan is clean | Two more than listed |
+| 2 | R1.2 and AC1 still say "about half" | Yes | Reworded to the accepted result; amendment noted in the requirements' status | No |
+| 3 | The README's Active Specs line repeats itself | Yes | Tidied | No |
+| Optional | Check that each block's notes rule lists exactly its files | -- | Added to `test-layering.R` (owner's default), with a refusal test on made-up files. It skips where `.kiro/` is absent (R CMD check, CI), so it runs under `devtools::test()`. Probe: an extra file in `notes-sync.md` reddened exactly that test; the control passed | No |
