@@ -10,7 +10,7 @@ Reviews are in `reviews.md`, not here (R1.5).
 
 **Next task:** 7, the PR into `dev` (merge commit).
 
-**Test count:** 7686 expectations, 0 failed, 0 skipped (7671 on `dev`); `devtools::check()` clean at 7683.
+**Test count:** 7685 expectations, 0 failed, 0 skipped (7671 on `dev`); `devtools::check()` clean at 7683.
 
 **Allowed wrong-way calls:** 0, down from 69 (`tests/testthat/layering/allowed-calls.txt`). Reported at every
 checkpoint.
@@ -319,7 +319,7 @@ sorting list and the IDE pattern check (task 5), the block purposes and how to r
     - **Claude Code's read** of `eb6a354` approved the PR after a docs-only cleanup (`reviews.md`):
       ten stale function-file citations fixed (found by `research/stale-citations.R`), R1.2 and AC1
       reworded, the README line tidied, and a notes-pattern check added to the layering test
-      (probed red once, control green). Full suite 7686 expectations, 0 failed, 0 skipped (+3).
+      (probed red once, control green). Full suite 7685 expectations, 0 failed, 0 skipped (+2; the commit message of `2bd9d51` says 7686 in error).
     - **Left**: the PR into `dev`, merged with a merge commit.
 
 ## Not part of this spec
