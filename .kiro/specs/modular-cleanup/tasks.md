@@ -8,10 +8,9 @@ commit** (design section 5). Tier 2, lighter process (requirements, decision 9).
 Requirements, design and task list approved by the owner on 2026-12-08. Tasks 1-3 done 2026-12-08 and 2026-12-09 (commit dates), tasks 4-6 on 2026-12-09.
 Reviews are in `reviews.md`, not here (R1.5).
 
-**Next task:** 7 (spec completion).
+**Next task:** 7, waiting on Claude Code's read of the branch; then the PR (merge commit).
 
-**Test count (the baseline every move keeps):** 7683 expectations, 0 failed, 0 skipped, after task 1
-(7671 before it).
+**Test count:** 7683 expectations, 0 failed, 0 skipped (7671 on `dev`); `devtools::check()` clean.
 
 **Allowed wrong-way calls:** 0, down from 69 (`tests/testthat/layering/allowed-calls.txt`). Reported at every
 checkpoint.
@@ -291,6 +290,33 @@ sorting list and the IDE pattern check (task 5), the block purposes and how to r
   - Open the PR into `dev`, saying it merges with a merge commit. CI must pass. **Stop: the owner
     merges.**
   - Acceptance: AC6, AC8 and AC9 met; the spec is recorded as complete.
+  - **Progress 2026-12-13** (commit dates; the moves and notes work ran 2026-12-09):
+    - **Measured again** (`research/measure-end.R`, reading `blocks.txt`):
+
+      | | Start (`60e1dbd`) | End |
+      |---|---|---|
+      | Functions / calls | 450 / 994 | 450 / 994 |
+      | Files | 36 | 41 |
+      | Wrong-way calls | 69 | 0 |
+      | Blocks in the largest loop | 12 of 13 | none (1 of 13) |
+      | Largest group of files that all reach each other | 28 of 36 | 3 of 41 |
+      | Average share of files a change can reach through callers | 77% | 32% |
+
+      The four groups left are each inside one block: `heal.R` + `pull-push.R` + `write-steps.R`,
+      `set.R` + `set-edit.R` + `set-members.R`, `manifest.R` + `manifest-rebuild.R`,
+      `credentials.R` + `utils-s3.R`. AC6: the allowed list is empty, so no call needs a reason.
+    - **`dev/e2e-solo-local.R`**: `SOLO_E2E_RESULT: SUCCESS`; its GitHub repo was deleted at
+      teardown; no token in the log. (The `datom_projects()` error in the log is the expected
+      governance guard the script checks.)
+    - **Full suite** 7683 expectations, 0 failed, 0 skipped (7671 on `dev`, +12 from the layering
+      test). **`devtools::check()`** with `R_KEEP_PKG_SOURCE=yes`: 0 errors, 0 warnings, 0 notes.
+    - **Follow-up proposal filed**: [#162](https://github.com/amashadihossein/datom/issues/162)
+      (one entry point for starting a change; no hidden pull in push; no `.healed`), with the five
+      call sites as evidence (R6, AC9).
+    - **Harvest**: a row in `dev/history.md`; `dev/tooling.md` gains the layering test's blind
+      spots and the steering-pattern gotcha. No API or pathway change, so `dev/datom_specification.md`
+      and `dev/datom_pathways.md` are unchanged ("no pathway impact").
+    - **Left**: one Claude Code read of the branch, then the PR into `dev` (merge commit).
 
 ## Not part of this spec
 

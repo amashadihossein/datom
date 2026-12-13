@@ -87,3 +87,9 @@ Added by the modular-cleanup spec.
 - **`.git-blame-ignore-revs`** lists move-only commits. GitHub's blame view reads it; for local
   `git blame`, run once: `git config blame.ignoreRevsFile .git-blame-ignore-revs`. Such commits must
   reach `dev` unchanged, so their PR merges with a merge commit.
+- **What the layering test cannot see**: a call by a name built as a string (`do.call("f")`), S3
+  dispatch, a call inside a cli or glue message string, and code under a literal `if (FALSE)`
+  (`codetools` skips it). A probe that plants a call needs a condition that can run.
+- **Kiro steering patterns**: `fileMatchPattern: '*.R'` matches only files at the workspace root,
+  not `R/heal.R`; use `'**/*.R'`. To check which notes load for a file, read the file in a Kiro
+  session and look at the steering rules Kiro adds.
