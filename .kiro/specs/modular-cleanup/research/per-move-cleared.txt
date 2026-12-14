@@ -1,0 +1,98 @@
+wrong-way calls at the start: 69 
+the allowed list matches the measured wrong-way calls: TRUE 
+move  1 (utils-validate.R): 60 wrong-way calls left
+move  2 (utils-git.R): 58 wrong-way calls left
+move  3 (manifest.R): 38 wrong-way calls left
+move  4 (conn-class.R): 34 wrong-way calls left
+move  5 (heal.R): 33 wrong-way calls left
+move  6 (write-steps.R): 29 wrong-way calls left
+move  7 (conn.R): 29 wrong-way calls left
+move  8 (store.R): 26 wrong-way calls left
+move  9 (pull-push.R): 16 wrong-way calls left
+move 10 (read_write.R): 10 wrong-way calls left
+move 11 (lineage-commands.R): 7 wrong-way calls left
+move 12 (utils-sha.R): 0 wrong-way calls left
+order OK: no move adds a wrong-way call
+
+Allowed lines each move clears:
+move 1, utils-validate.R (9):
+  .datom_check_project_field -> .datom_is_text_scalar
+  .datom_heal_publish -> .datom_is_text_scalar
+  .datom_history_versions -> .datom_is_text_scalar
+  .datom_history_with_commit_shas -> .datom_is_text_scalar
+  .datom_parents_from_set -> .datom_validate_tag_map
+  .datom_render_readme -> .datom_git_address_kind
+  .datom_stored_commit_shas -> .datom_is_text_scalar
+  datom_init_repo -> .datom_is_text_scalar
+  datom_store -> .datom_check_repo_address
+move 2, utils-git.R (2):
+  .datom_heal_publish -> .datom_git_ahead
+  .datom_publish_artifacts -> .datom_git_ahead
+move 3, manifest.R (20):
+  .datom_check_include_paths -> .datom_clone_artifact_names
+  .datom_check_write_entry -> .datom_clone_artifact_names
+  .datom_check_write_entry -> .datom_read_manifest
+  .datom_clone_manifest_rows -> .datom_read_manifest
+  .datom_current_artifacts -> .datom_read_manifest
+  .datom_declared_project -> .datom_read_manifest
+  .datom_publish_manifest -> .datom_notify_manifest_upgraded
+  .datom_publish_manifest -> .datom_read_manifest
+  .datom_pushed_artifacts -> .datom_clone_artifact_names
+  .datom_rebuild_manifest -> .datom_manifest_skeleton
+  .datom_rebuild_manifest -> .datom_manifest_summary
+  .datom_resolve_manifest_conflict -> .datom_clone_artifact_names
+  .datom_resolve_manifest_conflict -> .datom_manifest_summary
+  .datom_resolve_manifest_conflict -> .datom_notify_manifest_upgraded
+  .datom_resolve_manifest_conflict -> .datom_read_manifest
+  .datom_restore_set_payload -> .datom_declared_artifact_kind
+  .datom_stop_merge_conflict -> .datom_manifest_names_at
+  .datom_stored_manifest -> .datom_read_manifest
+  .datom_unfinished_files -> .datom_clone_artifact_names
+  datom_init_repo -> .datom_manifest_skeleton
+move 4, conn-class.R (4):
+  .datom_build_gov_resolve_conn -> new_datom_conn
+  .datom_check_location_agrees -> .datom_conn_for
+  .datom_projects_resolve_input -> .datom_conn_for
+  .datom_projects_resolve_input -> .datom_require_gov
+move 5, heal.R (1):
+  .datom_publish_documents -> .datom_push_metadata_s3
+move 6, write-steps.R (4):
+  .datom_check_write_entry -> .datom_check_location_agrees
+  datom_write -> .datom_sync_data_metadata
+  datom_write -> .datom_update_manifest_entry
+  datom_write_set -> .datom_update_manifest_entry
+move 7, conn.R (0):
+move 8, store.R (3):
+  .datom_store_constructor_snippet -> .datom_store_backend
+  .datom_store_constructor_snippet -> .datom_store_region
+  .datom_store_constructor_snippet -> .datom_store_root
+move 9, pull-push.R (10):
+  .datom_git_pull -> .datom_check_merge
+  .datom_git_pull -> .datom_git_conflicted
+  .datom_git_pull -> .datom_reset_floor_leftover
+  .datom_git_pull -> .datom_resolve_manifest_conflict
+  .datom_git_pull -> .datom_stop_merge_conflict
+  .datom_reset_floor_leftover -> .datom_restore_files
+  .datom_stop_pull_blocked -> .datom_stop_unfinished_work
+  .datom_stop_pull_blocked -> .datom_uncommitted_items
+  .datom_stop_pull_blocked -> .datom_unfinished_files
+  .datom_stop_pull_blocked -> .datom_unfinished_owners
+move 10, read_write.R (6):
+  .datom_sync_metadata -> .datom_has_changes
+  .datom_sync_metadata -> .datom_heal
+  .datom_sync_metadata -> .datom_heal_publish
+  .datom_sync_metadata -> .datom_publish_artifacts
+  .datom_sync_metadata -> .datom_pull_before_write
+  .datom_sync_metadata -> .datom_read_clone_json
+move 11, lineage-commands.R (3):
+  .datom_parents_from_set -> .datom_member_id
+  .datom_parents_from_set -> .datom_set_members
+  .datom_parents_from_set -> datom_find_member
+move 12, utils-sha.R (7):
+  .datom_check_namespace_free -> .datom_backend_label
+  .datom_check_namespace_free -> .datom_pass_credentials
+  .datom_check_namespace_free -> .datom_storage_exists
+  .datom_check_namespace_free -> .datom_storage_read_json
+  .datom_parent_record -> .datom_declared_project
+  .datom_parent_record -> .datom_pass_credentials
+  .datom_parent_record -> .datom_storage_read_json

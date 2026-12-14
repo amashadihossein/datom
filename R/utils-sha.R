@@ -576,125 +576,6 @@
 }
 
 
-#' Publish One Table's Committed Version: `datom_write(conn, name =)`
-#'
-#' The metadata-only route. It rewrites none of the table's files: it publishes
-#' the table's committed version -- snapshot, `version_history.json` and
-#' `metadata.json`, then the manifest -- when storage lacks it. It makes no
-#' commit. The case it is for: a write whose push succeeded and whose metadata
-#' upload failed, so GitHub has the new version and readers still see the old.
-#'
-#' Heal runs here with **two lists**: the table is one the route publishes, and
-#' none whose files it writes again. So heal's publish pushes and publishes the
-#' table's committed version (the case above), while any uncommitted change to
-#' its files or its manifest row stops the route before anything changes,
-#' naming `datom_validate(fix = TRUE)`: datom's own files are not edited by hand
-#' (an uncommitted change to one is treated as an unfinished write). To change a
-#' table's custom metadata, write it with
-#' `datom_write(conn, data, name, metadata = )`.
-#'
-#' In order: heal's reset (which starts with the merge check), the route's own
-#' pull (the format check runs again after a merge), the check that the table
-#' exists, heal's publish (a push first when the clone holds commits the remote
-#' lacks, so storage never names a version GitHub does not have), then change
-#' detection against the stored `metadata.json`, which catches what heal's
-#' comparison of manifest rows cannot see: a stored `metadata.json` that differs
-#' while the stored manifest row agrees. Everything goes up through the one
-#' publish path, [.datom_publish_artifacts()], which pushes first when the clone
-#' is ahead (heal pushed only for a differing row), with each history entry's
-#' commit worked out from git.
-#'
-#' @param conn Connection object.
-#' @param name Table name.
-#' @return Invisibly, a list with `name`, `metadata_sha` (the committed version)
-#'   and `action`: `"published"` when this call published the table, `"none"`
-#'   when storage already held it.
-#' @keywords internal
-.datom_sync_metadata <- function(conn, name) {
-  .datom_validate_name(name)
-
-  if (conn$role != "developer") {
-    cli::cli_abort(c(
-      "Metadata sync requires {.val developer} role.",
-      "i" = "Current role: {.val {conn$role}}."
-    ))
-  }
-
-  if (is.null(conn$path)) {
-    cli::cli_abort(c(
-      "Metadata sync requires a local git repo path.",
-      "i" = "Use {.fn datom_get_conn} with a datom-initialized repo."
-    ))
-  }
-
-  repo_path <- conn$path
-  table_dir <- fs::path(repo_path, name)
-
-  # Heal publishes this table and rewrites none of its files, so an uncommitted
-  # change to them stops the route. The pull then brings the clone up to date. A
-  # collaborator on a newer datom can land their manifest or this table's
-  # metadata.json in it, so after a merge the forward-compatibility checks run
-  # again on every artifact, against what the pull left on disk; without a merge
-  # nothing new arrived, and the check at datom_write()'s door already read this
-  # table.
-  .datom_heal(conn, artifact = name, rewrite = character())
-  .datom_pull_before_write(conn)
-
-  # After the pull, which can bring the table in; before heal's publish, so a
-  # mistyped name pushes nothing.
-  metadata_path <- fs::path(table_dir, "metadata.json")
-  if (!fs::file_exists(metadata_path)) {
-    cli::cli_abort(c(
-      "No metadata found for table {.val {name}}.",
-      "i" = "Expected {.path {metadata_path}} to exist."
-    ))
-  }
-
-  # The case this route exists for -- the table's committed version pushed or
-  # not, its stored manifest row behind -- is heal's publish.
-  published <- .datom_heal_publish(conn, artifact = name)$published
-  if (name %in% names(published)) {
-    return(invisible(list(
-      name = name,
-      metadata_sha = published[[name]],
-      action = "published"
-    )))
-  }
-
-  metadata <- .datom_read_clone_json(repo_path, paste0(name, "/metadata.json"))
-  metadata_sha <- .datom_compute_metadata_sha(metadata)
-
-  # The stored metadata.json can differ while the stored manifest row agrees
-  # (two publishes that crossed, or a document committed outside datom); heal
-  # compares manifest rows only, so the route checks the document itself.
-  change_type <- .datom_has_changes(conn, name, metadata$data_sha, metadata_sha)$change_type
-
-  if (change_type == "none") {
-    cli::cli_alert_info("No metadata changes for {.val {name}}. Skipping sync.")
-    return(invisible(list(
-      name = name,
-      metadata_sha = metadata_sha,
-      action = "none"
-    )))
-  }
-
-  # The publish pushes first when the clone is ahead (heal pushed only for a
-  # differing manifest row, which this case is not), so storage never names a
-  # version GitHub lacks. The route makes no commit, so it has none to hand on:
-  # every history entry's `commit_sha` is worked out from git. See
-  # `R/version-commit.R`.
-  .datom_publish_artifacts(conn, name)
-
-  cli::cli_alert_success("Published {.val {name}}'s committed version to storage.")
-
-  invisible(list(
-    name = name,
-    metadata_sha = metadata_sha,
-    action = "published"
-  ))
-}
-
-
 #' Abbreviate SHA Hash
 #'
 #' Truncates a SHA-256 hash to a short prefix for display. Accepts
@@ -707,4 +588,191 @@
 .datom_abbreviate_sha <- function(sha, n = 8L) {
   if (!is.character(sha)) return(sha)
   ifelse(is.na(sha), NA_character_, substr(sha, 1L, n))
+}
+
+#' Resolve One Parent Record From Its Versioned Snapshot
+#'
+#' The body of [datom_parent()] for one table at one named version, shared by
+#' both of its routes so a parent declared by version and one declared from a
+#' set are read, checked and shaped by the same code.
+#'
+#' @param conn A `datom_conn` scoped to the parent's project.
+#' @param table Parent table name.
+#' @param version Parent version.
+#' @return One parent record.
+#' @keywords internal
+.datom_parent_record <- function(conn, table, version) {
+
+  .datom_validate_name(table)
+
+  if (!is.character(version) || length(version) != 1L ||
+      is.na(version) || !nzchar(version)) {
+    cli::cli_abort("{.arg version} must be a single non-empty string.")
+  }
+  # version is spliced into a storage key; reject path-traversal / non-hex.
+  .datom_validate_sha(version, arg = "version")
+
+  key <- .datom_artifact_snapshot_key(table, version)
+
+  snap <- tryCatch(
+    .datom_storage_read_json(conn, key),
+    error = function(e) {
+      .datom_pass_credentials(e)
+      cli::cli_abort(c(
+        paste0("Parent {.val {table}@{version}} not found in ",
+               "project {.val {conn$project_name}}."),
+        "i" = "Underlying error: {conditionMessage(e)}"
+      ))
+    }
+  )
+
+  # Refuse a snapshot written by a build whose format this one does not know,
+  # before reading anything out of it. Both fields taken below are durable: the
+  # `data_sha` becomes a storage address and the `source_lineage` is unioned
+  # into the lineage of whatever table declares this parent, so a half-understood
+  # document is copied forward rather than merely misread once.
+  #
+  # Deliberately OUTSIDE the handler above, which would otherwise reword the
+  # refusal as "parent not found". Same pairing as `datom_member()` and
+  # `.datom_rebuild_manifest_entry()`.
+  .datom_check_schema_version(snap, key)
+
+  data_sha <- snap$data_sha %||% ""
+  if (!is.character(data_sha) || length(data_sha) != 1L ||
+      is.na(data_sha) || !nzchar(data_sha)) {
+    cli::cli_abort(c(
+      paste0("Parent snapshot for {.val {table}@{version}} is ",
+             "missing {.field data_sha}."),
+      "i" = paste0("The snapshot at {.val {key}} in project ",
+                   "{.val {conn$project_name}} has no {.field data_sha}.")
+    ))
+  }
+
+  source_lineage <- snap$source_lineage %||% NULL
+
+  list(
+    # NOT `conn$project_name`. The same one-line defect a member had, and worse
+    # here: `parents` is part of the declaring table's identity, so an unverified
+    # label read off a reader connection would change a VERSION rather than only a
+    # citation. See `.datom_declared_project()`.
+    source         = .datom_declared_project(conn, snap, "parent"),
+    table          = table,
+    version        = version,
+    data_sha       = data_sha,
+    source_lineage = source_lineage
+  )
+}
+
+# --- S3 namespace safety -------------------------------------------------------
+
+#' Check Whether a Storage Namespace is Free
+#'
+#' Checks for the existence of `.metadata/manifest.json` in the target
+#' namespace. If found, the namespace is occupied by an existing datom project
+#' and this aborts with `datom_namespace_occupied`, naming the occupying project
+#' when it can be read.
+#'
+#' Checks for the object first (cheap) and only reads the manifest when the
+#' namespace is occupied, to extract the project name for the error message.
+#'
+#' **A store this connection cannot reach means *unknown*, and unknown fails
+#' closed.** It used to warn and continue, which was not a deferral of the check
+#' but a silent removal of it: `datom_init_repo()` went on to push the git repo and
+#' then aborted at the manifest upload, and the recovery it pointed at performs no
+#' occupancy check of any kind. So the tolerance never produced a working offline
+#' init -- storage is required to finish one -- and its only reachable effect was
+#' getting past this check, with the outcome being a manifest written over another
+#' project's. Refusing here instead names the real problem at the moment it is
+#' known, rather than surfacing later as an unrelated upload failure.
+#'
+#' There is no `.force` advice in that refusal, deliberately: `.force` skips this
+#' check but not the manifest upload, so it cannot rescue an init without storage
+#' either. Offering it would be advice that does not work.
+#'
+#' **The tolerated-failure detection lives here, around the one call that touches
+#' storage**, rather than in a handler wrapping this whole function -- which is
+#' what the caller used to do. That shape had two defects worth not
+#' reintroducing: it recognised the occupied refusal by **matching its message
+#' text**, so rewording the message would have quietly downgraded a refusal to a
+#' warning; and it swallowed anything it could not recognise, so any abort added to
+#' this function later would have been downgraded too, with nothing failing to say
+#' so.
+#'
+#' **The condition classes are what callers dispatch on** -- never the message.
+#'
+#' @param conn A `datom_conn` object (typically a temporary conn built by
+#'   `datom_init_repo()` before the repo is fully initialised).
+#' @param overridable Whether the caller honours `.force` as a way past an
+#'   occupied namespace. `TRUE` (the default) adds that route to the refusal's
+#'   recourse; `FALSE` says the override does not apply and why.
+#'
+#'   **It exists because this function cannot know its caller's policy, which is
+#'   the same reason the backend label is an argument's worth of work rather than
+#'   a constant.** A product repo is checked with no opt-out, so a static
+#'   "pass `.force = TRUE` to override" bullet sent exactly those users into a
+#'   flag that changes nothing -- a message routing somebody in a circle, which is
+#'   the failure this function's own backend-neutral wording was fixed for one
+#'   commit earlier.
+#' @return Invisible `TRUE` when the namespace is free. Aborts with class
+#'   `datom_namespace_occupied` when it is occupied, or
+#'   `datom_namespace_unverified` when the store could not be reached.
+#' @keywords internal
+.datom_check_namespace_free <- function(conn, overridable = TRUE) {
+  label <- .datom_backend_label(conn)
+
+  occupied <- tryCatch(
+    .datom_storage_exists(conn, ".metadata/manifest.json"),
+    error = function(e) {
+      .datom_pass_credentials(e)
+      cli::cli_abort(
+        c(
+          "Could not check whether the {label} namespace is already in use.",
+          "x" = conditionMessage(e),
+          "i" = "Refusing rather than assuming it is free: another project's \\
+                 manifest would be overwritten, and nothing downstream checks \\
+                 again.",
+          "i" = "Fix the cause (credentials, connectivity, permissions) and retry."
+        ),
+        class = "datom_namespace_unverified"
+      )
+    }
+  )
+
+  if (!occupied) return(invisible(TRUE))
+
+  # Namespace is occupied — try to read the project name for a helpful message
+
+  existing_project <- tryCatch({
+    manifest <- .datom_storage_read_json(conn, ".metadata/manifest.json")
+    manifest$project_name %||% "<unknown>"
+  }, error = function(e) {
+    .datom_pass_credentials(e)
+    "<unreadable>"
+  })
+
+  # Backend-neutral: an `s3://` scheme in front of a filesystem path, or advice to
+  # change a bucket the user does not have, is a confidently wrong message.
+  location <- paste0(
+    if (identical(conn$backend %||% "s3", "s3")) "s3://" else "",
+    conn$root, "/",
+    if (!is.null(conn$prefix)) paste0(gsub("/+$", "", conn$prefix), "/") else "",
+    "datom/"
+  )
+
+  cli::cli_abort(
+    c(
+      "{label} namespace is already occupied by project {.val {existing_project}}.",
+      "x" = "Location: {.val {location}}",
+      "i" = "Each datom project must use a unique namespace (location + prefix).",
+      "i" = if (isTRUE(overridable)) {
+        "Use a different {.arg prefix} or location, or pass \\
+         {.code .force = TRUE} to override."
+      } else {
+        "Use a different {.arg prefix} or location. There is no override here: \\
+         a whole namespace is what teardown and prefix-delete operate on, so \\
+         sharing one means deleting this project can delete the other's data."
+      }
+    ),
+    class = "datom_namespace_occupied"
+  )
 }

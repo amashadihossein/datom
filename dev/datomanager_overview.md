@@ -103,7 +103,7 @@ union of its imported leaf ancestors**, maintained at write time.
 | derived (`datom_write`) | `union(parents' source_lineage)` | `datom_lineage_union()` |
 
 So by induction, **"which imported tables ultimately feed table X" is a single metadata read with
-zero hops** -- read `source_lineage` and you have the leaf set. `dev/README.md` records the Phase
+zero hops** -- read `source_lineage` and you have the leaf set. `dev/history.md` records the Phase
 20 API as *"single-read, no DAG walk"*. It cannot go stale, because a parent pins an
 already-existing immutable version.
 

@@ -80,162 +80,6 @@ datom_read <- function(conn,
 
 # --- Read infrastructure ------------------------------------------------------
 
-#' Read Table Metadata from S3
-#'
-#' Fetches both `metadata.json` (current state) and `version_history.json`
-#' (version index) for a given table from S3.
-#'
-#' @param conn A `datom_conn` object.
-#' @param name Table name (validated).
-#' @return Named list with `current` (metadata.json contents) and
-#'   `history` (version_history.json contents as a list of entries).
-#' @keywords internal
-.datom_read_metadata <- function(conn, name) {
-  .datom_validate_name(name)
-
-  metadata_key <- .datom_artifact_meta_key(name, "metadata")
-  history_key <- .datom_artifact_meta_key(name, "version_history")
-
-  current <- .datom_storage_read_json(conn, metadata_key)
-
-  # Compatibility check before the second read: datom_read() never touches the
-  # manifest, so this is the only place the data path sees a schema version.
-  .datom_check_schema_version(current, metadata_key)
-
-  history <- .datom_storage_read_json(conn, history_key)
-
-  list(current = current, history = history)
-}
-
-
-#' Resolve Version to data_sha, Stored-Object Hash and Recorded Version
-#'
-#' Given metadata from [.datom_read_metadata()], resolves a version spec
-#' to the corresponding `data_sha` (the storage address), the recorded
-#' stored-object integrity hash, and the version string as **recorded**. If
-#' `version` is NULL, resolves from the current `metadata.json`; if a
-#' metadata_sha string (or a prefix of one), looks it up in
-#' `version_history.json`.
-#'
-#' **One function, two kinds, one `field` argument.** A table's stored object is
-#' a parquet file pinned by `parquet_sha`; a set's is a JSON payload pinned by
-#' `document_sha`. The question is identical either way -- *which recorded hash
-#' pins the version I just resolved* -- so a second copy of this lookup would
-#' eventually disagree with this one about prefix matching or about what an
-#' absent hash means. The resolved hash comes back as `object_sha` regardless,
-#' because the caller already knows which field it asked for.
-#'
-#' The `object_sha` may be `NULL`/`""`, and what that means is the caller's to
-#' decide, not this function's. For a table it is **pre-cv1 metadata** and tells
-#' [.datom_read_parquet()] to skip the integrity check -- a grace for legacy
-#' metadata, not a gap in the current writer. For a set there is no legacy
-#' population, so the set read treats it as an error.
-#'
-#' `version` is the version **recorded** for the resolved state, never
-#' recomputed: a pinned read echoes the matched history entry's own version
-#' string (so a caller who passed an 8-character prefix gets the full one back),
-#' and an unpinned read takes the current state's recorded version via
-#' [.datom_recorded_current_version()]. That helper returns `NULL` when the
-#' history records nothing matching the current document, which is a gap
-#' `datom_validate()` owns -- a manufactured version would be a wrong statement
-#' rather than a missing one.
-#'
-#' @param metadata_list Return value of [.datom_read_metadata()].
-#' @param version NULL (current) or a metadata_sha string / prefix.
-#' @param name Artifact name (for error messages).
-#' @param field Which recorded stored-object hash to resolve:
-#'   `"parquet_sha"` (a table's parquet) or `"document_sha"` (a set's payload).
-#' @return Named list with `data_sha` (character), `object_sha` (character or
-#'   `NULL`) and `version` (character or `NULL`) for the resolved version.
-#' @keywords internal
-.datom_resolve_version <- function(metadata_list, version = NULL, name = "table",
-                                   field = "parquet_sha") {
-  # `doc[[field]]` on a list that lacks the name is a subscript error rather than
-  # NULL, and every document written before the field existed lacks it.
-  recorded <- function(doc) {
-    if (is.list(doc) && field %in% names(doc)) doc[[field]] else NULL
-  }
-
-  if (is.null(version)) {
-    data_sha <- metadata_list$current$data_sha
-    if (is.null(data_sha) || !nzchar(data_sha)) {
-      cli::cli_abort(
-        c(
-          "metadata.json for {.val {name}} has no {.field data_sha}.",
-          "i" = "The metadata may be corrupt or the table has no data."
-        )
-      )
-    }
-    return(list(
-      data_sha = data_sha,
-      object_sha = recorded(metadata_list$current),
-      version = .datom_recorded_current_version(
-        metadata_list$current, metadata_list$history
-      )
-    ))
-  }
-
-  if (!is.character(version) || length(version) != 1L || !nzchar(version)) {
-    cli::cli_abort("{.arg version} must be a single non-empty string or NULL.")
-  }
-
-  # Look up version (metadata_sha) in history
-  history <- metadata_list$history
-  if (!is.list(history) || length(history) == 0L) {
-    cli::cli_abort(
-      c(
-        "No version history found for {.val {name}}.",
-        "i" = "version_history.json is empty or missing."
-      )
-    )
-  }
-
-  # history is a list of entries; each has $version and $data_sha
-  # Support prefix matching (like git short SHAs)
-  match_indices <- which(purrr::map_lgl(
-    history, ~ startsWith(.x$version %||% "", version)
-  ))
-
-  if (length(match_indices) == 0L) {
-    cli::cli_abort(
-      c(
-        "Version {.val {version}} not found in history for {.val {name}}.",
-        "i" = "Use {.fn datom_history} to see available versions."
-      ),
-      class = "datom_version_not_found"
-    )
-  }
-
-  if (length(match_indices) > 1L) {
-    cli::cli_abort(
-      c(
-        "Version prefix {.val {version}} is ambiguous for {.val {name}}.",
-        "i" = "It matches {length(match_indices)} versions. Use a longer prefix.",
-        "i" = "Use {.fn datom_history} to see available versions."
-      ),
-      class = "datom_version_ambiguous"
-    )
-  }
-
-  match_idx <- match_indices[[1L]]
-
-  data_sha <- history[[match_idx]]$data_sha
-  if (is.null(data_sha) || !nzchar(data_sha)) {
-    cli::cli_abort(
-      c(
-        "Version {.val {version}} has no {.field data_sha} in history.",
-        "i" = "The version_history.json entry may be corrupt."
-      )
-    )
-  }
-
-  list(
-    data_sha = data_sha,
-    object_sha = recorded(history[[match_idx]]),
-    version = history[[match_idx]]$version
-  )
-}
-
 
 #' Download and Read Parquet from S3
 #'
@@ -293,34 +137,6 @@ datom_read <- function(conn,
 
 
 # --- Write infrastructure -----------------------------------------------------
-
-#' Refuse a Project Name That Cannot Be Cited
-#'
-#' The `project` field a metadata builder records exists to be quoted back by
-#' whoever cites the artifact, so a missing value or an empty string there is
-#' worse than no field at all: it reads as a project called nothing. Checked in
-#' the builders rather than at the call sites, because both builders take the
-#' value from the same place and a third caller will eventually appear.
-#'
-#' `NULL` passes. It means "not recorded", which is what every document written
-#' before the field existed looks like, and what a direct builder call in a test
-#' that is not about this field looks like.
-#'
-#' @param project The value passed to a builder's `project` argument.
-#' @return Invisibly `TRUE`.
-#' @keywords internal
-.datom_check_project_field <- function(project) {
-  if (is.null(project)) return(invisible(TRUE))
-
-  if (!.datom_is_text_scalar(project)) {
-    cli::cli_abort(c(
-      "{.arg project} must be a single non-empty string or NULL.",
-      "i" = "It is recorded so the artifact can be cited by project name."
-    ))
-  }
-
-  invisible(TRUE)
-}
 
 
 #' Build Metadata Object
@@ -493,80 +309,6 @@ datom_read <- function(conn,
 }
 
 
-#' Build the Metadata Document for a Set Write
-#'
-#' A set's `metadata.json` is a collapsed version of a table's: `schema_version`,
-#' `kind`, `data_sha`, `hash_algo`, `document_sha`, `project`, `created_at`,
-#' `datom_version`, and no more. Everything a table carries that describes a
-#' rectangle (`nrow`,
-#' `ncol`, `colnames`), the provenance axis (`table_type`,
-#' `parents`, `source_lineage`), the stored-parquet facts (`parquet_sha`,
-#' `size_bytes`) and the user-metadata channel (`custom`) are all **omitted, not
-#' nulled** -- a set's members and its user metadata both live in the payload as
-#' tags, and no counter reads a set's byte size.
-#'
-#' Kept beside [.datom_build_metadata()] on purpose: the two documents are close
-#' enough that a field copied from the wrong one is easy to miss, and two of the
-#' values here are exactly that kind of trap.
-#'
-#' * `data_sha` comes from [.datom_canonical_set_hash()], the `datom-sv1`
-#'   identity engine, **not** from the table hash. Computed here rather than
-#'   passed in, so a caller cannot hand a set a table-regime hash.
-#' * `hash_algo` is the literal `"datom-sv1"`. The encoder embeds that string
-#'   inside the digest but nothing stamps the field, so the builder must. A
-#'   copied `"datom-cv1"` would leave a set claiming one regime while hashing
-#'   under the other, and no hash comparison would notice.
-#'
-#' @param payload The set payload: a list with `members` (an unnamed list of
-#'   member records) and optional set-level `tags`. Must already be tidied and
-#'   validated -- this builder hashes what it is given.
-#' @param document_sha SHA-256 of the stored payload bytes, or NULL. Declared
-#'   either way, mirroring how [.datom_build_metadata()] declares `parquet_sha`
-#'   for [datom_write()] to populate: the byte hash is not knowable until the
-#'   payload has been serialized, and it is excluded from `metadata_sha`, so the
-#'   deferred assignment cannot move a version. **Nothing computes one until the
-#'   set write path exists**, so today it arrives NULL from every caller.
-#'
-#'   **The write path must populate it before writing the document.** `jsonlite`
-#'   does not omit a NULL element -- it writes `{}`, which reads back as an empty
-#'   list rather than an absent key. `parquet_sha` never hits this because its
-#'   only two outcomes are a real hash or `meta$parquet_sha <- NULL`, and
-#'   assigning NULL *removes* the element. A field left declared-and-unpopulated
-#'   through a write would satisfy a names-only field-set check while carrying an
-#'   empty object, so assert on the written bytes where the field set matters.
-#' @param project The name of the project whose namespace this set is being
-#'   written into, from the writing repo's own `.datom/project.yaml`. Same field
-#'   and same only-when-non-NULL treatment as [.datom_build_metadata()]'s
-#'   `project`.
-#' @return Named list of exactly the fields a set's `metadata.json` carries,
-#'   named in the description above. Deliberately not stated as a count: the
-#'   count was written down in six places and went stale in all of them the first
-#'   time a field was added.
-#' @keywords internal
-.datom_build_set_metadata <- function(payload, document_sha = NULL,
-                                      project = NULL) {
-  .datom_check_project_field(project)
-
-  meta <- list(
-    schema_version = .datom_supported_schema,
-    kind = "set",
-    data_sha = .datom_canonical_set_hash(payload),
-    hash_algo = "datom-sv1",
-    document_sha = document_sha,
-    created_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
-    datom_version = as.character(utils::packageVersion("datom"))
-  )
-
-  # Outside the list() above, for the reason the table builder states at length:
-  # inside it, a NULL would serialise as `{}`, and `{}` where a project name
-  # belongs is unciteable. `document_sha` is inside the list deliberately, because
-  # the write path is required to populate it before writing.
-  if (!is.null(project)) meta$project <- project
-
-  meta
-}
-
-
 #' Detect Changes Against Current Metadata
 #'
 #' Compares the proposed metadata_sha against the current version in S3.
@@ -603,89 +345,6 @@ datom_read <- function(conn,
   }
 
   list(change_type = change_type, current = current)
-}
-
-
-#' Refuse to Write One Kind of Artifact Over Another
-#'
-#' One name means one artifact, whatever its kind, because both kinds store
-#' everything under `{name}/` -- a set named `dm` beside a table named `dm` would
-#' write the same `dm/.metadata/metadata.json` and each would clobber the other.
-#'
-#' **Checked against the metadata document in storage, not against the
-#' manifest.** The manifest is a projection and can lag behind a write that got
-#' partway through, so it can say a name is free when it is not. The document is
-#' also the copy [.datom_has_changes()] has just read, so the comparison costs no
-#' extra round trip -- which is why the current document is passed in rather than
-#' fetched here.
-#'
-#' An absent `kind` reads as `"table"`: every document written before the field
-#' existed describes a table, because sets did not exist. The pairing with a
-#' format check is not needed here the way it is in `datom_member()` -- a document
-#' from a future datom has already been refused at the write entry, and on the
-#' read path [.datom_read_metadata()] has just checked the same document.
-#'
-#' **Both directions of the same invariant, in one function.** A read that meets
-#' the other kind needs different words and a different suggested verb from a
-#' write that does, which `operation` selects -- following
-#' [.datom_check_schema_version()], which took exactly that shape for exactly
-#' this reason. A separate read-side twin would let the two directions drift,
-#' each passing its own tests, while the rule they enforce is single: **one name
-#' is one artifact**. For the same reason both aborts carry one condition class,
-#' so no test can key on one direction alone.
-#'
-#' The check is made by each verb after its own [.datom_read_metadata()] call
-#' rather than inside that function, because the two verbs want different answers
-#' from it.
-#'
-#' @param current The artifact's current metadata document, or `NULL` when the
-#'   name is free.
-#' @param name Artifact name.
-#' @param expected `"table"` or `"set"` -- the kind the caller's verb handles.
-#' @param operation What the caller was about to do: `"write"` (default, so
-#'   existing call sites and the messages they assert on are unchanged) or
-#'   `"read"`.
-#' @return Invisibly `NULL`. Aborts on a kind mismatch.
-#' @keywords internal
-.datom_check_artifact_kind <- function(current, name, expected,
-                                       operation = c("write", "read")) {
-  operation <- match.arg(operation)
-
-  if (!is.list(current)) return(invisible(NULL))
-
-  found <- current$kind %||% "table"
-  if (identical(found, expected)) return(invisible(NULL))
-
-  # switch() rather than a named-vector lookup: `found` comes off a document, so
-  # a value neither kind uses must fall through to a default instead of raising a
-  # subscript error inside the function that exists to explain the problem.
-  verb <- if (identical(operation, "read")) {
-    switch(found, set = "datom_get_set", "datom_read")
-  } else {
-    switch(found, set = "datom_write_set", "datom_write")
-  }
-
-  if (identical(operation, "read")) {
-    cli::cli_abort(
-      c(
-        "{.val {name}} is a {found}, not a {expected}.",
-        "i" = "Read it with {.fn {verb}}.",
-        "i" = "One name is one artifact, and the two kinds are read by \\
-               different verbs: a table resolves to data, a set to references."
-      ),
-      class = "datom_artifact_kind_conflict"
-    )
-  }
-
-  cli::cli_abort(
-    c(
-      "{.val {name}} already exists in this project as a {found}.",
-      "i" = "One name is one artifact: both kinds store under {.val {name}} in \\
-             the same namespace, so a set and a table cannot share a name.",
-      "i" = "Write the existing {found} with {.fn {verb}}, or pick another name."
-    ),
-    class = "datom_artifact_kind_conflict"
-  )
 }
 
 
@@ -769,159 +428,6 @@ datom_read <- function(conn,
 }
 
 
-#' Store a Data File If Its Address Is Empty, and Say Which Hash to Record
-#'
-#' The last case of both hash decisions, [.datom_resolve_parquet_sha()] and
-#' [.datom_resolve_document_sha()], in one place so the two kinds cannot drift.
-#' Uploads through [.datom_storage_upload_absent()], which never replaces a
-#' stored file:
-#' * `"uploaded"` -- the fresh bytes are what is stored; record their hash.
-#' * `"exists"` -- an earlier run that broke, or a colleague, stored this
-#'   content first, possibly in different bytes; record the stored file's hash
-#'   ([.datom_storage_object_sha256()]).
-#'
-#' **The file is hashed once, here, and the hash handed to the upload**, which
-#' on S3 sends it as the upload's checksum instead of hashing the file a second
-#' time. When the file turns out to be stored already, that hash goes unused:
-#' still one hash per write.
-#'
-#' @param conn A `datom_conn` object.
-#' @param tmp_path The freshly built data file.
-#' @param key Its storage address.
-#' @return List with `sha` (lowercase hex) and `outcome` (`"uploaded"` or
-#'   `"exists"`).
-#' @keywords internal
-.datom_store_data_file <- function(conn, tmp_path, key) {
-  fresh_sha <- digest::digest(file = tmp_path, algo = "sha256")
-  outcome <- .datom_storage_upload_absent(conn, tmp_path, key, sha256 = fresh_sha)
-
-  sha <- if (identical(outcome, "exists")) {
-    .datom_storage_object_sha256(conn, key)
-  } else {
-    fresh_sha
-  }
-
-  list(sha = sha, outcome = outcome)
-}
-
-
-#' Resolve the document_sha to Record and Whether to Upload
-#'
-#' The set analogue of [.datom_resolve_parquet_sha()], kept beside it so the two
-#' cannot drift: the decision is the same decision, and both are the one place
-#' where "these are new bytes, so hash them" is the wrong answer.
-#'
-#' **Recomputing the hash from freshly emitted bytes while reusing the stored
-#' object records a hash of bytes nobody stored.** Nothing fails at write time --
-#' it surfaces much later as a *refused read of a valid version*, when the
-#' integrity gate compares the stored payload against a hash taken from a
-#' different serialization of the same content. Sets reach that state far more
-#' easily than tables do: for a table it takes an `arrow` upgrade, while for a set
-#' an ordinary tag-value reorder is enough, because several payload spellings
-#' share one `data_sha`.
-#'
-#' Like the parquet decision it **uploads**, and it runs before anything in the
-#' clone changes: the set write builds its payload in a temporary file, calls
-#' this, and only then writes `set.json`. So a version a clone records already
-#' has its payload stored, and a write that breaks at any later step leaves a
-#' version a re-run can finish. (When the upload came after the push, a break
-#' between the two left a pushed version with no stored payload.)
-#'
-#' Cases, mirroring the parquet ones:
-#' * `metadata_only` -- the `data_sha` is unchanged, so the payload object already
-#'   exists; carry the current metadata's `document_sha` forward and do not
-#'   upload. Structurally unreachable for a set today (a set's hashed fields are
-#'   `data_sha`, `hash_algo` and `kind`, so unchanged content means an unchanged
-#'   version), and handled anyway rather than assumed away.
-#' * `full` where a prior version already recorded a `document_sha` for this exact
-#'   `data_sha` (a revert, or a re-run after a break) -- reuse it and do **not**
-#'   upload.
-#' * `full` otherwise -- upload through [.datom_store_data_file()], which never
-#'   replaces a stored payload: `"uploaded"` records these bytes' hash,
-#'   `"exists"` the stored payload's, which may be another spelling of the same
-#'   content.
-#'
-#' In every case but `"uploaded"` the recorded hash can be another spelling's,
-#' so the set write compares it with the fresh bytes and puts the stored
-#' payload in `set.json` when they differ (see [datom_write_set()]).
-#'
-#' @param conn A `datom_conn` object.
-#' @param name Set name.
-#' @param data_sha Canonical content hash (the storage address).
-#' @param tmp_path The freshly built payload file.
-#' @param change_type `"metadata_only"` or `"full"` (never `"none"`).
-#' @param current The current metadata (from [.datom_has_changes()]), or NULL.
-#' @return List with `document_sha` (character, or NULL when a metadata-only
-#'   change carries none) and `outcome`, which says where it came from:
-#'   `"carried"`, `"history"`, `"uploaded"` or `"exists"`.
-#' @keywords internal
-.datom_resolve_document_sha <- function(conn, name, data_sha, tmp_path,
-                                        change_type, current) {
-  if (identical(change_type, "metadata_only")) {
-    return(list(document_sha = current$document_sha, outcome = "carried"))
-  }
-
-  reused <- .datom_lookup_history_document_sha(conn, name, data_sha)
-  if (!is.null(reused)) {
-    return(list(document_sha = reused, outcome = "history"))
-  }
-
-  stored <- .datom_store_data_file(
-    conn, tmp_path, .datom_artifact_payload_key(name, data_sha, "set")
-  )
-  list(document_sha = stored$sha, outcome = stored$outcome)
-}
-
-
-#' Most-recent version_history Stored-Object Hash for a data_sha
-#'
-#' Scans the developer's local `version_history.json` (newest-first) for the
-#' most recent entry whose `data_sha` matches and that carries a non-empty hash
-#' in `field`. Returns NULL when none is found. Reads the local git clone
-#' (offline-friendly). A stale clone does no harm to a write of either kind: if
-#' the lookup misses an entry a colleague recorded, the upload that follows
-#' finds the file already stored and records the stored file's hash.
-#'
-#' One scan serves both kinds, because the question is identical in each case --
-#' *has this exact content already been stored, and under which byte hash?* --
-#' and only the field name differs. Two copies would eventually disagree about
-#' what counts as a usable recorded value, and the reuse decision they feed is
-#' the one place where getting that wrong records a hash of bytes nobody stored.
-#'
-#' @param conn A `datom_conn` object (developer, with local path).
-#' @param name Artifact name.
-#' @param data_sha Canonical content hash to match.
-#' @param field `"parquet_sha"` (a table's stored parquet) or `"document_sha"`
-#'   (a set's stored JSON payload).
-#' @return The recorded hash, or NULL.
-#' @keywords internal
-.datom_lookup_history_object_sha <- function(conn, name, data_sha, field) {
-  # A history that does not parse stops the write here, before its data file is
-  # uploaded, with the shared reader's way out.
-  history <- .datom_read_clone_json(conn$path, paste0(name, "/version_history.json"))
-  if (is.null(history)) {
-    return(NULL)
-  }
-
-  # `entry[[field]]` on a list that lacks the name is a subscript error, not
-  # NULL, so presence is tested before the value is taken -- and every history
-  # written before the field existed lacks it.
-  recorded <- function(entry) {
-    if (!is.list(entry) || !(field %in% names(entry))) return("")
-    value <- entry[[field]]
-    if (is.character(value) && length(value) == 1L && !is.na(value)) value else ""
-  }
-
-  # detect() stops at the first match, and history is newest-first, so this is
-  # the most recent version that pinned this content.
-  hit <- purrr::detect(history, function(entry) {
-    identical(entry$data_sha %||% "", data_sha) && nzchar(recorded(entry))
-  })
-
-  if (is.null(hit)) NULL else recorded(hit)
-}
-
-
 #' Most-recent version_history parquet_sha for a data_sha
 #'
 #' The table half of [.datom_lookup_history_object_sha()]. Returns NULL for a
@@ -932,233 +438,6 @@ datom_read <- function(conn,
 #' @keywords internal
 .datom_lookup_history_parquet_sha <- function(conn, name, data_sha) {
   .datom_lookup_history_object_sha(conn, name, data_sha, "parquet_sha")
-}
-
-
-#' Most-recent version_history document_sha for a data_sha
-#'
-#' The set half of [.datom_lookup_history_object_sha()]. Unlike its parquet
-#' sibling there is no legacy population to return NULL for: sets record
-#' `document_sha` from their first write, which is what lets a set read treat a
-#' missing one as an error rather than a skip.
-#'
-#' @inheritParams .datom_lookup_history_object_sha
-#' @return Character `document_sha`, or NULL.
-#' @keywords internal
-.datom_lookup_history_document_sha <- function(conn, name, data_sha) {
-  .datom_lookup_history_object_sha(conn, name, data_sha, "document_sha")
-}
-
-
-#' Write Metadata Files Locally
-#'
-#' Writes `metadata.json` and appends to `version_history.json` in the local
-#' git repo. Does NOT commit, push, or touch S3 — the caller handles those.
-#'
-#' @param conn A `datom_conn` object (must be developer with path).
-#' @param name Table name.
-#' @param metadata Named list for metadata.json.
-#' @param metadata_sha SHA of the metadata (the datom "version").
-#' @param message Commit message (stored in version_history entry).
-#' @param original_file_sha SHA of the source file for imported tables; NULL for derived.
-#' @return Invisible list with metadata_sha and local paths written.
-#' @keywords internal
-.datom_write_metadata_local <- function(conn, name, metadata, metadata_sha,
-                                       message = NULL,
-                                       original_file_sha = NULL) {
-  repo_path <- conn$path
-  table_dir <- fs::path(repo_path, name)
-
-  # The history is read before anything is written, so a history that does not
-  # parse stops the write with the shared reader's way out and changes nothing.
-  history_path <- fs::path(table_dir, "version_history.json")
-  history <- .datom_read_clone_json(repo_path, paste0(name, "/version_history.json")) %||%
-    list()
-
-  fs::dir_create(table_dir)
-
-  # metadata.json — current state
-  metadata_path <- fs::path(table_dir, "metadata.json")
-  jsonlite::write_json(metadata, metadata_path, auto_unbox = TRUE, pretty = TRUE)
-
-  # version_history.json — append new entry
-
-  author <- tryCatch(
-    .datom_git_author(repo_path),
-    error = function(e) "unknown"
-  )
-
-  new_entry <- list(
-    version = metadata_sha,
-    data_sha = metadata$data_sha,
-    timestamp = metadata$created_at,
-    author = author,
-    commit_message = message %||% paste0("Update ", name)
-  )
-
-  # Persist parquet_sha alongside original_file_sha so the stored-object
-  # integrity hash travels with each version -- it powers the revert-to-older
-  # reuse scan (.datom_lookup_history_parquet_sha) and version-pinned read
-  # integrity (.datom_resolve_version). Added only when non-NULL to keep
-  # pre-cv1 / metadata_only-carrying-NULL entries clean.
-  if (!is.null(metadata$parquet_sha)) {
-    new_entry$parquet_sha <- metadata$parquet_sha
-  }
-
-  # The same field for a set's stored JSON payload, on the same conditional-add
-  # terms, so every version of a set carries the hash of the bytes that version
-  # pinned. It is here from day one deliberately: sets then never need the
-  # "older entries lack it, skip the check" grace that `parquet_sha` carries for
-  # pre-cv1 tables, and a set read can treat an absent `document_sha` as an
-  # error instead of building a silent-degradation path.
-  #
-  # INERT UNTIL THE SET WRITE PATH LANDS: nothing computes a `document_sha` yet,
-  # so no metadata document reaching this function carries one.
-  if (!is.null(metadata$document_sha)) {
-    new_entry$document_sha <- metadata$document_sha
-  }
-
-  if (!is.null(original_file_sha)) {
-    new_entry$original_file_sha <- original_file_sha
-  }
-
-  # Full-history dedup guard (Requirement 12): scan the ENTIRE history for an
-  # entry whose version already equals this metadata_sha, not just the latest.
-  # This is the S4 fix -- re-syncing an older-but-content-matching file must not
-  # append a duplicate version that would later make datom_read(version=)
-  # ambiguous. O(history) with early exit; the current pointer (metadata.json)
-  # is still written above regardless.
-  exists_already <- purrr::some(
-    history, ~ identical(.x$version %||% "", metadata_sha)
-  )
-  # The new entry is PREPENDED and the existing ones are carried through
-  # untouched, which is also what keeps a field this build cannot place alive on
-  # an older entry -- there is no rebuild here to lose it. Do not "normalise"
-  # these entries on the way past: they describe versions this build may know
-  # nothing about, and an entry rewritten to today's field set would silently
-  # drop whatever a newer datom recorded on it.
-  if (!exists_already) {
-    history <- c(list(new_entry), history)
-  }
-  jsonlite::write_json(history, history_path, auto_unbox = TRUE, pretty = TRUE)
-
-  invisible(list(
-    metadata_sha = metadata_sha,
-    git_paths = c(metadata_path, history_path)
-  ))
-}
-
-
-#' Push Metadata Files to S3
-#'
-#' Uploads the version snapshot, then `version_history.json`, then
-#' `metadata.json` **last**. Called by the one publish path,
-#' [.datom_publish_artifacts()], after the commit and push; a table's data file
-#' is already stored by then, uploaded before any clone file changed. A failed
-#' upload names its key ([.datom_storage_write_json_at()]).
-#'
-#' **Why `metadata.json` last.** Change detection ([.datom_has_changes()]) reads
-#' the stored `metadata.json`, so its arrival is the mark that this step is
-#' done. A break before it leaves the previous version there, and a re-run of
-#' the same write sees the change and finishes the job. With `metadata.json`
-#' first, a break after it made the re-run report "no changes" and leave the
-#' history and snapshot behind for good.
-#'
-#' **The stored history carries one field the clone's copy cannot**, and this is
-#' the reason `commit_sha` exists as an argument here: the clone's
-#' `version_history.json` is inside the commit that would name it, so only a
-#' storage-bound copy can say which commit produced a version. The upload sends
-#' the clone's file wholesale, so without the merge below the field would survive
-#' on the newest version only -- the second write of an artifact would erase the
-#' first version's commit id.
-#'
-#' `commit_sha` is **derived, never authored**. It reaches this function as an
-#' argument only because the caller one layer up already holds the commit it just
-#' made; no exported verb accepts it, and every other entry's value is worked out
-#' from git. See `R/version-commit.R`.
-#'
-#' @param conn A `datom_conn` object.
-#' @param name Table name.
-#' @param metadata Named list for metadata.json.
-#' @param metadata_sha SHA of the metadata (the datom "version").
-#' @param commit_sha The commit that produced `metadata_sha`, or `NULL` from a
-#'   caller that made no commit.
-#' @return Invisible character vector of S3 keys written.
-#' @keywords internal
-.datom_push_metadata_s3 <- function(conn, name, metadata, metadata_sha,
-                                    commit_sha = NULL) {
-  # The clone's version_history.json, as committed.
-  history <- .datom_read_clone_json(conn$path, paste0(name, "/version_history.json")) %||%
-    list()
-
-  # In memory, on the way out. The tracked file stays exactly as committed.
-  history <- .datom_history_with_commit_shas(
-    conn, name, history, version = metadata_sha, commit_sha = commit_sha
-  )
-
-  s3_metadata_key <- .datom_artifact_meta_key(name, "metadata")
-  s3_history_key <- .datom_artifact_meta_key(name, "version_history")
-  s3_versioned_key <- .datom_artifact_snapshot_key(name, metadata_sha)
-
-  # metadata.json last: see the docstring.
-  .datom_storage_write_json_at(conn, s3_versioned_key, metadata)
-  .datom_storage_write_json_at(conn, s3_history_key, history)
-  .datom_storage_write_json_at(conn, s3_metadata_key, metadata)
-
-  invisible(c(s3_versioned_key, s3_history_key, s3_metadata_key))
-}
-
-
-#' Commit, Push, Then Publish to Storage
-#'
-#' The tail of every artifact write. By the time it runs, the data file (a
-#' table's parquet, a set's payload) is already stored, and the clone's files
-#' are on disk. This commits and pushes them, and only then publishes the files
-#' readers follow, through the one publish path ([.datom_publish_artifacts()]):
-#' the artifact's snapshot, history and `metadata.json`, then the manifest.
-#' **The push still decides whose write readers see** -- a clone that cannot
-#' push publishes nothing they follow -- so two people's writes meet in git, as
-#' code does, before storage changes. The data file needs no such gate: it is
-#' content-addressed, never replaced once stored, and named by nothing until
-#' this publishes. Nothing may move a publish above the push.
-#'
-#' The documents go up as committed: the publish reads them back from the
-#' clone, so storage holds exactly what git holds. When the pull inside the
-#' push brought in a teammate's commit, the manifest goes up only if every
-#' other row agrees with storage, since the teammate's own upload may not have
-#' landed yet.
-#'
-#' Extracted when the set write arrived, and the extraction is the point rather
-#' than tidiness: this sequence was previously inline in [datom_write()], so a
-#' second write verb had to either call it or grow a parallel copy -- and a second
-#' copy of "git must succeed before readers are pointed at a version" is a second
-#' place for that rule to be broken by a change that only looks at one of them.
-#'
-#' @param conn A `datom_conn` object (developer, with a local path).
-#' @param name Artifact name.
-#' @param git_paths Absolute paths of the files this write produced in the clone.
-#'   `.datom/manifest.json` is added here rather than by each caller, since every
-#'   write updates it.
-#' @param message Commit message.
-#' @return The commit SHA.
-#' @keywords internal
-.datom_commit_and_publish <- function(conn, name, git_paths, message) {
-  git_files <- c(
-    fs::path_rel(git_paths, conn$path),
-    ".datom/manifest.json"
-  )
-  commit_sha <- .datom_git_commit(conn$path, git_files, message)
-  pulled_in <- .datom_git_push(conn$path, pat = conn$github_pat)
-
-  # The commit is threaded through rather than re-derived: this function made it,
-  # so the stored history can name it without a git walk.
-  .datom_publish_artifacts(
-    conn, name,
-    commit_sha = commit_sha,
-    recheck_manifest = isTRUE(pulled_in)
-  )
-
-  commit_sha
 }
 
 
@@ -1535,5 +814,123 @@ datom_write <- function(conn,
     metadata_sha = metadata_sha,
     action = change_type,
     commit_sha = commit_sha
+  ))
+}
+
+#' Publish One Table's Committed Version: `datom_write(conn, name =)`
+#'
+#' The metadata-only route. It rewrites none of the table's files: it publishes
+#' the table's committed version -- snapshot, `version_history.json` and
+#' `metadata.json`, then the manifest -- when storage lacks it. It makes no
+#' commit. The case it is for: a write whose push succeeded and whose metadata
+#' upload failed, so GitHub has the new version and readers still see the old.
+#'
+#' Heal runs here with **two lists**: the table is one the route publishes, and
+#' none whose files it writes again. So heal's publish pushes and publishes the
+#' table's committed version (the case above), while any uncommitted change to
+#' its files or its manifest row stops the route before anything changes,
+#' naming `datom_validate(fix = TRUE)`: datom's own files are not edited by hand
+#' (an uncommitted change to one is treated as an unfinished write). To change a
+#' table's custom metadata, write it with
+#' `datom_write(conn, data, name, metadata = )`.
+#'
+#' In order: heal's reset (which starts with the merge check), the route's own
+#' pull (the format check runs again after a merge), the check that the table
+#' exists, heal's publish (a push first when the clone holds commits the remote
+#' lacks, so storage never names a version GitHub does not have), then change
+#' detection against the stored `metadata.json`, which catches what heal's
+#' comparison of manifest rows cannot see: a stored `metadata.json` that differs
+#' while the stored manifest row agrees. Everything goes up through the one
+#' publish path, [.datom_publish_artifacts()], which pushes first when the clone
+#' is ahead (heal pushed only for a differing row), with each history entry's
+#' commit worked out from git.
+#'
+#' @param conn Connection object.
+#' @param name Table name.
+#' @return Invisibly, a list with `name`, `metadata_sha` (the committed version)
+#'   and `action`: `"published"` when this call published the table, `"none"`
+#'   when storage already held it.
+#' @keywords internal
+.datom_sync_metadata <- function(conn, name) {
+  .datom_validate_name(name)
+
+  if (conn$role != "developer") {
+    cli::cli_abort(c(
+      "Metadata sync requires {.val developer} role.",
+      "i" = "Current role: {.val {conn$role}}."
+    ))
+  }
+
+  if (is.null(conn$path)) {
+    cli::cli_abort(c(
+      "Metadata sync requires a local git repo path.",
+      "i" = "Use {.fn datom_get_conn} with a datom-initialized repo."
+    ))
+  }
+
+  repo_path <- conn$path
+  table_dir <- fs::path(repo_path, name)
+
+  # Heal publishes this table and rewrites none of its files, so an uncommitted
+  # change to them stops the route. The pull then brings the clone up to date. A
+  # collaborator on a newer datom can land their manifest or this table's
+  # metadata.json in it, so after a merge the forward-compatibility checks run
+  # again on every artifact, against what the pull left on disk; without a merge
+  # nothing new arrived, and the check at datom_write()'s door already read this
+  # table.
+  .datom_heal(conn, artifact = name, rewrite = character())
+  .datom_pull_before_write(conn)
+
+  # After the pull, which can bring the table in; before heal's publish, so a
+  # mistyped name pushes nothing.
+  metadata_path <- fs::path(table_dir, "metadata.json")
+  if (!fs::file_exists(metadata_path)) {
+    cli::cli_abort(c(
+      "No metadata found for table {.val {name}}.",
+      "i" = "Expected {.path {metadata_path}} to exist."
+    ))
+  }
+
+  # The case this route exists for -- the table's committed version pushed or
+  # not, its stored manifest row behind -- is heal's publish.
+  published <- .datom_heal_publish(conn, artifact = name)$published
+  if (name %in% names(published)) {
+    return(invisible(list(
+      name = name,
+      metadata_sha = published[[name]],
+      action = "published"
+    )))
+  }
+
+  metadata <- .datom_read_clone_json(repo_path, paste0(name, "/metadata.json"))
+  metadata_sha <- .datom_compute_metadata_sha(metadata)
+
+  # The stored metadata.json can differ while the stored manifest row agrees
+  # (two publishes that crossed, or a document committed outside datom); heal
+  # compares manifest rows only, so the route checks the document itself.
+  change_type <- .datom_has_changes(conn, name, metadata$data_sha, metadata_sha)$change_type
+
+  if (change_type == "none") {
+    cli::cli_alert_info("No metadata changes for {.val {name}}. Skipping sync.")
+    return(invisible(list(
+      name = name,
+      metadata_sha = metadata_sha,
+      action = "none"
+    )))
+  }
+
+  # The publish pushes first when the clone is ahead (heal pushed only for a
+  # differing manifest row, which this case is not), so storage never names a
+  # version GitHub lacks. The route makes no commit, so it has none to hand on:
+  # every history entry's `commit_sha` is worked out from git. See
+  # `R/version-commit.R`.
+  .datom_publish_artifacts(conn, name)
+
+  cli::cli_alert_success("Published {.val {name}}'s committed version to storage.")
+
+  invisible(list(
+    name = name,
+    metadata_sha = metadata_sha,
+    action = "published"
   ))
 }

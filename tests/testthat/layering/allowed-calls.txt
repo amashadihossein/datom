@@ -1,0 +1,4 @@
+# Wrong-way calls allowed for now, one "caller -> callee" per line, sorted.
+# The layering test fails on a wrong-way call not listed here, and on a line
+# that is no longer a wrong-way call. Lines are only ever deleted.
+

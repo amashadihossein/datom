@@ -1,0 +1,99 @@
+# datom's blocks, bottom to top. A function may call functions in its own block
+# and in blocks listed earlier in this file, never in a block listed later.
+#
+# [name] starts a block; the files below it belong to it. Lines starting with >
+# straight after a block name hold its purpose. Blank lines and # lines are
+# ignored. Every R/ file that holds a function is listed exactly once; a file
+# with no function (datom-package.R) is not listed.
+#
+# Read by tests/testthat/test-layering.R and dev/map.R.
+
+[foundation]
+> Small rules everything else relies on: checking names and inputs, building storage paths,
+> deciding what may be hashed, and merging lineage lists. Knows nothing about storage, git or a
+> project.
+utils-validate.R
+utils-path.R
+hashable.R
+hashable-set.R
+manifest-upgrade.R
+lineage.R
+example-data.R
+
+[storage]
+> Where data bytes live: S3 or a local folder behind one set of calls, and the store objects that
+> carry the credentials for them.
+utils-local.R
+credentials.R
+utils-s3.R
+utils-storage.R
+store.R
+storage.R
+
+[git]
+> The plain git steps datom needs (commit, fetch, branch, identity, remote address), with no idea
+> what a datom write is.
+utils-git.R
+
+[documents]
+> datom's own files and what they mean: version ids, metadata.json, version history, the
+> manifest, the checks that a file's format is one this datom understands, and the shape of a
+> connection object.
+utils-sha.R
+version-commit.R
+forward-compat.R
+manifest-rebuild.R
+manifest.R
+conn-class.R
+
+[governance]
+> Reading the governance side: where a project's data lives (ref.json), the governance pointer,
+> and the project register. Writing it belongs to datomanager.
+governance_json.R
+ref.R
+utils-gov.R
+projects.R
+
+[write protocol]
+> How any change reaches git and storage safely: pull and push, the steps every write shares, and
+> heal, which finishes or resets what an interrupted command left behind.
+heal.R
+write-steps.R
+pull-push.R
+
+[connection]
+> Opening a connection: working out the role (developer or reader), where the data is, and that
+> the clone and the store agree.
+conn.R
+
+[tables]
+> Reading and writing one table.
+read_write.R
+
+[sets]
+> Sets: a named, versioned list of members (tables or files), built, edited, written and fetched.
+set.R
+set-draft.R
+set-edit.R
+set-members.R
+member.R
+sync-set.R
+
+[lineage]
+> Naming what a table was built from, and following that record back.
+lineage-commands.R
+
+[sync]
+> Bringing a clone up to date, and importing a folder of input files as tables in one go.
+sync.R
+
+[inspect]
+> Looking at a project without changing it, plus datom_validate(fix = TRUE), the repair.
+validate.R
+query.R
+summary.R
+
+[repo admin]
+> Creating, cloning, moving and deleting a project, and committing or pushing the user's own
+> files in it.
+repo.R

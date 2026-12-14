@@ -40,5 +40,5 @@ the file list and the `probes` list, check that each edit's text matches exactly
 it while the full suite runs. The per-task scripts this spec used were removed once their results
 were in the commit messages; each is in the commit that added it (`tasks.md` names the commit).
 
-`datom-py-parity-issue-draft.md` is the draft of the datom-py follow-up issue. Delete it once the
-issue is filed.
+The draft of the datom-py follow-up issue was filed as
+[amashadihossein/datom-py#9](https://github.com/amashadihossein/datom-py/issues/9) and deleted.

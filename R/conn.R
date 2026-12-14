@@ -1,1037 +1,6 @@
-# --- datom_conn S3 class -------------------------------------------------------
-
-#' Create a datom Connection Object
-#'
-#' Internal constructor for the `datom_conn` S3 class. Two modes:
-#' - **Developer**: has `path` to local repo + git access
-#' - **Reader**: S3-only access, no local repo
-#'
-#' The primary fields (`root`, `prefix`, `region`, `client`) refer to
-#' the **data store**. Governance store fields are prefixed with `gov_`.
-#'
-#' The repo's writer floor (`min_writer_version`) is not held here: the write
-#' check reads it from the clone's `project.yaml` on every write
-#' ([.datom_check_writer_floor()]), so a floor raised in a pull binds the write
-#' it arrived in.
-#'
-#' @param project_name Project name string.
-#' @param root Storage root (S3 bucket name or local directory path).
-#' @param prefix Storage prefix (can be NULL).
-#' @param region AWS region string (data store). Ignored for local backend.
-#' @param client A storage client (paws S3 client or NULL for local).
-#' @param path Local repo path (NULL for readers).
-#' @param role One of `"developer"` or `"reader"`.
-#' @param endpoint The data store's S3 endpoint URL, from its store component
-#'   ([datom_store_s3()]). NULL for standard AWS S3.
-#' @param gov_root Governance storage root (can be NULL for legacy conns).
-#' @param gov_prefix Governance prefix (can be NULL).
-#' @param gov_region Governance region (can be NULL).
-#' @param gov_backend Governance storage backend (`"s3"` or `"local"`), set
-#'   from the governance store component. NULL on solo (no-governance) conns.
-#'   Independent of `backend` (the data backend): a project may keep data on
-#'   one backend and governance on another.
-#' @param gov_client Governance storage client (can be NULL).
-#' @param gov_endpoint The governance store's S3 endpoint URL, from its own
-#'   store component, so data and governance can sit on different services.
-#'   NULL for standard AWS S3 or a local governance store.
-#' @param gov_local_path Absolute path to the local gov clone (NULL for readers).
-#' @param data_repo_url HTTPS URL of the data GitHub repository. Populated at
-#'   conn-construction time from the git remote or store. NULL for readers or
-#'   when not yet known.
-#' @param github_pat GitHub personal access token held in memory only. Sourced
-#'   from `store$github_pat` at conn-construction time. Never persisted to disk
-#'   and never printed.
-#' @param github_api_url GitHub API base URL. Sourced from
-#'   `store$github_api_url` at conn-construction time. Defaults to
-#'   `"https://api.github.com"` when not set.
-#'
-#' @return A `datom_conn` object.
-#' @keywords internal
-new_datom_conn <- function(project_name,
-                          root,
-                          prefix = NULL,
-                          region = "us-east-1",
-                          client = NULL,
-                          path = NULL,
-                          role = c("reader", "developer"),
-                          endpoint = NULL,
-                          gov_root = NULL,
-                          gov_prefix = NULL,
-                          gov_region = NULL,
-                          gov_backend = NULL,
-                          gov_client = NULL,
-                          gov_endpoint = NULL,
-                          gov_local_path = NULL,
-                          backend = "s3",
-                          data_repo_url = NULL,
-                          github_pat = NULL,
-                          github_api_url = NULL,
-                          cred_id = NULL,
-                          credentials = NULL,
-                          gov_cred_id = NULL,
-                          gov_credentials = NULL) {
-  role <- match.arg(role)
-  backend <- match.arg(backend, c("s3", "local"))
-
-  if (!is.character(project_name) || length(project_name) != 1L ||
-      is.na(project_name) || !nzchar(project_name)) {
-    cli::cli_abort("{.arg project_name} must be a single non-empty string.")
-  }
-
-  if (!is.character(root) || length(root) != 1L ||
-      is.na(root) || !nzchar(root)) {
-    cli::cli_abort("{.arg root} must be a single non-empty string.")
-  }
-
-  if (!is.null(prefix)) {
-    if (!is.character(prefix) || length(prefix) != 1L || is.na(prefix)) {
-      cli::cli_abort("{.arg prefix} must be a single string or NULL.")
-    }
-  }
-
-  # Region required for S3, optional (NULL) for local
-  if (backend == "s3") {
-    if (!is.character(region) || length(region) != 1L ||
-        is.na(region) || !nzchar(region)) {
-      cli::cli_abort("{.arg region} must be a single non-empty string.")
-    }
-  }
-
-  if (!is.null(path)) {
-    if (!is.character(path) || length(path) != 1L || is.na(path)) {
-      cli::cli_abort("{.arg path} must be a single string or NULL.")
-    }
-  }
-
-  if (!is.null(gov_local_path)) {
-    if (!is.character(gov_local_path) || length(gov_local_path) != 1L ||
-        is.na(gov_local_path) || !nzchar(gov_local_path)) {
-      cli::cli_abort("{.arg gov_local_path} must be a single non-empty string or NULL.")
-    }
-  }
-
-  if (role == "developer" && is.null(path)) {
-    cli::cli_abort("Developer connections require a {.arg path} to the local repo.")
-  }
-
-  structure(
-    list(
-      project_name  = project_name,
-      backend       = backend,
-      root          = root,
-      prefix        = prefix,
-      region        = region,
-      client        = client,
-      path          = path,
-      role          = role,
-      endpoint      = endpoint,
-      gov_root      = gov_root,
-      gov_prefix    = gov_prefix,
-      gov_region    = gov_region,
-      gov_backend   = gov_backend,
-      gov_client    = gov_client,
-      gov_endpoint  = gov_endpoint,
-      gov_local_path = gov_local_path,
-      data_repo_url = data_repo_url,
-      github_pat    = github_pat,
-      github_api_url = github_api_url,
-      cred_id       = cred_id,
-      credentials   = credentials,
-      gov_cred_id   = gov_cred_id,
-      gov_credentials = gov_credentials
-    ),
-    class = "datom_conn"
-  )
-}
-
-
-#' Scope-Selecting Connection Accessor
-#'
-#' Returns the connection shaped for either the data or governance store.
-#' The storage dispatch layer (`.datom_storage_*`) reads `conn$root`,
-#' `conn$prefix`, and `conn$client`; this accessor swaps those fields when
-#' callers need to operate on the governance store.
-#'
-#' Single source of truth for "which store am I talking to right now?" --
-#' replaces ad-hoc `conn$gov_client` peeking and the prior `.datom_gov_conn()`
-#' helper.
-#'
-#' @param conn A `datom_conn` object.
-#' @param scope Either `"data"` (default; returns `conn` unchanged) or
-#'   `"gov"` (returns a sub-conn with governance fields swapped in).
-#' @return A `datom_conn` object scoped to the requested store.
-#' @keywords internal
-.datom_conn_for <- function(conn, scope = c("data", "gov")) {
-  scope <- match.arg(scope)
-
-  if (scope == "data") return(conn)
-
-  # scope == "gov" -- gov-only callers are responsible for the user-facing
-  # "no governance attached" error before reaching here. This accessor is a
-  # pure shape transform. The gov sub-conn's backend comes from gov_backend
-  # (the governance store's backend), which is independent of conn$backend
-  # (the data backend) -- a project may keep data and gov on different backends.
-  structure(
-    list(
-      project_name = conn$project_name,
-      backend      = conn$gov_backend,
-      root         = conn$gov_root,
-      prefix       = conn$gov_prefix,
-      region       = conn$gov_region,
-      client       = conn$gov_client,
-      path         = conn$path,
-      role         = conn$role,
-      endpoint     = conn$gov_endpoint,
-      cred_id      = conn$gov_cred_id,
-      credentials  = conn$gov_credentials
-    ),
-    class = "datom_conn"
-  )
-}
-
-
-#' Require Governance Attached on a Connection
-#'
-#' Guard helper used by gov-only commands (e.g. `datom_projects`) to fail with
-#' a single uniform message when called on a no-governance connection.
-#'
-#' @param conn A `datom_conn` object.
-#' @param what Character. The user-facing name of the calling function
-#'   (e.g. `"datom_projects()"`), used in the error message.
-#' @return Invisible `TRUE` when gov is attached. Aborts otherwise.
-#' @keywords internal
-.datom_require_gov <- function(conn, what) {
-  if (!is.null(conn$gov_root)) return(invisible(TRUE))
-
-  cli::cli_abort(c(
-    "{what} requires governance, but this project has no governance attached.",
-    "i" = "Governance is attached with {.fn gov_attach} from the datomanager package, which is planned and not yet released."
-  ))
-}
-
-
-#' Check if Object is a datom Connection
-#'
-#' @param x Object to test.
-#' @return TRUE or FALSE.
-#' @keywords internal
-is_datom_conn <- function(x) {
-  inherits(x, "datom_conn")
-}
-
-
-#' Print a datom Connection
-#'
-#' Displays a clean summary without exposing credentials or the S3 client.
-#'
-#' @param x A `datom_conn` object.
-#' @param ... Ignored.
-#' @return Invisible `x`.
-#' @export
-#' @examples
-#' # Offline, self-contained: a bare git repo stands in for GitHub and a
-#' # local directory for object storage.
-#' if (requireNamespace("git2r", quietly = TRUE)) {
-#'   tmp <- tempfile("datom-example-")
-#'   remote <- file.path(tmp, "remote.git")
-#'   dir.create(remote, recursive = TRUE)
-#'   git2r::init(remote, bare = TRUE)
-#'
-#'   store <- datom_store(
-#'     data = datom_store_local(file.path(tmp, "storage")),
-#'     data_repo_url = remote # a folder remote needs no token
-#'   )
-#'   datom_init_repo(file.path(tmp, "repo"), "example_project", store)
-#'   conn <- datom_get_conn(file.path(tmp, "repo"), store)
-#'
-#'   print(conn)
-#'
-#'   unlink(tmp, recursive = TRUE)
-#' }
-print.datom_conn <- function(x, ...) {
-  cli::cli_h3("datom connection")
-  cli::cli_ul()
-  cli::cli_li("Project: {.val {x$project_name}}")
-  cli::cli_li("Backend: {.val {x$backend}}")
-  cli::cli_li("Role: {.val {x$role}}")
-  cli::cli_li("Data root: {.val {x$root}}")
-
-  if (!is.null(x$prefix)) {
-    cli::cli_li("Data prefix: {.val {x$prefix}}")
-  }
-
-  if (!is.null(x$region) && x$backend != "local") {
-    cli::cli_li("Data region: {.val {x$region}}")
-  }
-
-  if (!is.null(x$gov_root)) {
-    cli::cli_li("Gov root: {.val {x$gov_root}}")
-    if (!is.null(x$gov_prefix)) {
-      cli::cli_li("Gov prefix: {.val {x$gov_prefix}}")
-    }
-    if (!is.null(x$gov_region) && !identical(x$gov_region, x$region)) {
-      cli::cli_li("Gov region: {.val {x$gov_region}}")
-    }
-    if (!is.null(x$gov_endpoint) && !identical(x$gov_endpoint, x$endpoint)) {
-      cli::cli_li("Gov endpoint: {.val {x$gov_endpoint}}")
-    }
-  } else {
-    cli::cli_li("Governance: not attached")
-  }
-
-  if (!is.null(x$endpoint)) {
-    cli::cli_li("Endpoint: {.val {x$endpoint}}")
-  }
-  fn_parts <- c(data = !is.null(x$cred_id), governance = !is.null(x$gov_cred_id))
-  if (any(fn_parts)) {
-    parts <- names(fn_parts)[fn_parts]
-    cli::cli_li("Credentials ({paste(parts, collapse = ' and ')}): from a function")
-  }
-  if (!is.null(x$path)) {
-    cli::cli_li("Path: {.path {normalizePath(x$path, mustWork = FALSE)}}")
-  }
-
-  if (!is.null(x$data_repo_url)) {
-    cli::cli_li("Data repo: {.url {x$data_repo_url}}")
-  }
-
-  cli::cli_end()
-  invisible(x)
-}
 
 
 # --- Exported connection functions --------------------------------------------
-
-#' Create a New datom Project
-#'
-#' Run once to start a new [project][datom-package]. It creates the project
-#' folder (including an `input_files/` folder for files you want to bring in),
-#' sets up git, pushes a first commit to the project's git repo -- creating it
-#' if `create_repo = TRUE` -- and records the new, empty project in storage.
-#' The store must be a writer store: one with a repo address or a GitHub token
-#' (see [datom_store()]). To join a project that already exists, use
-#' [datom_clone()] instead.
-#'
-#' The git repo can be on GitHub (an `https://` address and a token) or in a
-#' folder (a local or network path, no token). A folder address must hold an
-#' empty bare git repo, or be a new or empty folder with `create_repo = TRUE`;
-#' anything else stops before a single file is written. Its parent folder must
-#' already exist.
-#'
-#' Initializes the **data repository only**. The project is left as a solo
-#' project: `project.yaml` is the location authority, no `governance.json` /
-#' `dispatch.json` / `ref.json` is written, and `project.yaml` omits the
-#' `storage.governance` and `repos.governance` blocks. A governance store
-#' component on `store`, if present, is ignored here. Governance is attached
-#' later via the governance layer (`gov_attach()`).
-#'
-#' @section If it stops partway:
-#' If `datom_init_repo()` stops before its first push, for example at the commit
-#' or on a dropped connection at the push, it removes what it created, and the
-#' same call run again starts afresh. If it stops after the push, while
-#' connecting to storage or recording the project there, the git repo is kept
-#' and the message says how to finish: connect with
-#' `conn <- datom_get_conn(path, store)`, using the same store, then run
-#' `datom_validate(conn, fix = TRUE)`. Running `datom_init_repo()` again in a
-#' folder that already holds a project refuses before touching the git repo or
-#' storage, and names both that repair and, labelled as abandoning the project,
-#' how to start over.
-#'
-#' The new repo accepts writes only from datom 0.3.0 or later (its
-#' `min_writer_version`); see "Which datom may write to a repo" in
-#' [datom_write()].
-#'
-#' @param path Path to the project folder. Defaults to current directory.
-#' @param project_name Project name, used for S3 namespace and git repo.
-#' @param store A `datom_store` object (from `datom_store()`). Must have role
-#'   `"developer"`: a `data_repo_url`, or a `github_pat` to create a GitHub
-#'   repo.
-#' @param create_repo If `TRUE`, create the repo. With a folder
-#'   `data_repo_url`, creates an empty bare git repo there (reusing one that is
-#'   already empty). With no `data_repo_url`, creates a GitHub repo via the API,
-#'   using the store's token. Refused with an `https://` `data_repo_url`.
-#' @param repo_name GitHub repo name when `create_repo = TRUE`. Defaults to
-#'   `project_name`. Useful when the project name (e.g., `"STUDY_001"`) isn't
-#'   a good GitHub repo name. Refused with a folder address, whose path
-#'   already names the repo.
-#' @param max_file_size_gb Maximum file size limit in GB. Default 1000 (1TB).
-#' @param git_ignore Character vector of patterns to add to .gitignore.
-#' @param mode Project mode, or `NULL` (the default) for an ordinary data repo
-#'   that onboards source files. The only other accepted value is `"product"`,
-#'   which declares a repo that **builds** its artifacts instead: it holds one
-#'   set, writes derived tables, and refuses the file-import path. Absent is not
-#'   a missing value here -- it *is* "ordinary data repo", which is why nothing
-#'   is written to `project.yaml` unless you ask for a product.
-#' @param set Name of the set a `mode = "product"` repo owns. Required with
-#'   `mode = "product"` and refused without it: one repo holds one set, and a
-#'   product repo that names none passes the mode check and then fails every set
-#'   write, which is a repo that looks initialised and is not.
-#' @param .force If `TRUE`, skip the storage namespace safety check. Use only for
-#'   intentional takeover of an existing namespace. Default `FALSE`. Two cases it
-#'   does not cover, both refusals that stand:
-#'   * a namespace that cannot be **reached**, because the manifest upload later in
-#'     this function needs the same storage, so skipping the check buys nothing;
-#'   * a `mode = "product"` repo, whose namespace check has no override at all --
-#'     passing `.force` there is an error rather than a no-op, since a dropped
-#'     override leaves you believing you took a namespace over when you did not.
-#'
-#' @return Invisible TRUE on success.
-#' @export
-#'
-#' @examples
-#' # Offline, self-contained: a bare git repo stands in for GitHub and a
-#' # local directory for object storage.
-#' if (requireNamespace("git2r", quietly = TRUE)) {
-#'   tmp <- tempfile("datom-example-")
-#'   remote <- file.path(tmp, "remote.git")
-#'   dir.create(remote, recursive = TRUE)
-#'   git2r::init(remote, bare = TRUE)
-#'
-#'   store <- datom_store(
-#'     data = datom_store_local(file.path(tmp, "storage")),
-#'     data_repo_url = remote # a folder remote needs no token
-#'   )
-#'
-#'   datom_init_repo(
-#'     path = file.path(tmp, "repo"),
-#'     project_name = "example_project",
-#'     store = store
-#'   )
-#'   print(list.files(file.path(tmp, "repo"), all.files = TRUE, no.. = TRUE))
-#'
-#'   unlink(tmp, recursive = TRUE)
-#' }
-datom_init_repo <- function(path = ".",
-                           project_name,
-                           store,
-                           create_repo = FALSE,
-                           repo_name = project_name,
-                           max_file_size_gb = 1000,
-                           mode = NULL,
-                           set = NULL,
-                           git_ignore = c(
-                             ".Rprofile", ".Renviron", ".Rhistory",
-                             ".Rapp.history", ".Rproj.user/",
-                             ".DS_Store", "*.csv", "*.tsv",
-                             "*.rds", "*.txt", "*.parquet",
-                             "*.sas7bdat", ".RData", ".RDataTmp",
-                             "*.html", "*.png", "*.pdf",
-                             ".vscode/", "rsconnect/"
-                           ),
-                           .force = FALSE) {
-  .datom_check_git2r()
-
-  # --- Input validation -------------------------------------------------------
-  .datom_validate_name(project_name)
-
-  if (!is_datom_store(store)) {
-    cli::cli_abort("{.arg store} must be a {.cls datom_store} object.")
-  }
-
-  if (store$role != "developer") {
-    cli::cli_abort(c(
-      "{.fn datom_init_repo} requires a developer store.",
-      "i" = "Give {.fn datom_store} a {.arg data_repo_url}: a folder needs no token, an {.code https://} address needs {.arg github_pat}.",
-      "i" = "Or give it only {.arg github_pat} and set {.code create_repo = TRUE} to create a GitHub repo."
-    ))
-  }
-
-  if (!is.numeric(max_file_size_gb) || length(max_file_size_gb) != 1L ||
-      is.na(max_file_size_gb) || max_file_size_gb <= 0) {
-    cli::cli_abort("{.arg max_file_size_gb} must be a positive number.")
-  }
-
-  # --- Project mode ------------------------------------------------------------
-  # Validated together, because each is meaningless without the other: a product
-  # repo naming no set passes the set-write mode check and then fails its name
-  # check on every write, and a set name with no mode is a declaration nothing
-  # reads. Both fail here, at the call that could have got it right, rather than
-  # at a write days later.
-  if (!is.null(mode)) {
-    if (!.datom_is_text_scalar(mode) || !identical(mode, "product")) {
-      cli::cli_abort(c(
-        "{.arg mode} must be {.val product}, or {.code NULL} for an ordinary \\
-         data repo.",
-        "x" = "Got: {.val {mode}}",
-        "i" = "A product repo builds its artifacts and holds one set; an \\
-               ordinary repo onboards source files."
-      ))
-    }
-    if (!.datom_is_text_scalar(set)) {
-      cli::cli_abort(c(
-        "A {.val product} repo must name the set it owns.",
-        "i" = "Pass {.arg set} as well: one repo holds one set, and the \\
-               declaration is what says which.",
-        "i" = "Without it, {.fn datom_write_set} refuses every write into this \\
-               repo."
-      ))
-    }
-    # The same validator the set-write gate runs, so the two cannot disagree
-    # about what a legal name is.
-    .datom_validate_name(set)
-
-    # Refused rather than ignored. A product repo's namespace check has no
-    # opt-out, so honouring this flag is impossible and dropping it silently
-    # leaves the caller believing they overrode something -- they asked for a
-    # takeover, did not get one, and were never told. Same rule as refusing a
-    # version or labels supplied beside a member record that already carries
-    # them: ignoring an argument reports success for an action nobody requested.
-    if (isTRUE(.force)) {
-      cli::cli_abort(c(
-        "{.code .force = TRUE} does not apply to a {.val product} repo.",
-        "x" = "Its namespace check has no override, so nothing would be forced.",
-        "i" = "A whole namespace is what teardown and prefix-delete operate on, \\
-               so a product sharing one with the study it was built from means \\
-               deleting the product can delete the raw data.",
-        "i" = "Drop {.arg .force}, and give this repo its own {.arg prefix} or \\
-               location."
-      ))
-    }
-  } else if (!is.null(set)) {
-    cli::cli_abort(c(
-      "{.arg set} was given without {.code mode = \"product\"}.",
-      "i" = "Only a product repo owns a set. Pass both, or neither.",
-      "i" = "A set name alone declares nothing: no code reads it."
-    ))
-  }
-
-  # --- A folder already initialised --------------------------------------------
-  # Before anything touches the remote or storage, so every re-run in such a
-  # folder meets this one refusal, whatever the remote: later, a folder remote
-  # refuses as "already has content" and `create_repo = TRUE` would first create
-  # a GitHub repo and leave it empty. The refusal cannot tell whether an earlier
-  # run stopped after its push, so it gives both ways out.
-  path <- fs::path_abs(path)
-  .datom_check_init_folder_free(path)
-
-  # --- Resolve data_repo_url -------------------------------------------------
-  remote_url <- store$data_repo_url
-  is_folder_remote <- !is.null(remote_url) &&
-    .datom_git_address_kind(remote_url) == "folder"
-
-  # A folder address is checked in full here, before the namespace check and
-  # before any local file, so a refusal leaves nothing behind. The bare repo
-  # itself is created only just before the first push (see below).
-  folder_remote <- NULL
-  if (is_folder_remote) {
-    if (!missing(repo_name)) {
-      cli::cli_abort(c(
-        "{.arg repo_name} does not apply to a folder address.",
-        "i" = "The folder path {.path {remote_url}} already names the repo."
-      ))
-    }
-    folder_remote <- .datom_init_folder_remote(remote_url, create = isTRUE(create_repo))
-    remote_url <- folder_remote$url
-  }
-
-  if (isTRUE(create_repo) && !is.null(remote_url) && !is_folder_remote) {
-    cli::cli_abort(c(
-      "{.arg create_repo} and a web {.arg data_repo_url} are mutually exclusive.",
-      "i" = "Either set {.code create_repo = TRUE} to create a GitHub repo, or provide {.arg data_repo_url} on the store, not both.",
-      "i" = "With a folder address, {.code create_repo = TRUE} creates a bare git repo there."
-    ))
-  }
-
-  if (isTRUE(create_repo) && !is_folder_remote) {
-    remote_url <- .datom_create_github_repo(
-      repo_name = repo_name,
-      pat = store$github_pat,
-      org = store$github_org,
-      api_url = store$github_api_url
-    )
-  }
-
-  if (is.null(remote_url)) {
-    cli::cli_abort(c(
-      "No remote URL available.",
-      "i" = "Either provide {.arg data_repo_url} on the store or set {.code create_repo = TRUE}."
-    ))
-  }
-
-  # State flags + safe-delete helper used by the data-file rollback on.exit
-  # below. datom_init_repo initializes the data repo only -- no gov clone is
-  # created or touched here (governance attaches later via the governance layer).
-  .git_pushed <- FALSE
-  .init_success <- FALSE
-  .bare_created <- FALSE
-  .bare_dir_created <- FALSE
-  .safe_delete <- function(p, is_dir = TRUE) {
-    tryCatch(
-      if (is_dir) fs::dir_delete(p) else fs::file_delete(p),
-      error = function(e) NULL
-    )
-  }
-
-  # --- S3 namespace safety check for data store ------------------------------
-  # Use data component for storage operations (where manifest lives)
-  data_backend <- .datom_store_backend(store$data)
-  data_root <- .datom_store_root(store$data)
-  data_prefix <- store$data$prefix
-  data_region <- .datom_store_region(store$data)
-
-  # A product repo is checked on EVERY backend and cannot opt out, which is two
-  # widenings of the same condition rather than one:
-  #
-  #   * the backend test -- the check reaches storage through the dispatch layer
-  #     and works unchanged on a local store, so restricting it to s3 left local
-  #     product repos with no check at all, which is the backend most product
-  #     fixtures use.
-  #   * `.force` -- the documented takeover override. For a product repo the
-  #     override is what the guard exists to stop: teardown and prefix-delete
-  #     operate on a whole namespace, so a product sharing a prefix with its
-  #     source study means deleting the product can delete the raw data. An
-  #     ordinary repo keeps the override, because the blast radius argument is
-  #     about a product sitting on top of data it did not produce.
-  #
-  # Deliberately NOT widened for ordinary repos: they keep both the s3-only scope
-  # and the override exactly as they had them. The local gap for an ordinary repo
-  # is recorded rather than closed here -- closing it is a behaviour change for
-  # every local repo, which is its own decision and not this task's.
-  is_product_init <- identical(mode %||% "", "product")
-  check_namespace <- if (is_product_init) TRUE else {
-    data_backend == "s3" && !isTRUE(.force)
-  }
-
-  if (check_namespace) {
-    # One builder for both backends, rather than an S3 client spelled out here:
-    # the check reaches storage through the dispatch layer, so a local store needs
-    # a conn with no client at all, and this is the function that already knows
-    # which shape to make. It is the same one init uses for the real data conn.
-    #
-    # Only the CONSTRUCTION is tolerated, and only because it can fail before any
-    # storage call is attempted -- a malformed credential shape, say. An
-    # unreachable store is a refusal, not a warning: see
-    # .datom_check_namespace_free(). That never yielded a working offline init
-    # anyway, because the manifest upload below needs the same storage.
-    #
-    # The check itself runs OUTSIDE any handler, deliberately. This used to wrap
-    # the whole sequence and re-raise the refusal by matching its message text,
-    # which meant rewording that message would have silently turned a refusal into
-    # a warning, and any other abort raised inside the check was swallowed with
-    # nothing failing to say so.
-    check_conn <- tryCatch(
-      .datom_build_init_conn(
-        project_name, store$data, path = NULL, role = "reader"
-      ),
-      error = function(e) {
-        cli::cli_alert_warning(
-          "Could not build a connection to check the namespace: {conditionMessage(e)}"
-        )
-        NULL
-      }
-    )
-
-    # The override bullet in that refusal is the caller's policy to declare, not
-    # the checker's to assume: a product repo has no opt-out, so advising one
-    # would send exactly those users to a flag that changes nothing.
-    if (!is.null(check_conn)) {
-      .datom_check_namespace_free(check_conn, overridable = !is_product_init)
-    }
-  }
-
-  # --- Create directory structure ---------------------------------------------
-  datom_dir   <- fs::path(path, ".datom")
-  input_dir  <- fs::path(path, "input_files")
-  gitignore  <- fs::path(path, ".gitignore")
-  readme_file <- fs::path(path, "README.md")
-  git_dir    <- fs::path(path, ".git")
-
-  path_existed   <- fs::dir_exists(path)
-  datom_existed   <- fs::dir_exists(datom_dir)
-  input_existed  <- fs::dir_exists(input_dir)
-  gi_existed     <- fs::file_exists(gitignore)
-  readme_existed <- fs::file_exists(readme_file)
-  git_existed    <- fs::dir_exists(git_dir)
-
-  on.exit({
-    if (!.init_success && !.git_pushed) {
-      if (!datom_existed  && fs::dir_exists(datom_dir))   .safe_delete(datom_dir)
-      if (!input_existed && fs::dir_exists(input_dir))   .safe_delete(input_dir)
-      if (!gi_existed    && fs::file_exists(gitignore))  .safe_delete(gitignore, is_dir = FALSE)
-      if (!readme_existed && fs::file_exists(readme_file)) .safe_delete(readme_file, is_dir = FALSE)
-      if (!git_existed   && fs::dir_exists(git_dir))     .safe_delete(git_dir)
-      if (!path_existed && fs::dir_exists(path) &&
-          length(fs::dir_ls(path, all = TRUE)) == 0L) {
-        .safe_delete(path)
-      }
-      # Undo the bare repo this call created, unless someone else has pushed
-      # to it meanwhile (see .datom_undo_folder_remote()).
-      if (.bare_dir_created || .bare_created) {
-        tryCatch(.datom_undo_folder_remote(folder_remote), error = function(e) NULL)
-      }
-    }
-  }, add = TRUE)
-
-  fs::dir_create(datom_dir)
-  fs::dir_create(input_dir)
-
-  # --- Create project.yaml (two-component structure) --------------------------
-  # When governance is absent (gov-on-demand: not yet attached), omit
-  # storage.governance and repos.governance entirely. The resolver and
-  # downstream readers detect a no-gov project by is.null(cfg$storage$governance).
-  has_gov <- !is.null(store$governance)
-
-  # The one builder of a location record (R3.9), so project.yaml, ref.json and
-  # the store compare equal for the same store.
-  storage_block <- list()
-  storage_block$data <- .datom_location_record(store$data)
-  storage_block$max_file_size_gb <- max_file_size_gb
-
-  repos_block <- list(data = list(remote_url = remote_url))
-
-  project_config <- list(
-    project_name = project_name,
-    project_description = "",
-    created_at = format(Sys.Date(), "%Y-%m-%d"),
-    datom_version = as.character(utils::packageVersion("datom")),
-    # The config's own format, not the repo-wide schema version: this file is
-    # hand-edited after init, so its shape moves on its own clock. Stamped from
-    # the moment the repo is created, so a repo that later raises
-    # `min_writer_version` or declares `mode: product` has already said which
-    # shape those fields are in. `datom_version` beside it is provenance and is
-    # never gated on -- it moves on every harmless upgrade.
-    schema_version = .datom_project_schema,
-    # The writer floor from the first commit (R3.8): every repo this release
-    # makes refuses writers older than .datom_min_writer_version.
-    min_writer_version = .datom_min_writer_version,
-    storage = storage_block,
-    repos = repos_block,
-    sync = list(
-      continue_on_error = TRUE,
-      parallel_uploads = 4L
-    ),
-    renv = FALSE
-  )
-
-  # Added here rather than as `mode = mode` inside the list() above, and the
-  # difference is real: in a list() CONSTRUCTOR a NULL is a present element, which
-  # yaml writes as `mode: ~` -- a declared empty value rather than an absent key.
-  # Assignment is the opposite; `$<-` with NULL removes. So the `if` is not what
-  # protects this (assignment alone would do), the PLACEMENT is, and the tests are
-  # what would catch either spelling drifting back into the constructor. Probed:
-  # moving these two into the list() above reddens two tests, while dropping the
-  # `if` from this form reddens none.
-  #
-  # Absent already MEANS "ordinary data repo" to everything that reads this file,
-  # so there is no `mode: standard` line to write for that state -- nothing would
-  # consult it. The cost is that the key-set tripwire only sees keys written on
-  # every init, which is why it has a second case that inits a product repo.
-  if (!is.null(mode)) {
-    project_config$mode <- mode
-    project_config$set <- set
-  }
-
-  yaml::write_yaml(project_config, fs::path(path, ".datom", "project.yaml"))
-
-  # --- Create manifest.json (data repo only) ----------------------------------
-  # Built from the shared skeleton so the schema version is declared in one
-  # place rather than spelled out again here: a repo declares its format from
-  # the moment it is created, before it holds a single artifact.
-  manifest <- .datom_manifest_skeleton(project_name)
-  manifest$updated_at <- format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ")
-  manifest$summary <- list(
-    total_tables = 0L,
-    total_size_bytes = 0L,
-    total_versions = 0L,
-    total_sets = 0L
-  )
-
-  jsonlite::write_json(manifest, fs::path(path, ".datom", "manifest.json"),
-                       auto_unbox = TRUE, pretty = TRUE)
-
-  # --- Create .gitignore ------------------------------------------------------
-  # Always include input_files/ to keep data out of git
-  ignore_lines <- unique(c(git_ignore, "input_files/"))
-  writeLines(ignore_lines, fs::path(path, ".gitignore"))
-
-  # --- Generate README.md -----------------------------------------------------
-  readme_content <- .datom_render_readme(
-    project_name = project_name,
-    backend      = data_backend,
-    root         = data_root,
-    prefix       = data_prefix,
-    region       = data_region,
-    remote_url   = remote_url,
-    gov          = store$governance,
-    data         = store$data
-  )
-
-  writeLines(readme_content, fs::path(path, "README.md"))
-
-  # --- Git init, remote, commit, push -----------------------------------------
-  repo <- git2r::init(path)
-
-  # The repo's own git config datom needs for fetch and push. No identity is
-  # written: commits work it out at commit time, so a global one is honoured.
-  .datom_git_ensure_local_config(repo)
-
-  if (isTRUE(folder_remote$create)) {
-    fs::dir_create(folder_remote$path)
-    .bare_dir_created <- TRUE
-    git2r::init(folder_remote$path, bare = TRUE)
-    .bare_created <- TRUE
-    cli::cli_alert_success("Created bare git repo {.path {folder_remote$path}}.")
-  }
-
-  git2r::remote_add(repo, name = "origin", url = remote_url)
-
-  # Stage data-repo files only (dispatch.json and ref.json live in gov repo).
-  # Through the same commit path as every write, so the init commit gets the
-  # same explicit signature.
-  staged_files <- c(
-    ".datom/project.yaml",
-    ".datom/manifest.json",
-    ".gitignore",
-    "README.md"
-  )
-  .datom_git_commit(path, staged_files, "Initialize datom repository")
-
-  # Push initial commit (remote is brand-new/empty -- skip pre-push pull)
-  .datom_git_push(path, pat = store$github_pat, pull_first = FALSE)
-  .git_pushed <- TRUE
-
-  # From this point on, the data git remote has been advertised. Failures
-  # below are reported but do NOT roll back local files (user has work to
-  # recover) -- they abort with a clear recovery hint.
-
-  # --- Mirror manifest to data storage ----------------------------------------
-  # Manifest is part of the data-side contract -- readers need it to clone.
-  # Building the storage connection is inside the same handler: it can fail too
-  # (a malformed credential), and after the push either failure leaves the same
-  # state. That state is not rolled back: the remote may be a GitHub repo, which
-  # datom cannot reliably delete, or one the caller supplied. A re-run of this
-  # call refuses, since the folder is initialised, so the stop names the repair,
-  # spelled for someone who has no connection yet; it uploads the manifest.
-  tryCatch({
-    data_conn <- .datom_build_init_conn(
-      project_name, store$data, path, "developer",
-      gov_store = NULL,
-      gov_local_path = NULL,
-      data_repo_url = remote_url,
-      github_pat    = store$github_pat,
-      github_api_url = store$github_api_url
-    )
-    .datom_storage_write_json(data_conn, ".metadata/manifest.json", manifest)
-  }, error = function(e) {
-    .datom_pass_credentials(e)
-    msg <- conditionMessage(e)
-    connect_cmd <- .datom_init_connect_cmd(path)
-    cli::cli_abort(
-      c(
-        "Pushed the data repo to the git remote, but could not upload its \\
-         manifest to data storage.",
-        "x" = "{msg}",
-        "i" = "The local clone at {.path {path}} is intact, and the git remote \\
-               has its first commit.",
-        "i" = "Once the cause is fixed (credentials, connectivity), connect \\
-               with {.code {connect_cmd}}, giving it the same store you passed \\
-               to {.fn datom_init_repo}, and run \\
-               {.code datom_validate(conn, fix = TRUE)} to upload the manifest.",
-        "i" = "Running {.fn datom_init_repo} again refuses: the folder is \\
-               already initialised."
-      ),
-      class = "datom_init_manifest_failed",
-      call = NULL
-    )
-  })
-
-  .init_success <- TRUE
-
-  cli::cli_alert_success(
-    "Initialized datom repository {.val {project_name}} at {.path {path}}"
-  )
-
-  invisible(TRUE)
-}
-
-
-#' Refuse to Initialise a Folder That Already Holds a datom Repository
-#'
-#' [datom_init_repo()] runs this before anything touches the remote or storage,
-#' so every re-run in such a folder meets this refusal, whatever the remote.
-#' It cannot tell whether an earlier run stopped after its push (the git remote
-#' has the repo, storage lacks the manifest) or finished, so it names both ways
-#' out: the repair, which finishes the first case, and starting over, which
-#' needs the git remote's repository deleted too. The second is labelled as
-#' abandoning the project: the same refusal meets a re-run in a healthy,
-#' published project, where following it discards the history.
-#'
-#' @param path The folder, as an absolute path.
-#' @return Invisibly `NULL` when the folder holds no `.datom/project.yaml`;
-#'   otherwise does not return.
-#' @keywords internal
-.datom_check_init_folder_free <- function(path) {
-  if (!fs::file_exists(fs::path(path, ".datom", "project.yaml"))) {
-    return(invisible(NULL))
-  }
-  connect_cmd <- .datom_init_connect_cmd(path)
-  cli::cli_abort(
-    c(
-      "A datom repository already exists at {.path {path}}.",
-      "i" = "If an earlier {.fn datom_init_repo} here stopped after its push, \\
-             connect with {.code {connect_cmd}}, giving it the same store you \\
-             passed to {.fn datom_init_repo}, and run \\
-             {.code datom_validate(conn, fix = TRUE)} instead: it uploads the \\
-             manifest.",
-      "i" = "To abandon this project and start over, which loses its history: \\
-             delete this folder's {.file .datom} and {.file .git} and the git \\
-             remote's repository, then re-run."
-    ),
-    class = "datom_init_folder_taken"
-  )
-}
-
-
-#' The Connect Command a Stop of datom_init_repo() Names
-#'
-#' @param path The folder, as an absolute path.
-#' @return One string, `conn <- datom_get_conn("<path>", store)`. Built here
-#'   rather than inside `{.code}`, which would quote the path a second time.
-#' @keywords internal
-.datom_init_connect_cmd <- function(path) {
-  paste0("conn <- datom_get_conn(\"", path, "\", store)")
-}
-
-
-#' Clone a datom Repository
-#'
-#' Clones a remote datom repository and returns a connection. This is the
-#' recommended way for teammates to join an existing datom project -- it wraps
-#' `git2r::clone()` and immediately returns a ready-to-use `datom_conn`.
-#'
-#' When `store$gov_repo_url` is set the governance repo is also cloned (or
-#' verified if it already exists locally). An existing clone with uncommitted
-#' changes causes an error to avoid surprising state.
-#'
-#' @param path Local path to clone into.
-#' @param store A `datom_store` object (from `datom_store()`). Must have
-#'   `data_repo_url` set (with `github_pat` if it is an `https://` address).
-#' @param ... Additional arguments passed to [git2r::clone()].
-#'
-#' @return A `datom_conn` object (developer role).
-#'
-#' @examples
-#' # Offline, self-contained: a bare git repo stands in for GitHub and a
-#' # local directory for object storage.
-#' if (requireNamespace("git2r", quietly = TRUE)) {
-#'   tmp <- tempfile("datom-example-")
-#'   remote <- file.path(tmp, "remote.git")
-#'   dir.create(remote, recursive = TRUE)
-#'   git2r::init(remote, bare = TRUE)
-#'
-#'   store <- datom_store(
-#'     data = datom_store_local(file.path(tmp, "storage")),
-#'     data_repo_url = remote # a folder remote needs no token
-#'   )
-#'   datom_init_repo(file.path(tmp, "repo"), "example_project", store)
-#'
-#'   # A teammate joins the project from the remote alone.
-#'   conn <- datom_clone(path = file.path(tmp, "teammate"), store = store)
-#'   print(datom_list(conn))
-#'
-#'   unlink(tmp, recursive = TRUE)
-#' }
-#' @export
-datom_clone <- function(path, store, ...) {
-  .datom_check_git2r()
-
-  if (!is_datom_store(store)) {
-    cli::cli_abort("{.arg store} must be a {.cls datom_store} object.")
-  }
-
-  if (store$role != "developer") {
-    cli::cli_abort(c(
-      "{.fn datom_clone} requires a developer store.",
-      "i" = "Give {.fn datom_store} the project's {.arg data_repo_url}: a folder needs no token, an {.code https://} address needs {.arg github_pat}."
-    ))
-  }
-
-  remote_url <- store$data_repo_url
-  if (is.null(remote_url) || !nzchar(remote_url)) {
-    cli::cli_abort(c(
-      "{.arg store} must have a {.field data_repo_url} for cloning.",
-      "i" = "Provide {.arg data_repo_url} when creating the store."
-    ))
-  }
-
-  if (!is.character(path) || length(path) != 1L ||
-      is.na(path) || !nzchar(path)) {
-    cli::cli_abort("{.arg path} must be a single non-empty string.")
-  }
-
-  path <- fs::path_abs(path)
-
-  if (fs::dir_exists(path) && length(fs::dir_ls(path, all = TRUE)) > 0L) {
-    cli::cli_abort(c(
-      "Target directory {.path {path}} already exists and is not empty.",
-      "i" = "Use an empty or non-existent directory."
-    ))
-  }
-
-  # A folder address is given to git as a plain absolute path, as in
-  # datom_init_repo(): git cannot use `file://C:\...` and does not expand `~`.
-  if (.datom_git_address_kind(remote_url) == "folder") {
-    remote_url <- .datom_folder_remote_path(remote_url)
-  }
-
-  # Clone with git credentials (PAT from store; no env-var fallback)
-  cred <- .datom_git_credentials(remote_url, pat = store$github_pat)
-
-  tryCatch(
-    git2r::clone(url = remote_url, local_path = path, credentials = cred, ...),
-    error = function(e) {
-      cli::cli_abort(c(
-        "Failed to clone {.url {remote_url}}.",
-        "x" = conditionMessage(e)
-      ))
-    }
-  )
-
-  # Verify this is actually a datom repo
-  yaml_path <- fs::path(path, ".datom", "project.yaml")
-  if (!fs::file_exists(yaml_path)) {
-    cli::cli_abort(c(
-      "Cloned repository is not a datom repository.",
-      "i" = "No {.file .datom/project.yaml} found at {.path {path}}.",
-      "i" = "Use {.fn datom_init_repo} to initialize a new datom project."
-    ))
-  }
-
-  # The repo's own git config datom needs for fetch and push. No identity is
-  # written: commits work it out at commit time, so a global one is honoured.
-  .datom_git_ensure_local_config(git2r::repository(as.character(path)))
-
-  # --- Clone or verify gov repo when gov_repo_url is set ---------------------
-  if (!is.null(store$gov_repo_url) && nzchar(store$gov_repo_url)) {
-    gov_local_path <- .datom_resolve_or_default_gov_path(store, path)
-
-    # Refuse if the existing gov clone has uncommitted changes
-    if (.datom_gov_clone_exists(as.character(gov_local_path))) {
-      gov_repo  <- git2r::repository(as.character(gov_local_path))
-      gov_status <- git2r::status(gov_repo,
-                                   staged   = TRUE,
-                                   unstaged = TRUE,
-                                   untracked = FALSE)
-      if (length(unlist(gov_status)) > 0L) {
-        cli::cli_abort(c(
-          "Gov clone at {.path {gov_local_path}} has uncommitted changes.",
-          "i" = "Commit or stash before cloning."
-        ))
-      }
-    }
-
-    .datom_gov_clone_init(store$gov_repo_url, as.character(gov_local_path),
-                          pat = store$github_pat)
-  }
-
-  conn <- datom_get_conn(path = path, store = store)
-
-  cli::cli_alert_success(
-    "Cloned {.val {conn$project_name}} to {.path {path}}"
-  )
-
-  conn
-}
 
 
 #' Get a Pointer to a datom Project
@@ -1614,4 +583,147 @@ datom_get_conn <- function(path = NULL,
   .datom_check_data_reachable(conn, migrated = migrated)
 
   conn
+}
+
+
+#' Resolve Data Location via Ref (Conn-Time Helper)
+#'
+#' Called during `datom_get_conn()` for both readers and developers when a
+#' governance store is given. Reads `ref.json`, the location every connection
+#' uses (R3.4, DD1), and returns it as a location record.
+#'
+#' **Where `ref.json` is read** (decision E): from governance storage first,
+#' for a developer as for a reader, the same source the write check reads, so
+#' a connection and a write cannot disagree because a developer's governance
+#' clone is behind (datom cannot update that clone). The clone is read only
+#' when storage cannot be, with a warning of its own; when neither can be
+#' read, the store's own location is used, with the older warning.
+#'
+#' **A developer's move detection compares `ref.json` with `project.yaml`**,
+#' not with the store (decision C): the store's own location is not used once
+#' `ref.json` is read, and a credentials-only store names none. On a
+#' difference the clone is pulled and the two compared again; if they still
+#' differ, this stops, naming every field that differs.
+#'
+#' **The caller decides whether governance is attached** (no `governance.json`
+#' in the clone means none): a developer's call passes a store whose
+#' `governance` is set only then, so a project with no governance never
+#' follows another governance's `ref.json`.
+#'
+#' @param store A `datom_store` object.
+#' @param role `"developer"` or `"reader"`.
+#' @param project_name Project name (required when governance is present).
+#' @param path Local repo path (developers only; NULL for readers).
+#' @param gov_local_path Absolute path to the local gov clone (developers
+#'   only; NULL for readers or when the clone does not yet exist).
+#' @return A location record from `ref.json`, or NULL when there is no
+#'   governance or `ref.json` could not be read (the store's location is then
+#'   used).
+#' @keywords internal
+.datom_resolve_data_location <- function(store, role, project_name = NULL,
+                                          path = NULL, gov_local_path = NULL) {
+  # No governance component -> skip ref resolution
+  if (is.null(store$governance)) return(NULL)
+
+  if (is.null(project_name) || !nzchar(project_name)) {
+    cli::cli_abort("{.arg project_name} is required when a governance store is configured.")
+  }
+
+  ref_location <- .datom_read_ref_location(store, project_name, gov_local_path)
+
+  if (is.null(ref_location)) {
+    # Credentials-only store has no fallback location; abort rather than
+    # silently proceeding with a NULL root.
+    if (is_datom_store_s3_creds(store$data)) {
+      cli::cli_abort(c(
+        "Cannot connect: {.fn datom_store_s3_creds} data store has no location.",
+        "x" = "ref.json could not be resolved for project {.val {project_name}}.",
+        "i" = "Ensure governance is reachable and the gov clone is up to date (e.g. {.code datomanager::gov_pull()})."
+      ))
+    }
+    return(NULL)
+  }
+
+  if (role == "developer" && !is.null(path)) {
+    .datom_follow_ref_in_clone(store, path, ref_location)
+  } else if (!is_datom_store_s3_creds(store$data) &&
+             !.datom_location_same(ref_location, .datom_location_record(store$data))) {
+    # Reader: the connection follows ref.json; say the store is out of date,
+    # naming every field that moved (a move of the region or endpoint alone
+    # leaves the bucket the same, so naming only the bucket said nothing).
+    diff <- .datom_location_diff(ref_location, .datom_location_record(store$data),
+                                 c("ref.json", "your store"))
+    cli::cli_warn(c(
+      "Data has been migrated to a new location.",
+      stats::setNames(diff, rep("i", length(diff))),
+      "i" = "Update your store config to stop this warning."
+    ))
+  }
+
+  ref_location
+}
+
+#' A Developer's Clone Follows `ref.json`
+#'
+#' Compares `ref.json` with the clone's `project.yaml` (decision C). When they
+#' differ the clone is pulled, since a proper move updates `project.yaml` too,
+#' and the two are compared again. A clone with no `storage.data` has nothing
+#' to compare.
+#'
+#' @param store A `datom_store` object (for the GitHub token).
+#' @param path The clone.
+#' @param ref_location The location `ref.json` gave.
+#' @return Invisibly `NULL`. Stops when the two still differ after the pull.
+#' @keywords internal
+.datom_follow_ref_in_clone <- function(store, path, ref_location) {
+  yaml_path <- fs::path(path, ".datom", "project.yaml")
+  recorded <- function() {
+    if (!fs::file_exists(yaml_path)) return(NULL)
+    cfg <- yaml::read_yaml(yaml_path)
+    # The pull below may replace this file, so the copy checked when the
+    # connection started is not necessarily the one read here. A
+    # `min_writer_version` the pull brings in needs nothing here: the write
+    # check reads it from this file on every write.
+    .datom_check_project_schema(cfg, source = yaml_path)
+    cfg$storage$data
+  }
+
+  before <- recorded()
+  if (is.null(before) || .datom_location_same(ref_location, before)) {
+    return(invisible(NULL))
+  }
+
+  cli::cli_alert_info("ref.json and project.yaml name different data locations -- pulling git to sync.")
+  tryCatch(
+    .datom_git_pull(path, pat = store$github_pat),
+    error = function(e) {
+      .datom_pass_credentials(e)
+      cli::cli_abort(c(
+        "Failed to auto-pull git after detecting migration.",
+        "i" = "ref.json points to {.val {ref_location$root}} but {.file project.yaml} names {.val {before$root %||% \"<none>\"}}.",
+        "i" = "Git pull error: {conditionMessage(e)}"
+      ), parent = e)
+    }
+  )
+
+  after <- recorded()
+  if (is.null(after) || .datom_location_same(ref_location, after)) {
+    return(invisible(NULL))
+  }
+  # Connecting warns rather than stops (R3.6, a deliberate loosening the owner
+  # accepted on 2026-11-11), so the developer can connect and approve the change:
+  # reads change nothing, and every write stops until the two agree.
+  diff <- .datom_location_diff(ref_location, after, c("ref.json", "project.yaml"))
+  cli::cli_warn(
+    c(
+      "ref.json and project.yaml name different data locations, even after git pull.",
+      stats::setNames(diff, rep("x", length(diff))),
+      "i" = "This connection uses ref.json's location; writes stop until \\
+             {.file project.yaml} agrees.",
+      "i" = "If the change is expected, approve it once with \\
+             {.code datom_repo_set_data_store(conn, <store for the new location>)}."
+    ),
+    class = "datom_location_disagrees_at_connect"
+  )
+  invisible(NULL)
 }
