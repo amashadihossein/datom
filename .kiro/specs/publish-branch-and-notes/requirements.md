@@ -12,8 +12,8 @@ a version's history entry).
 **Tier**: 3. It decides which branch may write to storage, and it adds a field to `project.yaml`
 that writers must obey. Spec-driven workflow, a stop after every chunk.
 
-**Status**: draft, decisions 1-17 taken with the owner on 2026-12-14, one point at a time. Open
-points are listed at the end. Not yet reviewed.
+**Status**: draft, decisions 1-19 taken with the owner on 2026-12-14, one point at a time; nothing
+open. Not yet reviewed.
 
 **Test baseline**: 7685 expectations, 0 failed, 0 skipped (`dev` at `1b2d89b`, recorded by the
 modular-cleanup spec).
@@ -83,7 +83,7 @@ init's argument. After init, only the recorded name counts.
    | Situation | Condition class | The message says |
    |---|---|---|
    | The repo records a publish branch, and the clone is on another | `datom_not_publish_branch` | the command refused, the recorded publish branch, the current branch, that storage is written only from the publish branch, and the way there: `datom_repo_switch(conn, "<publish branch>")` (R14) |
-   | The repo records no `publish_branch` | `datom_no_publish_branch` | the command refused; the evidence (`.datom/project.yaml` has no `publish_branch`) and the installed datom version; that the repo predates this rule; the ways out (R5.3) |
+   | The repo records no usable `publish_branch`: the key is missing, or its value is empty, not a single string, or not a valid branch name (decision 18) | `datom_no_publish_branch` | the command refused; that `.datom/project.yaml` records no usable publish branch, and what it found there (nothing, or the value quoted); the installed datom version; that a repo created before datom 0.3.0 has none; the ways out (R5.3) |
 
 4. Neither message tells the user to hand-edit `project.yaml`, and neither names a git command
    (decision 11): the way onto the publish branch is a datom command, `datom_repo_switch()`.
@@ -109,7 +109,9 @@ init's argument. After init, only the recorded name counts.
      mirror);
    - `datom_write_set()`;
    - `datom_sync()` on an ordinary repo;
-   - `datom_validate(fix = TRUE)` (the repair, through `.datom_sync_data_metadata()`);
+   - `datom_validate(fix = TRUE)` (the repair, through `.datom_sync_data_metadata()`). With
+     `fix = TRUE` it also calls the branch check directly at its start, before its read-only
+     checks, so a refusal comes first rather than after a report (decision 19);
    - `datom_repo_set_data_store()`;
    - `datom_repo_attach_governance()`.
 5. **Not covered**, so they work on any branch and in an old repo:
@@ -253,9 +255,9 @@ init's argument. After init, only the recorded name counts.
    it, a write that was refused goes through.
 10. **Guard probes.** Each guard's test is watched going red when that guard alone is removed, with a
     control, and recorded in the commit message: the branch check in the shared write check; each
-    direct call in the two repo commands; the two refusal cases separately; the conflict step's skip
-    of the branch check; the init name check; the HEAD repoint (R1.5); each cleaning step and each
-    cap; each refusal of `datom_repo_switch()`.
+    direct call in the two repo commands and in `datom_validate(fix = TRUE)`; the two refusal cases
+    separately; the conflict step's skip of the branch check; the init name check; the HEAD repoint
+    (R1.5); each cleaning step and each cap; each refusal of `datom_repo_switch()`.
 11. The layering test passes with the allowed wrong-way calls still empty. If the new code needs a
     line there, stop and raise it.
 
@@ -356,6 +358,8 @@ branches or when: that belongs to the layer above (dpackr).
 | 15 | No pull after switching. | Every write pulls first and reads go to storage; a pull would bring merge stops into a switch. |
 | 16 | The refusals of R14.6. | Each refusal happens before anything changes; a detached HEAD is allowed because switching is the way out. |
 | 17 | The switch records nothing; nothing is built for #166 now. | State comes from git each time; #166 decides what, if anything, the switch adds. |
+| 18 | A recorded `publish_branch` that is not a usable name is refused like a missing one, with the same class; the message says "no usable publish branch" and quotes what it found. (Was open point B.) | A third class would offer no better fix, and the ways out work for a hand-edited repo too. One message true for both cases, no special branch for a typo. |
+| 19 | `datom_validate(fix = TRUE)` checks the branch before its read-only checks. (Was open point C.) | Every refusal check runs before the first step; `datom_validate(conn)` without `fix` still reports on any branch. |
 
 Also settled in the same discussion: under #166, the repair, `datom_repo_set_data_store()`,
 `datom_repo_attach_governance()` and releases stay publish-branch only, so their refusal is
@@ -363,16 +367,7 @@ permanent; only `datom_write()`, `datom_write_set()` and `datom_sync()` change.
 
 ## Open with the owner
 
-- **A. How the "on another branch" message says what to do.** Settled 2026-12-14: decision 11 and
-  R14.
-- **B. A recorded `publish_branch` that is not a usable name** (empty, not a string, not a valid
-  branch name). It can only come from a hand edit. Default: every covered command refuses with
-  `datom_no_publish_branch`, the message naming the value found; it does not suggest editing the
-  file.
-- **C. `datom_validate(fix = TRUE)` off the publish branch.** Today its read-only checks run and
-  print before the repair, which is where the shared write check runs. Default: with `fix = TRUE` the
-  branch check runs first, before the checks, so the user sees the refusal rather than a report
-  followed by a refusal. `fix = FALSE` is unaffected.
+None. Points A, B and C, raised with the first draft, are settled as decisions 11, 18 and 19.
 
 ## Acceptance criteria
 
@@ -380,8 +375,8 @@ permanent; only `datom_write()`, `datom_write_set()` and `datom_sync()` change.
 |---|---|---|
 | AC1 | `datom_init_repo()` records `publish_branch` (default `main`, any valid name accepted), refuses an invalid name with nothing created, and creates the clone and a created folder remote on it | R1.1-R1.4 |
 | AC2 | After init on a bare folder remote made beforehand whose HEAD named another branch, a fresh `datom_clone()` checks out the publish branch | R1.5, R1.7 |
-| AC3 | Each covered command refuses on another branch with `datom_not_publish_branch`, naming both branches, with nothing changed in the clone, the remote or storage | R2.3, R3.4, R4 |
-| AC4 | Each covered command refuses in a repo with no `publish_branch`, on any branch, with `datom_no_publish_branch`, naming the evidence, the installed version and the ways out | R2.3, R2.5, R5 |
+| AC3 | Each covered command refuses on another branch with `datom_not_publish_branch`, naming both branches, with nothing changed in the clone, the remote or storage; `datom_validate(fix = TRUE)` refuses before printing any report | R2.3, R3.4, R4 |
+| AC4 | Each covered command refuses in a repo with no usable `publish_branch` (missing, or an unusable value), on any branch, with `datom_no_publish_branch`, naming what it found, the installed version and the ways out; `datom_validate(fix = TRUE)` refuses before printing any report | R2.3, R2.5, R3.4, R5 |
 | AC5 | Reads, `datom_pull()` (including a manifest-only conflict), `datom_repo_commit()`, `datom_repo_push()` and the two storage tools work on any branch and in a repo with no `publish_branch` | R3.2, R3.5, R5.2 |
 | AC6 | A repo recording a publish branch other than `main` writes on it and refuses on `main` | R2.1 |
 | AC7 | The same commands on the publish branch behave as before: the existing suite passes | R4.3 |
