@@ -12,7 +12,7 @@ a version's history entry).
 **Tier**: 3. It decides which branch may write to storage, and it adds a field to `project.yaml`
 that writers must obey. Spec-driven workflow, a stop after every chunk.
 
-**Status**: draft, decisions 1-10 taken with the owner on 2026-12-14, one point at a time. Open
+**Status**: draft, decisions 1-17 taken with the owner on 2026-12-14, one point at a time. Open
 points are listed at the end. Not yet reviewed.
 
 **Test baseline**: 7685 expectations, 0 failed, 0 skipped (`dev` at `1b2d89b`, recorded by the
@@ -38,6 +38,9 @@ work must come first because they are cheap now and costly or impossible later:
    a version without changing its version id. `datom_read()` learns now to show a note recorded on
    the version's history entry. Readers have no version floor, so a reader only ever shows notes if
    it already knows how, and readers installed from 0.3.0 may stay in use for years.
+
+The refusal needs a way onto the publish branch, and datom never tells a user to run git, so a new
+command, `datom_repo_switch()`, moves the clone to another branch (R14).
 
 The publish branch is a name, never a default datom assumes: `"main"` is only the default value of
 init's argument. After init, only the recorded name counts.
@@ -79,11 +82,11 @@ init's argument. After init, only the recorded name counts.
 
    | Situation | Condition class | The message says |
    |---|---|---|
-   | The repo records a publish branch, and the clone is on another | `datom_not_publish_branch` | the command refused, the recorded publish branch, the current branch, and that storage is written only from the publish branch |
+   | The repo records a publish branch, and the clone is on another | `datom_not_publish_branch` | the command refused, the recorded publish branch, the current branch, that storage is written only from the publish branch, and the way there: `datom_repo_switch(conn, "<publish branch>")` (R14) |
    | The repo records no `publish_branch` | `datom_no_publish_branch` | the command refused; the evidence (`.datom/project.yaml` has no `publish_branch`) and the installed datom version; that the repo predates this rule; the ways out (R5.3) |
 
-4. Neither message tells the user to hand-edit `project.yaml`. Neither names a git command (see open
-   point A).
+4. Neither message tells the user to hand-edit `project.yaml`, and neither names a git command
+   (decision 11): the way onto the publish branch is a datom command, `datom_repo_switch()`.
 5. The `datom_no_publish_branch` message infers that the repo was made by an older datom, so it names
    its evidence and the installed version, as the format-check refusals do.
 
@@ -113,7 +116,7 @@ init's argument. After init, only the recorded name counts.
    - every read (`datom_read()`, `datom_get_set()`, `datom_fetch_member()`, `datom_history()`,
      `datom_list()` and the rest), and `datom_validate()` without `fix`;
    - `datom_pull()`, including its manifest-conflict step (R3.2);
-   - `datom_repo_commit()` and `datom_repo_push()` (git only);
+   - `datom_repo_commit()`, `datom_repo_push()` and `datom_repo_switch()` (git only);
    - `datom_sync()` on a product repo, which hands back an edited set and writes nothing;
    - `datom_storage_delete_prefix()` and `datom_storage_copy()` (decision 2). They work from storage
      addresses, often with no clone, and give the same result from any branch. Their help pages say
@@ -245,28 +248,77 @@ init's argument. After init, only the recorded name counts.
 7. Tests that mock git around a folder that is not a git repo get the branch lookup mocked where
    they now reach it.
 8. Notes: the eight tests listed in #165, plus the caps, newlines and the condition class.
-9. **Guard probes.** Each guard's test is watched going red when that guard alone is removed, with a
-   control, and recorded in the commit message: the branch check in the shared write check; each
-   direct call in the two repo commands; the two refusal cases separately; the conflict step's skip
-   of the branch check; the init name check; the HEAD repoint (R1.5); each cleaning step and each
-   cap.
-10. The layering test passes with the allowed wrong-way calls still empty. If the new code needs a
+9. `datom_repo_switch()`: each case of R14.2, R14.4 and R14.6, each refusal leaving the clone
+   unchanged; a change that does not clash carried over; after switching to the publish branch with
+   it, a write that was refused goes through.
+10. **Guard probes.** Each guard's test is watched going red when that guard alone is removed, with a
+    control, and recorded in the commit message: the branch check in the shared write check; each
+    direct call in the two repo commands; the two refusal cases separately; the conflict step's skip
+    of the branch check; the init name check; the HEAD repoint (R1.5); each cleaning step and each
+    cap; each refusal of `datom_repo_switch()`.
+11. The layering test passes with the allowed wrong-way calls still empty. If the new code needs a
     line there, stop and raise it.
 
 ### R13. Documentation
 
 1. `NEWS.md` under 0.3.0, the breaking change first: writes run only on the recorded publish branch;
    repos made before this release refuse writes, with the ways out; `datom_init_repo(publish_branch
-   = )`; `git2r (>= 0.33.0)`; `datom_read()` shows notes as `datom_version_note`. Each line points at
-   help, never at `dev/` or `.kiro/`.
+   = )`; the new `datom_repo_switch()`; `git2r (>= 0.33.0)`; `datom_read()` shows notes as
+   `datom_version_note`. Each line points at help, never at `dev/` or `.kiro/`.
 2. Help: `?datom_init_repo` (the argument, what init does with folder remotes); a short paragraph on
    the publish branch in the help of each covered command, or one shared section they point at;
    `?datom_read` (notes, the class, how to silence them, the caps); `?datom_storage_delete_prefix`
-   and `?datom_storage_copy` (they ignore git and the branch).
+   and `?datom_storage_copy` (they ignore git and the branch); `?datom_repo_switch` (what it does,
+   what it refuses, that it neither fetches nor pulls), added to the pkgdown reference index.
 3. `dev/datom_pathways.md`: the write-entry card gains the branch check; the read card gains notes.
 4. A spec note for #166 (design): the shared write check covers both the ordinary write commands and
    the repair, which #166 must treat differently (writes go to a branch's own store, the repair stays
    refused), so #166 splits them there.
+
+### R14. `datom_repo_switch()`: moving the clone to another branch (decisions 11-17)
+
+The publish-branch refusal needs a way onto the publish branch, and datom never tells a user to run
+git. So datom gains a command that moves the clone to another branch. It adds no policy about who
+branches or when: that belongs to the layer above (dpackr).
+
+1. **The command**: `datom_repo_switch(conn, branch, create = FALSE)`, named to match
+   `datom_repo_commit()` and `datom_repo_push()` (decision 11). It needs a developer connection (a
+   clone); it returns `conn` invisibly. A connection does not record the branch, so the same `conn`
+   keeps working after the switch.
+2. **Any branch** (decision 12): an existing local branch; a branch the clone already knows on the
+   remote (R14.4); or, with `create = TRUE`, a new branch from the current commit. `create` exists
+   so that a typo in a name is refused rather than made into a branch.
+3. **Uncommitted changes, as git handles them** (decision 13): changes that do not clash with the
+   other branch come along; if the switch would overwrite one, it refuses, naming the files, with
+   nothing changed. datom's own files left uncommitted by a write that stopped before its commit
+   need nothing special: off the publish branch nothing can publish them, and on it the next write
+   resets or stops on them as it does today.
+4. **A branch known only on the remote** (decision 14): when the clone has `origin/<branch>` but no
+   local branch, the switch creates the local branch from it and sets it to track it. No fetch, so
+   the switch works offline and with no PAT. A branch pushed since the last clone or pull is not
+   found; the refusal says `datom_pull(conn)` brings it in.
+5. **No pull** (decision 15). The switch only moves the clone. Every write pulls before its own
+   work, and reads go to storage. The help page names `datom_pull(conn)` for anyone who wants the
+   newest commits.
+6. **What it refuses and what it lets through** (decision 16), every refusal before anything
+   changes:
+
+   | Situation | Behaviour |
+   |---|---|
+   | A merge in progress | Refuse, naming `datom_pull(conn, finish_merge = TRUE)`, as datom's other merge stops do |
+   | The branch exists nowhere and `create` is not set | Refuse, saying `create = TRUE` makes it and `datom_pull(conn)` finds a branch pushed recently |
+   | `create = TRUE` and the branch already exists | Refuse, so a new branch never turns out to be an old one |
+   | Not a valid branch name | Refuse |
+   | Already on that branch | Do nothing, with a one-line message |
+   | Detached HEAD | Allowed: switching is the way out, and every other datom command refuses a detached HEAD |
+   | The branch is checked out in another worktree | Refuse, with datom's own message |
+   | An uncommitted change would be overwritten | Refuse, naming the files (R14.3) |
+
+7. **It records nothing** (decision 17). It writes no branch or lane state of its own: which branch
+   a clone is on is read from git each time, as the rest of datom works out its state from git and
+   storage. #166 may add to the switch (for example saying which store writes go to on the new
+   branch); nothing is built for that now.
+8. It works on any branch and in a repo with no recorded `publish_branch` (it is git only, R3.5).
 
 ## Out of scope
 
@@ -297,6 +349,13 @@ init's argument. After init, only the recorded name counts.
 | 8 | Fixtures that write `project.yaml` by hand and then write storage record their repo's actual branch, through one helper. | Hard-coding a name fails on one of the two CI branch names (#106). |
 | 9 | Two shared reader cases for notes, in this spec. | They pin the two readers to the same cleaning. R is the reference and the cases live here. |
 | 10 | Two refusal classes: `datom_not_publish_branch` and `datom_no_publish_branch`. | Different fixes; #166 later changes only the first. |
+| 11 | A new export moves the clone to another branch, `datom_repo_switch()`, and the "on another branch" refusal names it. (Was open point A; the owner proposed the command, the name matches `datom_repo_commit()` / `datom_repo_push()`.) | datom never tells a user to run git, and switching branches was the one fix with no datom command. |
+| 12 | It switches to any branch, and creates one only with `create = TRUE`. | Policy on branching belongs to the layer above (dpackr); `create` only catches typos. |
+| 13 | Uncommitted changes are handled as git handles them. | Least code; nothing is lost, and datom's own leftover files are already handled by the next write. |
+| 14 | A branch known only on the remote is taken from what the clone already has; no fetch. | Works offline and with no PAT; `datom_pull()` brings in newer branches. |
+| 15 | No pull after switching. | Every write pulls first and reads go to storage; a pull would bring merge stops into a switch. |
+| 16 | The refusals of R14.6. | Each refusal happens before anything changes; a detached HEAD is allowed because switching is the way out. |
+| 17 | The switch records nothing; nothing is built for #166 now. | State comes from git each time; #166 decides what, if anything, the switch adds. |
 
 Also settled in the same discussion: under #166, the repair, `datom_repo_set_data_store()`,
 `datom_repo_attach_governance()` and releases stay publish-branch only, so their refusal is
@@ -304,10 +363,8 @@ permanent; only `datom_write()`, `datom_write_set()` and `datom_sync()` change.
 
 ## Open with the owner
 
-- **A. How the "on another branch" message says what to do.** The only way to get onto the publish
-  branch is git, and datom's messages never tell the user to run git. Default: the message names the
-  recorded publish branch and the current one and says the command runs only from a clone on the
-  publish branch, naming no git command.
+- **A. How the "on another branch" message says what to do.** Settled 2026-12-14: decision 11 and
+  R14.
 - **B. A recorded `publish_branch` that is not a usable name** (empty, not a string, not a valid
   branch name). It can only come from a hand edit. Default: every covered command refuses with
   `datom_no_publish_branch`, the message naming the value found; it does not suggest editing the
@@ -334,6 +391,9 @@ permanent; only `datom_write()`, `datom_write_set()` and `datom_sync()` change.
 | AC11 | Note text holding `{`, `}`, ANSI escapes, newlines and control characters prints as one literal line with escapes and controls removed; the 500-character and 10-note caps apply | R9.2-R9.4, R9.7 |
 | AC12 | A later write keeps `notes` on older history entries | R10 |
 | AC13 | The two reader cases pass in R, and the cases README documents `expect.notes` and the note warning name | R11 |
-| AC14 | Each guard in R12.9 is recorded going red when it alone is removed, with a control | R12.9 |
-| AC15 | The layering test passes with no allowed wrong-way call | R12.10 |
+| AC14 | Each guard in R12.10 is recorded going red when it alone is removed, with a control | R12.10 |
+| AC15 | The layering test passes with no allowed wrong-way call | R12.11 |
 | AC16 | `NEWS.md`, the help pages and `dev/datom_pathways.md` say what R13 lists, with no citation of `dev/` or `.kiro/` in shipped docs | R13 |
+| AC17 | `datom_repo_switch()` moves the clone to an existing local branch, to a branch the clone knows only on the remote (tracking it), and to a new branch with `create = TRUE`, with no fetch or pull; a change that does not clash comes along | R14.1-R14.5 |
+| AC18 | Each refusal in R14.6 leaves the clone unchanged; already on the branch does nothing; a detached HEAD can switch | R14.6 |
+| AC19 | After `datom_repo_switch(conn, "<publish branch>")`, a write that was refused with `datom_not_publish_branch` goes through with the same `conn` | R2.3, R14.1 |
