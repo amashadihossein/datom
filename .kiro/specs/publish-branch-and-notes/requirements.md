@@ -1,0 +1,339 @@
+# Requirements -- the publish-branch rule and reader notes
+
+**Issues**: [#156](https://github.com/amashadihossein/datom/issues/156) (only the publish branch
+writes to storage: its body and its comment of 2026-12-14; its first comment, the lanes direction, is
+[#166](https://github.com/amashadihossein/datom/issues/166) and out of scope) and
+[#165](https://github.com/amashadihossein/datom/issues/165) (`datom_read()` shows a note recorded on
+a version's history entry).
+
+**Branch**: `spec/publish-branch-and-notes`, cut from `dev` at `1b2d89b` on 2026-12-14. One PR into
+`dev`. Ships in 0.3.0.
+
+**Tier**: 3. It decides which branch may write to storage, and it adds a field to `project.yaml`
+that writers must obey. Spec-driven workflow, a stop after every chunk.
+
+**Status**: draft, decisions 1-10 taken with the owner on 2026-12-14, one point at a time. Open
+points are listed at the end. Not yet reviewed.
+
+**Test baseline**: 7685 expectations, 0 failed, 0 skipped (`dev` at `1b2d89b`, recorded by the
+modular-cleanup spec).
+
+**Source**: a brief from the owner, worked out with Claude Code
+(`claudecode_office/inbox-kiro/2026-12-14-publish-branch-and-notes/prompt.md`). Its suggestions were
+taken as suggestions; decision 1 departs from it.
+
+## Goal
+
+datom has no users yet. Its real use starts with dpackr, the product layer, and two pieces of datom
+work must come first because they are cheap now and costly or impossible later:
+
+1. **The publish-branch rule (#156).** Git has branches; storage has one current version per table
+   or set. Today a write on a feature branch replaces the shared store's current version, a branch
+   that is behind can roll back other tables' rows in the stored manifest, and a deleted branch
+   leaves stored versions no commit on the main line explains. So each repo records its **publish
+   branch**, and every command that publishes from the clone to storage runs only on it. A repo that
+   never recorded one is refused, not migrated, so recording has to start before real projects
+   exist.
+2. **Reader notes (#165).** A later feature (GDPR support, #164) may change the stored bytes behind
+   a version without changing its version id. `datom_read()` learns now to show a note recorded on
+   the version's history entry. Readers have no version floor, so a reader only ever shows notes if
+   it already knows how, and readers installed from 0.3.0 may stay in use for years.
+
+The publish branch is a name, never a default datom assumes: `"main"` is only the default value of
+init's argument. After init, only the recorded name counts.
+
+## Requirements
+
+### R1. Init records the publish branch
+
+1. `datom_init_repo()` gains `publish_branch`, default `"main"`, and writes it into
+   `.datom/project.yaml` as `publish_branch:`, beside `min_writer_version`.
+2. The name is checked before init creates anything, beside the existing "folder already
+   initialised" check (`.datom_check_init_folder_free()`): it must be a single string that is a
+   valid git branch name. A refusal leaves nothing behind.
+3. Init creates the clone on that branch (`git2r::init(path, branch = )`), whatever git's own
+   default-branch setting is on the machine.
+4. A bare folder remote that init creates (`create_repo = TRUE`) is created on that branch too.
+5. **A bare folder remote made beforehand** (decision 3). When init pushes to an existing, empty
+   folder remote, it first points that remote's HEAD at the publish branch, as GitHub does for the
+   first branch pushed to an empty repo. git2r has no call for this, so datom writes the remote's
+   `HEAD` file itself (`ref: refs/heads/<publish_branch>`). It does this only to a remote that
+   `.datom_init_folder_remote()` has already found empty and bare, so nothing can be lost.
+6. For GitHub nothing extra is needed: the first branch pushed to an empty repo becomes its
+   default.
+7. A fresh `datom_clone()` of the remote checks out the publish branch, for a folder remote init
+   created, for one made beforehand whose HEAD named another branch, and for any name passed to
+   `publish_branch`.
+8. Re-running init in a folder that already has `.datom/project.yaml` stays refused as today
+   (`datom_init_folder_taken`), so a re-run with a different value cannot change the recorded one.
+
+### R2. The branch check
+
+1. **One helper** decides it, so #166 has one place to change. It reads `publish_branch` from the
+   clone's `.datom/project.yaml` and compares it with the current branch (`.datom_git_branch()`,
+   which already refuses a detached HEAD and a repo with no commits; kept).
+2. A connection with no clone (`conn$path` absent, a reader-role connection) passes quietly, as the
+   shared write check does today, so the clearer "needs the developer role" error still comes
+   later.
+3. **Two refusals, with different fixes** (decision 10):
+
+   | Situation | Condition class | The message says |
+   |---|---|---|
+   | The repo records a publish branch, and the clone is on another | `datom_not_publish_branch` | the command refused, the recorded publish branch, the current branch, and that storage is written only from the publish branch |
+   | The repo records no `publish_branch` | `datom_no_publish_branch` | the command refused; the evidence (`.datom/project.yaml` has no `publish_branch`) and the installed datom version; that the repo predates this rule; the ways out (R5.3) |
+
+4. Neither message tells the user to hand-edit `project.yaml`. Neither names a git command (see open
+   point A).
+5. The `datom_no_publish_branch` message infers that the repo was made by an older datom, so it names
+   its evidence and the installed version, as the format-check refusals do.
+
+### R3. Where the check runs
+
+1. **Inside the shared write check** (decision 1). The check every write command already passes
+   (`.datom_check_write_entry()`, which today runs the writer floor, the governance location check,
+   and the format and vocabulary checks) gains the branch check. It is split into two functions: the
+   branch check, plus a function holding everything it checks today.
+2. **The pull's manifest-conflict step calls only the format part.** When a pull meets a merge
+   conflict in `.datom/manifest.json`, `.datom_resolve_manifest_conflict()` rebuilds the manifest and
+   runs the format checks on it. That runs inside `datom_pull()`, which must work on any branch and
+   in an old repo, so it calls the second function, not the branch check.
+3. **The two repo commands that write storage without recording a version** call the branch check
+   directly, at their start, before `.datom_writer_floor_gate()` (which pulls, and which
+   `datom_repo_commit()` and `datom_repo_push()` share, so the check cannot go inside it):
+   `datom_repo_set_data_store()` and `datom_repo_attach_governance()`.
+4. **Covered**, so refused off the publish branch and in a repo with no recorded branch:
+   - `datom_write()`, on every route (with data, the name-only metadata route, and the no-argument
+     mirror);
+   - `datom_write_set()`;
+   - `datom_sync()` on an ordinary repo;
+   - `datom_validate(fix = TRUE)` (the repair, through `.datom_sync_data_metadata()`);
+   - `datom_repo_set_data_store()`;
+   - `datom_repo_attach_governance()`.
+5. **Not covered**, so they work on any branch and in an old repo:
+   - every read (`datom_read()`, `datom_get_set()`, `datom_fetch_member()`, `datom_history()`,
+     `datom_list()` and the rest), and `datom_validate()` without `fix`;
+   - `datom_pull()`, including its manifest-conflict step (R3.2);
+   - `datom_repo_commit()` and `datom_repo_push()` (git only);
+   - `datom_sync()` on a product repo, which hands back an edited set and writes nothing;
+   - `datom_storage_delete_prefix()` and `datom_storage_copy()` (decision 2). They work from storage
+     addresses, often with no clone, and give the same result from any branch. Their help pages say
+     they ignore git and the branch.
+   - `datom_init_repo()`, which creates the clone on the publish branch (R1), and `datom_clone()`,
+     `datom_get_conn()`, `datom_repo_delete()`.
+6. A future command that publishes from the clone to storage gets the check by passing the shared
+   write check, or by calling the helper directly if it does not. `datom_release()` (#154), when it
+   exists, is covered.
+
+### R4. A refusal changes nothing
+
+1. A covered command refused by the branch check leaves no change anywhere: no clone file, no
+   commit, no push, no pull, nothing in storage.
+2. So the check runs before every pull, the merge check, heal, the first hash and the first local
+   file write, in every covered command.
+3. The same command on the publish branch behaves exactly as before.
+
+### R5. Repos made before this rule
+
+1. A repo whose `project.yaml` has no `publish_branch` refuses every covered command, on every
+   branch, with `datom_no_publish_branch`. It is not migrated, and a missing key is never read as
+   `"main"` (the owner's own repos are on `master`).
+2. Reads, `datom_pull()`, `datom_repo_commit()` and `datom_repo_push()` keep working on it.
+3. The message and `NEWS.md` give the ways out: to keep writing an old project, install the earlier
+   datom release; or create a new project with this release and write the tables into it (version
+   history is not carried over).
+
+### R6. Format number and writer floor
+
+1. `project.yaml`'s own format number (`.datom_project_schema`) stays at 1 (decision 5). The
+   minimum writer version already stops every older writer from writing to a repo this release
+   creates, so raising the number would block nothing more, and would stop an older datom from even
+   opening a developer connection to read.
+2. The two tests that pin `project.yaml`'s key set (in `test-conn.R`, "project.yaml's key set is
+   pinned to its declared format" and its product-repo twin) add `publish_branch` to the expected
+   set, with the number unchanged.
+3. The writer floor needs no change: it is already 0.3.0, written by init and raised by writes. A
+   `dev` build from before this rule also reports 0.3.0 and passes it; with no users, accepted.
+
+### R7. git2r minimum version
+
+1. `DESCRIPTION` lists `git2r (>= 0.33.0)` under Suggests (decision 4): the oldest release on which
+   `init(branch = )` has been seen to work (probed for #156 on 0.33 and 0.36; git2r's NEWS says the
+   argument arrived in 0.29.0).
+2. datom's own check that git2r is available names the minimum version when it refuses.
+
+### R8. Notes: the field and which ones a read shows (#165)
+
+1. A `version_history.json` entry may carry `notes`: an array of objects, each with a `text` string.
+   Other keys in a note are ignored, so a later feature can add a date or kind without changing
+   readers.
+2. Notes belong to a data file, not to one entry. `datom_read()` shows the notes of **every** history
+   entry whose `data_sha` equals the one being read. Several versions can share a data file (a
+   metadata-only change records a new version on the same file), and a writer adding such a version
+   does not copy notes onto it.
+3. It applies to the current version and to `version =`, after `.datom_resolve_version()`, where the
+   history is already loaded. Set member fetches read through `datom_read()`, and
+   `.datom_read_parquet()` has no other caller, so every table read is covered.
+4. **Reads limp.** A malformed `notes` value (not an array, a note that is not an object, a note
+   whose `text` is missing or not a single string, a text empty after cleaning) is skipped, never an
+   error and never a warning.
+
+### R9. Notes: how they are shown
+
+1. **One message per read**, a message condition with its own class, `datom_version_note`, built in
+   base R, so callers can silence it (`suppressMessages()`) or catch it by class. No message when
+   there are no notes.
+2. **The text is data, never a template.** It is never passed through cli or glue formatting, so
+   `{` and `}` print as themselves.
+3. **Cleaning**, in this order: ANSI escapes removed (`cli::ansi_strip()`); newlines and tabs turned
+   into spaces (decision 6); every other control character removed; leading and trailing space
+   trimmed.
+4. **Each note on one line** under a fixed label, so a note cannot print a line that looks like
+   datom's own output.
+5. **Duplicates**: the same cleaned text on several entries is shown once.
+6. **Order**: the order in which the entries, and the notes within each entry, appear in
+   `version_history.json`.
+7. **Caps** (decision 6): each note at most 500 characters, then a marker that it was truncated; at
+   most 10 notes per read, then a line saying how many more there are. These are a display choice,
+   not a standard, and not a limit on what can be stored: the full text stays in
+   `version_history.json`. 500 characters is about five terminal lines, room for what happened and
+   where to look; 10 notes keeps a table with many versions on one data file from flooding every read.
+
+### R10. Notes: writes untouched
+
+1. Nothing in datom writes `notes`.
+2. A write keeps `notes` on older history entries. The existing test "an unplaceable field on a
+   version-history entry survives a later write (AC34)" in `test-forward-compat.R` names `notes` too.
+3. The write-side vocabulary check does not inspect history entries, so a note written later by
+   another tool is neither refused nor dropped by this release.
+
+### R11. Shared reader cases for notes (decision 9)
+
+1. Two new cases under `tests/testthat/fixtures/reader-cases/`, so datom-py can prove it shows the
+   same notes after the same cleaning as R:
+   - one where the read shows notes: a note on another entry with the same data file, the same text
+     on two entries, a note on an entry with a different data file (not shown), and text holding
+     `{`, `}`, an ANSI escape and a newline, plus enough to exercise both caps;
+   - one with malformed `notes` values that the read skips.
+2. Both are "edited" cases: written by datom, then `notes` added to `version_history.json`, with the
+   edit recorded in `case.json`.
+3. The cases README gains an `expect.notes` field (the cleaned lines a reader shows, in order) and a
+   warning name for notes, with its R class and its Python counterpart.
+4. A committed case is never edited, so the cleaning and caps (R9) are final before the cases are
+   generated.
+
+### R12. Tests
+
+1. Each covered command (R3.4) has a test that it refuses off the publish branch with
+   `datom_not_publish_branch`, with nothing changed (R4.1): clone files, commits, the remote and
+   storage compared before and after.
+2. Each covered command has a test that it refuses in a repo with no recorded branch, on any branch,
+   with `datom_no_publish_branch`, and that reads, `datom_pull()`, `datom_repo_commit()` and
+   `datom_repo_push()` still work there.
+3. `datom_pull()` with a conflict only in `.datom/manifest.json` still finishes on a non-publish
+   branch and in a repo with no recorded branch (R3.2).
+4. A repo recording a publish branch other than `main` is honoured: writes go through on it and are
+   refused on `main`.
+5. Init: the recorded value, the clone's branch, a created folder remote's branch, a refused invalid
+   name with nothing created, and a fresh clone that checks out the publish branch from a bare remote
+   made beforehand whose HEAD named a different branch. The test sets that difference itself, so it
+   holds whatever the machine's git default is.
+6. **Test fixtures that write `project.yaml` by hand** (decision 8). Those that go on to write
+   storage record the branch their git repo is actually on, through one test helper that reads it
+   from the repo (building on `test_head_branch()`, and handling a repo with no commits yet). None
+   hard-codes a branch name: one CI leg pins git's default branch to `main` (the guard for #106) and
+   the others use `master`. Fixtures that only connect or read stay as they are.
+7. Tests that mock git around a folder that is not a git repo get the branch lookup mocked where
+   they now reach it.
+8. Notes: the eight tests listed in #165, plus the caps, newlines and the condition class.
+9. **Guard probes.** Each guard's test is watched going red when that guard alone is removed, with a
+   control, and recorded in the commit message: the branch check in the shared write check; each
+   direct call in the two repo commands; the two refusal cases separately; the conflict step's skip
+   of the branch check; the init name check; the HEAD repoint (R1.5); each cleaning step and each
+   cap.
+10. The layering test passes with the allowed wrong-way calls still empty. If the new code needs a
+    line there, stop and raise it.
+
+### R13. Documentation
+
+1. `NEWS.md` under 0.3.0, the breaking change first: writes run only on the recorded publish branch;
+   repos made before this release refuse writes, with the ways out; `datom_init_repo(publish_branch
+   = )`; `git2r (>= 0.33.0)`; `datom_read()` shows notes as `datom_version_note`. Each line points at
+   help, never at `dev/` or `.kiro/`.
+2. Help: `?datom_init_repo` (the argument, what init does with folder remotes); a short paragraph on
+   the publish branch in the help of each covered command, or one shared section they point at;
+   `?datom_read` (notes, the class, how to silence them, the caps); `?datom_storage_delete_prefix`
+   and `?datom_storage_copy` (they ignore git and the branch).
+3. `dev/datom_pathways.md`: the write-entry card gains the branch check; the read card gains notes.
+4. A spec note for #166 (design): the shared write check covers both the ordinary write commands and
+   the repair, which #166 must treat differently (writes go to a branch's own store, the repair stays
+   refused), so #166 splits them there.
+
+## Out of scope
+
+- **#166, private lanes** (a write off the publish branch goes to that branch's own store). The
+  refusal sits in one helper so #166 can replace it.
+- **#98 and #157** (how `metadata_sha` is computed).
+- **#154 release labels.** When `datom_release()` exists it calls the same check (R3.6).
+- **Writing notes.** #165 only reads them.
+- **Notes on set versions** (`datom_get_set()`) and in `datom_history()`. #165 covers table reads.
+- **datom-py showing notes.** Yes, but as its own datom-py issue and PR, after this merges (decision
+  7). The shared cases (R11) are its contract.
+- **`datom_storage_copy()` overwrites whatever is at its destination**, with no check. Pointed at a
+  live store by mistake, it replaces that store's documents. Not a branch question, so not here; no
+  issue filed (owner, 2026-12-14).
+- **Messages that already name git** are reworded under #143, not here.
+
+## Decisions (owner, 2026-12-14)
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | The branch check goes **inside** the shared write check, which splits in two; the pull's manifest-conflict step calls only the format part. The brief suggested a call beside it in each command. | The code already moves checks into the one door every write passes, so the next write command cannot forget it (the governance location check moved there for that reason). It also needs no skip setting. |
+| 2 | `datom_storage_delete_prefix()` and `datom_storage_copy()` are not covered. | They work from storage addresses, often with no clone, and give the same result from any branch. A refusal would block teardown and migration while protecting nothing. |
+| 3 | Bare folder remotes made beforehand: init points an empty remote's HEAD at the publish branch (option a). | Without it a later clone silently checks out nothing. The remote is empty, so nothing is lost; the alternatives push 97 edits here and the same edit onto every user's script. |
+| 4 | `git2r (>= 0.33.0)` in Suggests. | The oldest release seen working with `init(branch = )`. |
+| 5 | `project.yaml`'s format number stays 1. | The writer floor already blocks older writers; a bump would only block older readers. |
+| 6 | Notes: newlines and tabs become spaces, one line per note, 500 characters per note, at most 10 notes per read. | A note cannot fake datom's output or flood a read; the numbers are a display choice. |
+| 7 | datom-py shows notes too, through its own issue, filed once these requirements are pushed. | Its readers have no floor either. Its table read already loads the history. |
+| 8 | Fixtures that write `project.yaml` by hand and then write storage record their repo's actual branch, through one helper. | Hard-coding a name fails on one of the two CI branch names (#106). |
+| 9 | Two shared reader cases for notes, in this spec. | They pin the two readers to the same cleaning. R is the reference and the cases live here. |
+| 10 | Two refusal classes: `datom_not_publish_branch` and `datom_no_publish_branch`. | Different fixes; #166 later changes only the first. |
+
+Also settled in the same discussion: under #166, the repair, `datom_repo_set_data_store()`,
+`datom_repo_attach_governance()` and releases stay publish-branch only, so their refusal is
+permanent; only `datom_write()`, `datom_write_set()` and `datom_sync()` change.
+
+## Open with the owner
+
+- **A. How the "on another branch" message says what to do.** The only way to get onto the publish
+  branch is git, and datom's messages never tell the user to run git. Default: the message names the
+  recorded publish branch and the current one and says the command runs only from a clone on the
+  publish branch, naming no git command.
+- **B. A recorded `publish_branch` that is not a usable name** (empty, not a string, not a valid
+  branch name). It can only come from a hand edit. Default: every covered command refuses with
+  `datom_no_publish_branch`, the message naming the value found; it does not suggest editing the
+  file.
+- **C. `datom_validate(fix = TRUE)` off the publish branch.** Today its read-only checks run and
+  print before the repair, which is where the shared write check runs. Default: with `fix = TRUE` the
+  branch check runs first, before the checks, so the user sees the refusal rather than a report
+  followed by a refusal. `fix = FALSE` is unaffected.
+
+## Acceptance criteria
+
+| ID | Criterion | From |
+|---|---|---|
+| AC1 | `datom_init_repo()` records `publish_branch` (default `main`, any valid name accepted), refuses an invalid name with nothing created, and creates the clone and a created folder remote on it | R1.1-R1.4 |
+| AC2 | After init on a bare folder remote made beforehand whose HEAD named another branch, a fresh `datom_clone()` checks out the publish branch | R1.5, R1.7 |
+| AC3 | Each covered command refuses on another branch with `datom_not_publish_branch`, naming both branches, with nothing changed in the clone, the remote or storage | R2.3, R3.4, R4 |
+| AC4 | Each covered command refuses in a repo with no `publish_branch`, on any branch, with `datom_no_publish_branch`, naming the evidence, the installed version and the ways out | R2.3, R2.5, R5 |
+| AC5 | Reads, `datom_pull()` (including a manifest-only conflict), `datom_repo_commit()`, `datom_repo_push()` and the two storage tools work on any branch and in a repo with no `publish_branch` | R3.2, R3.5, R5.2 |
+| AC6 | A repo recording a publish branch other than `main` writes on it and refuses on `main` | R2.1 |
+| AC7 | The same commands on the publish branch behave as before: the existing suite passes | R4.3 |
+| AC8 | `project.yaml`'s format number is 1 and its pinned key set includes `publish_branch`; `DESCRIPTION` has `git2r (>= 0.33.0)` | R6, R7 |
+| AC9 | `datom_read()` shows, as one `datom_version_note` message, the cleaned notes of every history entry with the read version's `data_sha`, once each, for the current version and `version =`; nothing otherwise | R8.1-R8.3, R9.1, R9.5 |
+| AC10 | A malformed `notes` value never fails or warns on a read | R8.4 |
+| AC11 | Note text holding `{`, `}`, ANSI escapes, newlines and control characters prints as one literal line with escapes and controls removed; the 500-character and 10-note caps apply | R9.2-R9.4, R9.7 |
+| AC12 | A later write keeps `notes` on older history entries | R10 |
+| AC13 | The two reader cases pass in R, and the cases README documents `expect.notes` and the note warning name | R11 |
+| AC14 | Each guard in R12.9 is recorded going red when it alone is removed, with a control | R12.9 |
+| AC15 | The layering test passes with no allowed wrong-way call | R12.10 |
+| AC16 | `NEWS.md`, the help pages and `dev/datom_pathways.md` say what R13 lists, with no citation of `dev/` or `.kiro/` in shipped docs | R13 |
