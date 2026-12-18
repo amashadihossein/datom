@@ -12,8 +12,9 @@ a version's history entry).
 **Tier**: 3. It decides which branch may write to storage, and it adds a field to `project.yaml`
 that writers must obey. Spec-driven workflow, a stop after every chunk.
 
-**Status**: draft, decisions 1-19 taken with the owner on 2026-12-14, one point at a time; nothing
-open. Not yet reviewed.
+**Status**: draft. Decisions 1-19 taken with the owner on 2026-12-14, one point at a time.
+Reviewed by Claude Code at `d8ecf83`; decisions 20-25 from that review taken on 2026-12-17
+(`reviews.md`). Nothing open.
 
 **Test baseline**: 7685 expectations, 0 failed, 0 skipped (`dev` at `1b2d89b`, recorded by the
 modular-cleanup spec).
@@ -60,8 +61,10 @@ init's argument. After init, only the recorded name counts.
 5. **A bare folder remote made beforehand** (decision 3). When init pushes to an existing, empty
    folder remote, it first points that remote's HEAD at the publish branch, as GitHub does for the
    first branch pushed to an empty repo. git2r has no call for this, so datom writes the remote's
-   `HEAD` file itself (`ref: refs/heads/<publish_branch>`). It does this only to a remote that
-   `.datom_init_folder_remote()` has already found empty and bare, so nothing can be lost.
+   `HEAD` file itself: the bytes `ref: refs/heads/<publish_branch>` and a plain `\n`, written as
+   raw bytes (`writeBin()`), never through a text connection that would write `\r\n` on Windows
+   (decision 24). It does this only to a remote that `.datom_init_folder_remote()` has already found
+   empty and bare, so nothing can be lost.
 6. For GitHub nothing extra is needed: the first branch pushed to an empty repo becomes its
    default.
 7. A fresh `datom_clone()` of the remote checks out the publish branch, for a folder remote init
@@ -96,14 +99,27 @@ init's argument. After init, only the recorded name counts.
    (`.datom_check_write_entry()`, which today runs the writer floor, the governance location check,
    and the format and vocabulary checks) gains the branch check. It is split into two functions: the
    branch check, plus a function holding everything it checks today.
+   **Order** (decision 20): the writer floor first, then the branch check, then the rest. The floor
+   check is what refuses a `project.yaml` that will not parse or declares a newer format, so the
+   branch check never reads such a file; and a repo whose floor is above this build may use a later
+   scheme, where "upgrade datom" is the right advice, not "switch branches".
 2. **The pull's manifest-conflict step calls only the format part.** When a pull meets a merge
    conflict in `.datom/manifest.json`, `.datom_resolve_manifest_conflict()` rebuilds the manifest and
    runs the format checks on it. That runs inside `datom_pull()`, which must work on any branch and
    in an old repo, so it calls the second function, not the branch check.
-3. **The two repo commands that write storage without recording a version** call the branch check
-   directly, at their start, before `.datom_writer_floor_gate()` (which pulls, and which
-   `datom_repo_commit()` and `datom_repo_push()` share, so the check cannot go inside it):
-   `datom_repo_set_data_store()` and `datom_repo_attach_governance()`.
+3. **The two repo commands that write storage without recording a version**,
+   `datom_repo_set_data_store()` and `datom_repo_attach_governance()`, call the branch check
+   directly. It cannot go inside `.datom_writer_floor_gate()`, which pulls and which
+   `datom_repo_commit()` and `datom_repo_push()` share. **Order** in both (decision 20):
+   1. the existing merge and uncommitted-changes check (`.datom_check_before_commit()`), which reads
+      git only. It stays first because, with `project.yaml` itself conflicted, any read of that
+      file would fail on the conflict markers with a parser error instead of the merge message;
+   2. the writer floor, without a pull (`.datom_check_writer_floor()`);
+   3. the branch check;
+   4. `.datom_writer_floor_gate()` as now: it pulls, then checks the floor again, so a floor a
+      teammate raised still binds.
+
+   Steps 1-3 change nothing.
 4. **Covered**, so refused off the publish branch and in a repo with no recorded branch:
    - `datom_write()`, on every route (with data, the name-only metadata route, and the no-argument
      mirror);
@@ -133,8 +149,9 @@ init's argument. After init, only the recorded name counts.
 
 1. A covered command refused by the branch check leaves no change anywhere: no clone file, no
    commit, no push, no pull, nothing in storage.
-2. So the check runs before every pull, the merge check, heal, the first hash and the first local
-   file write, in every covered command.
+2. So the check runs before every pull, heal, the first hash and the first local file write, in
+   every covered command, always after the writer floor check (R3.1, R3.3). Where a read-only merge
+   check already comes first (the two repo commands, R3.3), it stays first.
 3. The same command on the publish branch behaves exactly as before.
 
 ### R5. Repos made before this rule
@@ -156,6 +173,11 @@ init's argument. After init, only the recorded name counts.
 2. The two tests that pin `project.yaml`'s key set (in `test-conn.R`, "project.yaml's key set is
    pinned to its declared format" and its product-repo twin) add `publish_branch` to the expected
    set, with the number unchanged.
+4. **The key survives every rewrite of `project.yaml`** (decision 23). Besides init, two paths
+   rewrite the file: the writer floor raise (`.datom_write_floor_local()`) and
+   `datom_repo_set_data_store()`. Both edit the parsed file in place today; one test each pins that
+   `publish_branch` is still there afterwards, so a later rebuild of either cannot drop it and lock
+   the repo.
 3. The writer floor needs no change: it is already 0.3.0, written by init and raised by writes. A
    `dev` build from before this rule also reports 0.3.0 and passes it; with no users, accepted.
 
@@ -176,8 +198,9 @@ init's argument. After init, only the recorded name counts.
    metadata-only change records a new version on the same file), and a writer adding such a version
    does not copy notes onto it.
 3. It applies to the current version and to `version =`, after `.datom_resolve_version()`, where the
-   history is already loaded. Set member fetches read through `datom_read()`, and
-   `.datom_read_parquet()` has no other caller, so every table read is covered.
+   history is already loaded. A table member fetched from a set (`datom_fetch_member()`) is read
+   through `datom_read()`, and `.datom_read_parquet()` has no other caller, so every table read is
+   covered. `datom_get_set()` reads no member data, so it shows no notes.
 4. **Reads limp.** A malformed `notes` value (not an array, a note that is not an object, a note
    whose `text` is missing or not a single string, a text empty after cleaning) is skipped, never an
    error and never a warning.
@@ -189,16 +212,37 @@ init's argument. After init, only the recorded name counts.
    there are no notes.
 2. **The text is data, never a template.** It is never passed through cli or glue formatting, so
    `{` and `}` print as themselves.
-3. **Cleaning**, in this order: ANSI escapes removed (`cli::ansi_strip()`); newlines and tabs turned
-   into spaces (decision 6); every other control character removed; leading and trailing space
-   trimmed.
-4. **Each note on one line** under a fixed label, so a note cannot print a line that looks like
-   datom's own output.
-5. **Duplicates**: the same cleaned text on several entries is shown once.
+3. **Cleaning: one rule, the same in every reader** (decisions 6 and 21). Every control character
+   becomes a space: Unicode category `Cc` (which includes newline, tab, ESC and the C1 range
+   U+0080-U+009F), matched in R with `perl = TRUE`, and the bidi controls U+202A-U+202E and
+   U+2066-U+2069. Then runs of spaces collapse to one and both ends are trimmed. Python reproduces
+   it with `unicodedata.category(c) == "Cc"` and the same bidi list. There is no separate ANSI step:
+   `cli::ansi_strip()` has no Python twin and leaves U+009B in place (probed 2026-12-17). Once ESC
+   and U+009B are gone nothing can act on the terminal; what remains of an escape sequence (for
+   example `[31m`) shows as harmless text. This differs from #165's wording "ANSI escapes removed":
+   the escape character is removed, the rest of the sequence stays as text.
+4. **What is shown** (decision 22), exactly, so the shared cases can pin it:
+
+   ```
+   Notes on dm, version 3f2a9c1e:
+     - Rows for 2 people erased on 2027-03-01 under request 123.
+     - <a second note, cut at 500 characters> ... [truncated]
+     ... and 3 more
+   ```
+
+   The header names the table as the caller passed it and the first 8 characters of the version
+   read, as datom's other messages do, so a loop over set members says which member each note
+   belongs to. It is "Notes" even for one note. Neither part of the header comes from note text.
+   Each note is on its own line after `  - `, so a note cannot print a line that looks like datom's
+   own output. The markers are plain ASCII: ` ... [truncated]` after a cut note, and
+   `  ... and N more` after the tenth.
+5. **Steps, in this order** (decision 21): clean (R9.3); skip a text empty after cleaning; cut each
+   to 500 code points (R `nchar(type = "chars")`, Python `len()`); remove duplicates, keeping the
+   first; show at most 10. Duplicates are removed after cutting, so two notes that would print the
+   same show once; the 10 counts notes left after duplicates are removed.
 6. **Order**: the order in which the entries, and the notes within each entry, appear in
    `version_history.json`.
-7. **Caps** (decision 6): each note at most 500 characters, then a marker that it was truncated; at
-   most 10 notes per read, then a line saying how many more there are. These are a display choice,
+7. **Caps** (decision 6): 500 code points per note, 10 notes per read. These are a display choice,
    not a standard, and not a limit on what can be stored: the full text stays in
    `version_history.json`. 500 characters is about five terminal lines, room for what happened and
    where to look; 10 notes keeps a table with many versions on one data file from flooding every read.
@@ -217,12 +261,15 @@ init's argument. After init, only the recorded name counts.
    same notes after the same cleaning as R:
    - one where the read shows notes: a note on another entry with the same data file, the same text
      on two entries, a note on an entry with a different data file (not shown), and text holding
-     `{`, `}`, an ANSI escape and a newline, plus enough to exercise both caps;
+     `{`, `}`, an ANSI colour code, a terminal hyperlink, U+009B, a bidi control, a newline and a
+     tab, plus enough to exercise both caps and duplicates that differ only after character 500;
    - one with malformed `notes` values that the read skips.
 2. Both are "edited" cases: written by datom, then `notes` added to `version_history.json`, with the
    edit recorded in `case.json`.
-3. The cases README gains an `expect.notes` field (the cleaned lines a reader shows, in order) and a
-   warning name for notes, with its R class and its Python counterpart.
+3. The cases README gains an `expect.notes` field (the exact lines of R9.4 a reader shows, header
+   included, in order; absent or empty when none) and a "Notes" entry of its own, not under
+   "Warnings": in R a note is a message (`datom_version_note`), in Python a warning of its own
+   class. The entry states the cleaning rule and steps of R9.3 and R9.5.
 4. A committed case is never edited, so the cleaning and caps (R9) are final before the cases are
    generated.
 
@@ -241,24 +288,30 @@ init's argument. After init, only the recorded name counts.
 5. Init: the recorded value, the clone's branch, a created folder remote's branch, a refused invalid
    name with nothing created, and a fresh clone that checks out the publish branch from a bare remote
    made beforehand whose HEAD named a different branch. The test sets that difference itself, so it
-   holds whatever the machine's git default is.
-6. **Test fixtures that write `project.yaml` by hand** (decision 8). Those that go on to write
+   holds whatever the machine's git default is, and it runs on the Windows CI leg (R1.5's bytes).
+6. **Order of the checks** (R3.1, R3.3): on another branch, a repo whose writer floor is above this
+   build is refused by the floor, not the branch check; in the two repo commands, a conflicted
+   `project.yaml` gets the merge message, not a parser error.
+7. `publish_branch` survives the writer floor raise and `datom_repo_set_data_store()` (R6.4).
+8. **Test fixtures that write `project.yaml` by hand** (decision 8). Those that go on to write
    storage record the branch their git repo is actually on, through one test helper that reads it
    from the repo (building on `test_head_branch()`, and handling a repo with no commits yet). None
    hard-codes a branch name: one CI leg pins git's default branch to `main` (the guard for #106) and
    the others use `master`. Fixtures that only connect or read stay as they are.
-7. Tests that mock git around a folder that is not a git repo get the branch lookup mocked where
+9. Tests that mock git around a folder that is not a git repo get the branch lookup mocked where
    they now reach it.
-8. Notes: the eight tests listed in #165, plus the caps, newlines and the condition class.
-9. `datom_repo_switch()`: each case of R14.2, R14.4 and R14.6, each refusal leaving the clone
-   unchanged; a change that does not clash carried over; after switching to the publish branch with
-   it, a write that was refused goes through.
-10. **Guard probes.** Each guard's test is watched going red when that guard alone is removed, with a
+10. Notes: the eight tests listed in #165, plus the header line, the caps, the cleaning rule, the
+    order of the steps (R9.5) and the condition class.
+11. `datom_repo_switch()`: each case of R14.2, R14.4 and R14.6, each refusal leaving the clone
+    unchanged; a change that does not clash carried over; after switching to the publish branch
+    with it, a write that was refused goes through.
+12. **Guard probes.** Each guard's test is watched going red when that guard alone is removed, with a
     control, and recorded in the commit message: the branch check in the shared write check; each
-    direct call in the two repo commands and in `datom_validate(fix = TRUE)`; the two refusal cases
-    separately; the conflict step's skip of the branch check; the init name check; the HEAD repoint
-    (R1.5); each cleaning step and each cap; each refusal of `datom_repo_switch()`.
-11. The layering test passes with the allowed wrong-way calls still empty. If the new code needs a
+    direct call in the two repo commands and in `datom_validate(fix = TRUE)`; the floor-first order
+    (R12.6); the two refusal cases separately; the conflict step's skip of the branch check; the
+    init name check; the HEAD repoint (R1.5); each cleaning step and each cap; each refusal of
+    `datom_repo_switch()`.
+13. The layering test passes with the allowed wrong-way calls still empty. If the new code needs a
     line there, stop and raise it.
 
 ### R13. Documentation
@@ -277,7 +330,7 @@ init's argument. After init, only the recorded name counts.
    the repair, which #166 must treat differently (writes go to a branch's own store, the repair stays
    refused), so #166 splits them there.
 
-### R14. `datom_repo_switch()`: moving the clone to another branch (decisions 11-17)
+### R14. `datom_repo_switch()`: moving the clone to another branch (decisions 11-17, 25)
 
 The publish-branch refusal needs a way onto the publish branch, and datom never tells a user to run
 git. So datom gains a command that moves the clone to another branch. It adds no policy about who
@@ -309,7 +362,7 @@ branches or when: that belongs to the layer above (dpackr).
    |---|---|
    | A merge in progress | Refuse, naming `datom_pull(conn, finish_merge = TRUE)`, as datom's other merge stops do |
    | The branch exists nowhere and `create` is not set | Refuse, saying `create = TRUE` makes it and `datom_pull(conn)` finds a branch pushed recently |
-   | `create = TRUE` and the branch already exists | Refuse, so a new branch never turns out to be an old one |
+   | `create = TRUE` and the branch already exists, including the current branch (this row wins over "already on that branch", decision 25) | Refuse, so a new branch never turns out to be an old one |
    | Not a valid branch name | Refuse |
    | Already on that branch | Do nothing, with a one-line message |
    | Detached HEAD | Allowed: switching is the way out, and every other datom command refuses a detached HEAD |
@@ -321,6 +374,13 @@ branches or when: that belongs to the layer above (dpackr).
    storage. #166 may add to the switch (for example saying which store writes go to on the new
    branch); nothing is built for that now.
 8. It works on any branch and in a repo with no recorded `publish_branch` (it is git only, R3.5).
+9. **The design waits on a probe of git2r's checkout** (decision 25), as #156 probed
+   `init(branch = )` before relying on it: whether a refused checkout names the clashing files or
+   only counts them (if it only counts, datom works out the list: uncommitted or untracked paths
+   that differ between the two branches' trees, including untracked files the target would
+   create); whether libgit2 refuses a branch checked out in another worktree, or switches anyway
+   (git2r has no worktree call, so datom may read `.git/worktrees/*/HEAD` itself); and whether a
+   non-clashing change survives the checkout.
 
 ## Out of scope
 
@@ -361,6 +421,17 @@ branches or when: that belongs to the layer above (dpackr).
 | 18 | A recorded `publish_branch` that is not a usable name is refused like a missing one, with the same class; the message says "no usable publish branch" and quotes what it found. (Was open point B.) | A third class would offer no better fix, and the ways out work for a hand-edited repo too. One message true for both cases, no special branch for a typo. |
 | 19 | `datom_validate(fix = TRUE)` checks the branch before its read-only checks. (Was open point C.) | Every refusal check runs before the first step; `datom_validate(conn)` without `fix` still reports on any branch. |
 
+From the review of `d8ecf83` (owner, 2026-12-17; `reviews.md`):
+
+| # | Decision | Why |
+|---|---|---|
+| 20 | The writer floor check runs before the branch check everywhere. In the two repo commands the existing merge check stays first, then the floor without a pull, then the branch, then the floor gate as now (R3.1, R3.3, R4.2). | The floor check is what refuses an unreadable or newer-format `project.yaml`, and a repo needing a newer datom should hear "upgrade", not "switch branches". The merge check stays first because a read of a conflicted `project.yaml` would fail with a parser error instead of the merge message. |
+| 21 | Note cleaning is one rule: every `Cc` character and bidi control becomes a space, spaces collapse, ends trimmed; no ANSI step. Steps: clean, skip empty, cut to 500 code points, remove duplicates, show at most 10 (R9.3, R9.5). | Reproducible exactly in Python; `cli::ansi_strip()` has no twin and misses U+009B. Leftover escape text is harmless once ESC and U+009B are gone. |
+| 22 | The note message's header names the table and the 8-character version: `Notes on dm, version 3f2a9c1e:`, notes under it after `  - ` (R9.4). | A loop over set members says which member a note belongs to; the shared cases pin exact lines. |
+| 23 | A test per rewrite of `project.yaml` checks `publish_branch` survives (R6.4). | A rebuild of either rewrite would silently lock the repo. |
+| 24 | The remote's HEAD file is written as raw bytes with `\n` (R1.5). | A text connection writes `\r\n` on Windows; CI has a Windows leg. |
+| 25 | `create = TRUE` with an existing name, the current branch included, refuses (R14.6); the switch's design waits on a git2r checkout probe (R14.9). | A new branch must never turn out to be an old one; the switch relies on checkout behaviour nobody has observed yet. |
+
 Also settled in the same discussion: under #166, the repair, `datom_repo_set_data_store()`,
 `datom_repo_attach_governance()` and releases stay publish-branch only, so their refusal is
 permanent; only `datom_write()`, `datom_write_set()` and `datom_sync()` change.
@@ -383,12 +454,14 @@ None. Points A, B and C, raised with the first draft, are settled as decisions 1
 | AC8 | `project.yaml`'s format number is 1 and its pinned key set includes `publish_branch`; `DESCRIPTION` has `git2r (>= 0.33.0)` | R6, R7 |
 | AC9 | `datom_read()` shows, as one `datom_version_note` message, the cleaned notes of every history entry with the read version's `data_sha`, once each, for the current version and `version =`; nothing otherwise | R8.1-R8.3, R9.1, R9.5 |
 | AC10 | A malformed `notes` value never fails or warns on a read | R8.4 |
-| AC11 | Note text holding `{`, `}`, ANSI escapes, newlines and control characters prints as one literal line with escapes and controls removed; the 500-character and 10-note caps apply | R9.2-R9.4, R9.7 |
+| AC11 | Note text holding `{`, `}`, ANSI escapes, U+009B, bidi controls, newlines and tabs prints literally on one line, with every control character turned into a space; the message has the header of R9.4; the steps run in R9.5's order; the 500-code-point and 10-note caps apply | R9.2-R9.5, R9.7 |
 | AC12 | A later write keeps `notes` on older history entries | R10 |
-| AC13 | The two reader cases pass in R, and the cases README documents `expect.notes` and the note warning name | R11 |
-| AC14 | Each guard in R12.10 is recorded going red when it alone is removed, with a control | R12.10 |
-| AC15 | The layering test passes with no allowed wrong-way call | R12.11 |
+| AC13 | The two reader cases pass in R, and the cases README documents `expect.notes`, the cleaning rule and a "Notes" entry with the R and Python classes | R11 |
+| AC14 | Each guard in R12.12 is recorded going red when it alone is removed, with a control | R12.12 |
+| AC15 | The layering test passes with no allowed wrong-way call | R12.13 |
 | AC16 | `NEWS.md`, the help pages and `dev/datom_pathways.md` say what R13 lists, with no citation of `dev/` or `.kiro/` in shipped docs | R13 |
 | AC17 | `datom_repo_switch()` moves the clone to an existing local branch, to a branch the clone knows only on the remote (tracking it), and to a new branch with `create = TRUE`, with no fetch or pull; a change that does not clash comes along | R14.1-R14.5 |
 | AC18 | Each refusal in R14.6 leaves the clone unchanged; already on the branch does nothing; a detached HEAD can switch | R14.6 |
 | AC19 | After `datom_repo_switch(conn, "<publish branch>")`, a write that was refused with `datom_not_publish_branch` goes through with the same `conn` | R2.3, R14.1 |
+| AC20 | On another branch, a repo whose writer floor is above this build is refused by the floor; in the two repo commands a conflicted `project.yaml` gets the merge message | R3.1, R3.3, R12.6 |
+| AC21 | `publish_branch` is still in `project.yaml` after a writer floor raise and after `datom_repo_set_data_store()` | R6.4 |

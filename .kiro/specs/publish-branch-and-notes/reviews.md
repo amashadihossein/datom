@@ -1,0 +1,42 @@
+# Reviews -- publish-branch-and-notes
+
+## Review of `d8ecf83` (requirements)
+
+**Reviewer**: Claude Code, handoff
+`claudecode_office/inbox-kiro/2026-12-16-review-publish-branch-requirements/README.md` (dated
+2026-12-16 in the folder name; picked up and decided with the owner on 2026-12-17). Checked against
+`dev` at `1b2d89b`.
+
+**Verdict of the review**: strong; decision 1 (the check inside the shared write check) right;
+`datom_repo_switch()` worth its size (dpackr's dependency list already asks datom for a branch
+create/switch command). Eight points.
+
+**Each claim checked** against the code before deciding:
+
+- Point 1: `.datom_check_writer_floor()` refuses an unparsable `project.yaml`
+  (`datom_project_config_unreadable`) and checks its format number. Confirmed. In
+  `datom_repo_set_data_store()` and `datom_repo_attach_governance()`, `.datom_check_before_commit()`
+  runs before `.datom_writer_floor_gate()`, and a code comment in the first says it is placed
+  ahead of any read of `project.yaml` on purpose: a conflicted file would otherwise fail with a
+  parser error instead of the merge message. The review's proposed order for those two (floor
+  first) would have put a read ahead of it.
+- Point 2: probed (`research/probe-ansi.R`): `cli::ansi_strip()` leaves U+009B in place; removing
+  `Cc` characters alone is safe and leaves the rest of each sequence as visible text.
+- Point 3: `datom_get_set()` does not call `datom_read()`; a table member is read through
+  `datom_read()` by its fetch link (`.datom_member_link()`, behind `datom_fetch_member()`). The
+  review's "one `datom_get_set()` call can print several note messages" is wrong; a loop over
+  `datom_fetch_member()` does print several, so the point stands.
+- Point 5: only `datom_init_repo()`, `.datom_write_floor_local()` and `datom_repo_set_data_store()`
+  write `project.yaml`, the last two editing the parsed file in place. Confirmed.
+- "Checked and holding" list: not re-derived beyond the above.
+
+| # | Point | Outcome | Differs from the review |
+|---|---|---|---|
+| 1 | Writer floor before the branch check | Decision 20: floor first in the shared write check (R3.1). In the two repo commands: the existing merge check, then the floor without a pull, then the branch check, then the floor gate (R3.3); R4.2 reworded; test R12.6 | **Yes**: the merge check stays first in the two repo commands, for the parser-error reason above |
+| 2 | Note cleaning precise enough for datom-py | Decision 21: one rule (every `Cc` and bidi control becomes a space, spaces collapse, ends trimmed); no ANSI step; steps clean, skip empty, cut to 500 code points, dedupe, show 10; a "Notes" entry in the cases README (R9.3, R9.5, R11.3) | **Yes**: no ANSI step at all, rather than writing down `ansi_strip()`'s patterns. Bidi controls stripped (the review left it to the owner) |
+| 3 | Name the table and version in the header | Decision 22: `Notes on dm, version 3f2a9c1e:`, notes after `  - `, ASCII markers (R9.4) | **Partly**: the reason is a loop over `datom_fetch_member()`, not one `datom_get_set()` call |
+| 4 | R3.3 contradicts R4.2 on the merge check | Folded into point 1 | No |
+| 5 | `publish_branch` survives each rewrite of `project.yaml` | Decision 23: R6.4, R12.7 | No |
+| 6 | Write the remote's HEAD as bytes | Decision 24: R1.5; the R12.5 test runs on the Windows leg | No |
+| 7 | Probe git2r's checkout before designing the switch | R14.9: the design waits on the probe | No |
+| 8 | `create = TRUE` with the current branch's name | Decision 25: refuse (R14.6) | No |
