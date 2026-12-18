@@ -3,7 +3,9 @@
 **Requirements**: `requirements.md`, approved by the owner on 2026-12-17 (decisions 1-28).
 
 **Status**: draft. Design points D1-D3 decided with the owner on 2026-12-17, one at a time; the rest
-of this document follows from the requirements and those three. Not yet reviewed.
+of this document follows from the requirements and those three. Reviewed by Claude Code at
+`91b8a41`; its six points decided on 2026-12-17 (`reviews.md`, decisions 29-31 in the
+requirements).
 
 **Probes this design rests on** (all in `research/`, run 2026-12-17 on git2r 0.36.2 / libgit2
 1.9.2): `probe-checkout.R` (what `git2r::checkout()` does in each case the switch relies on, and
@@ -74,7 +76,8 @@ stays empty. The three new files get lines in `tests/testthat/layering/blocks.tx
 | P3 | After `datom_init_repo(publish_branch = b)` on any folder remote, a fresh `datom_clone()` has HEAD on `b` with the init commit checked out, for `b` equal to and different from the machine's git default. |
 | P4 | For any name, `.datom_is_branch_name()` agrees with `git check-ref-format --branch` on the probe's table, except `@` and `a//b`, where it is stricter (section 2). |
 | P5 | `datom_read()`'s note message is a function of the `notes` values of the history entries with the read `data_sha` alone; R and the shared case agree line for line. |
-| P6 | After `datom_repo_switch(conn, b)` succeeds, HEAD is on `b` and every uncommitted change that did not clash is still in the working tree; after a refusal, HEAD, refs and the working tree are unchanged. |
+| P6 | After `datom_repo_switch(conn, b)` succeeds, HEAD is on `b` and every file whose content was not committed on the old branch (modified, untracked or ignored) is still in the working tree, byte for byte; after a refusal, HEAD, refs and the working tree are unchanged. |
+| P7 | `.datom_version_note_lines()` never errors, whatever `history` holds: tested over generated values (every `Cc` character, bidi controls, plain ASCII, empty and long strings, numbers, `NULL`, nested lists, named and unnamed lists). |
 
 ## 2. Branch names (D2, R1.2, decision 18)
 
@@ -102,12 +105,15 @@ accepted every name in the probe, `""` included, and wrote a HEAD git can never 
 ### 3.1 `.datom_check_publish_branch(conn)`, `R/publish-branch.R`
 
 ```r
-.datom_check_publish_branch <- function(conn) {
+.datom_check_publish_branch <- function(conn, call = rlang::caller_env()) {
   if (is.null(conn$path) || !nzchar(conn$path)) return(invisible(NULL))   # reader: R2.2
   recorded <- .datom_recorded_publish_branch(conn$path)                   # NULL when unusable
-  if (is.null(recorded$branch)) .datom_stop_no_publish_branch(recorded$found)
-  current <- .datom_git_branch(conn$path)                                 # detached: R2.6
-  if (!identical(current, recorded$branch)) .datom_stop_not_publish_branch(recorded$branch, current)
+  if (is.null(recorded$branch)) .datom_stop_no_publish_branch(recorded$found, call)
+  current <- .datom_git_branch(conn$path, call = call,                    # detached: R2.6
+                               switch_to = recorded$branch)
+  if (!identical(current, recorded$branch)) {
+    .datom_stop_not_publish_branch(recorded$branch, current, call)
+  }
   invisible(recorded$branch)
 }
 ```
@@ -116,9 +122,12 @@ accepted every name in the probe, `""` included, and wrote a HEAD git can never 
   with no usable value gets `datom_no_publish_branch`, the more basic problem.
 - **Reading the value**: `.datom_recorded_publish_branch()` reads `.datom/project.yaml` with
   `yaml::read_yaml()`. It runs only after `.datom_check_writer_floor()` (I3), which has already
-  refused a file that will not parse or declares a newer format, so it needs no error handling of
-  its own. It returns `list(branch = <name or NULL>, found = <what was there>)`: `branch` is the
-  value when `.datom_is_branch_name()` accepts it.
+  refused a file that will not parse or declares a newer format. That check returns quietly when
+  the file **does not exist**, so the helper treats a missing file as "Found: nothing"
+  (`datom_no_publish_branch`) before reading (review of `91b8a41`, point 5). A developer connection
+  cannot be opened without the file, so this covers only a file removed after connecting. It
+  returns `list(branch = <name or NULL>, found = <what was there>)`: `branch` is the value when
+  `.datom_is_branch_name()` accepts it.
 - **No connection field.** The value is read from the clone on every check, as the writer floor is
   (`test-conn.R`, "the connection does not carry the writer floor"), so a pull that changes it
   binds at once, and the connection's fields (a contract datomanager reads) do not grow.
@@ -162,16 +171,21 @@ passed.
 
 ### 3.3 The detached-HEAD stop (R2.6, decision 28)
 
-`.datom_git_branch()` keeps its logic. Its stop becomes:
+`.datom_git_branch(path, call = rlang::caller_env(), switch_to = NULL)` keeps its logic. Its stop
+becomes:
 
 ```
 HEAD is detached: datom works on a branch.
-i Switch to one with `datom_repo_switch(conn, "<branch>")`.
+i Switch to one with `datom_repo_switch(conn, "main")`.      (with switch_to = "main")
+i Switch to one with `datom_repo_switch(conn, "<branch>")`.  (with switch_to = NULL)
 ```
 
-with class `datom_detached_head`. The text is datom's own; no git command. Its other callers
+with class `datom_detached_head`, raised with the `call` it is given (review of `91b8a41`, point 6),
+so from the branch check the header names the covered command, and the advice names the publish
+branch, which the check already knows. The text is datom's own; no git command. Its other callers
 (`datom_pull()`, `datom_repo_commit()`, `datom_repo_push()`, `datom_sync()`'s branch read) get the
-same advice. The existing tests match "detached" and still pass.
+same advice; those that pass their own frame get their name in the header, the rest keep today's
+header. The existing tests match "detached" and still pass.
 
 Its "repository has no commits" check uses `git2r::is_empty()`, which depends on HEAD's name (D1).
 It becomes "no references" like the folder-remote check (section 5.3).
@@ -179,9 +193,9 @@ It becomes "no references" like the folder-remote check (section 5.3).
 ### 3.4 Splitting `.datom_check_write_entry()` (decision 1, R3.1, R3.2)
 
 ```r
-.datom_check_write_entry <- function(conn, artifact = NULL) {
+.datom_check_write_entry <- function(conn, artifact = NULL, call = rlang::caller_env()) {
   .datom_check_writer_floor(conn)
-  .datom_check_publish_branch(conn)
+  .datom_check_publish_branch(conn, call = call)
   .datom_check_write_documents(conn, artifact)
 }
 ```
@@ -310,25 +324,26 @@ datom_repo_switch <- function(conn, branch, create = FALSE) {
   # 6. create && (local || remote): stop, datom_branch_exists        (wins over "already on it")
   # 7. !create && current == branch: one-line message, return conn
   # 8. !create && !local && !remote: stop, datom_branch_not_found, naming create = TRUE and datom_pull(conn)
-  # 9. branch checked out in another worktree: stop, datom_branch_in_worktree
-  # 10. git2r::checkout(repo, branch, create = create); on libgit2's conflict refusal: stop,
-  #     datom_switch_would_overwrite, naming the files (6.2)
-  # 11. cli_alert_success("On branch {.val {branch}}."); invisible(conn)
+  # 9. branch checked out in another worktree, seen from the common git dir (6.4):
+  #    stop, datom_branch_in_worktree
+  # 10. files at risk (6.3): stop, datom_switch_would_overwrite, naming them
+  # 11. git2r::checkout(repo, branch, create = create)   (libgit2's own refusals: backstop only)
+  # 12. cli_alert_success("On branch {.val {branch}}."); invisible(conn)
 }
 ```
 
-Every stop is before step 10, or is step 10's own refusal, which the probe showed leaves HEAD and
-the working tree unchanged (I1, P6).
+Every stop is before step 11, which is the only step that changes anything (I1, P6).
 
 ### 6.2 What git2r does, and what datom adds (from `probe-checkout.R`)
 
 | Case | git2r | datom |
 |---|---|---|
-| Uncommitted edit that clashes; untracked file the target has | Refuses: "N conflict(s) prevents checkout", no names; nothing changed | Catches that refusal (by its libgit2 message, the only signal git2r gives; the test pins the message so a git2r change that rewords it fails loudly) and computes the list: paths modified or untracked in the working tree (`git2r::status()`) that differ between the HEAD tree and the target tree, or that the target tree has and HEAD's does not |
+| Uncommitted edit that clashes; untracked file the target has | Refuses: "N conflict(s) prevents checkout", no names; nothing changed | Step 10 refuses first, naming the files (6.3); libgit2's refusal stays as a backstop and is not recognised by its text |
+| Ignored file (for example under `input_files/`) that the target tracks | **Overwrites it with the branch's copy, no error** (`probe-design-review.R`, case 3) | Step 10 refuses first (review of `91b8a41`, point 3) |
 | Edit that does not clash | Carried over | Nothing |
 | Detached HEAD | Switches | Nothing; step 4 never calls `.datom_git_branch()` |
 | Remote-only branch | `checkout()` creates the local branch and sets its upstream to `origin/<branch>` | Nothing; step 5 only decides "exists" |
-| Branch checked out in another worktree | Refuses with its own message | Step 9 detects it first, reading `<git dir>/worktrees/*/HEAD` (git2r has no worktree call), so the stop has datom's own message and class; libgit2's refusal stays as a backstop |
+| Branch checked out in another worktree | Refuses with its own message, from either side | Step 9 detects it first (6.4), so the stop has datom's own message and class; libgit2's refusal stays as a backstop |
 | `create = TRUE`, name exists | Switches silently | Step 6 refuses first |
 | Invalid name | Refused only by `branch_create()` | Step 2 refuses first |
 
@@ -337,7 +352,46 @@ read `.git/worktrees`", because libgit2 refuses. Telling that refusal apart from
 errors would mean matching its message; reading the worktrees' `HEAD` files is the documented
 layout and gives datom its own message. Hence step 9.
 
-### 6.3 Classes
+### 6.3 Files at risk: one rule before the checkout (review of `91b8a41`, point 3)
+
+**Rule**: the switch refuses if it would change or remove any file whose current content is not
+committed on this branch. `.datom_switch_files_at_risk(repo, target_tree)` returns them:
+
+| File in the working tree | At risk when |
+|---|---|
+| Tracked, with uncommitted changes (staged or not, deletions included) | the HEAD tree and the target tree differ at that path |
+| Untracked | the target tree has that path |
+| Ignored | the target tree has that path |
+
+From `git2r::status(repo, staged = TRUE, unstaged = TRUE, untracked = TRUE, ignored = TRUE)`, the
+HEAD tree, and the target commit's tree (the local branch, the remote branch, or for
+`create = TRUE` HEAD's own commit, where nothing is at risk). An ignored or untracked folder is
+reported as the folder; the files under it are listed with `fs::dir_ls(recurse = TRUE)` and each
+checked. One message names every file at risk.
+
+This replaces recognising libgit2's "conflict prevents checkout" message by its text, so the
+residual risk of libgit2 rewording it (section 10) goes. Tests: one per row, the ignored row with a
+file under `input_files/` that another branch tracks; each refusal leaves the working tree
+byte-identical.
+
+### 6.4 Other worktrees, from either side (review of `91b8a41`, point 4)
+
+A linked worktree's git dir is `<main>/.git/worktrees/<name>/`; it has no `worktrees/` folder and
+holds a `commondir` file (for example `../..`) naming the common git dir. The main clone's git dir
+is the common dir. `.datom_branches_in_other_worktrees(repo)`:
+
+1. common dir: `repo$path` joined with the contents of `<repo$path>/commondir` if that file
+   exists, else `repo$path`;
+2. HEAD files: `<common>/HEAD` and every `<common>/worktrees/*/HEAD`, minus the clone's own git
+   dir;
+3. each that reads `ref: refs/heads/<x>` gives `<x>`; a detached HEAD (a bare commit id) names no
+   branch and is skipped.
+
+Tests from both sides: the main clone switching to a branch a linked worktree holds, and a linked
+worktree switching to the branch the main clone is on. The worktrees are made with command-line
+git (git2r has no worktree call), so those tests skip when `git` is not on the PATH.
+
+### 6.5 Classes
 
 `datom_invalid_branch_name`, `datom_branch_exists`, `datom_branch_not_found`,
 `datom_branch_in_worktree`, `datom_switch_would_overwrite`, and `datom_merge_in_progress` for step
@@ -353,18 +407,31 @@ nothing. Each test checks its class with `inherit = FALSE`.
 - `.datom_version_note_lines(history, data_sha)`: the lines to show (character; empty when none).
   Pure: no I/O.
   1. entries: elements of `history` that are lists with `data_sha` identical to `data_sha`;
-  2. for each, `notes` if it is a list (a JSON array); each note kept if it is a named list whose
-     `text` is a single non-`NA` string; anything else skipped (R8.4);
+  2. for each, `notes` if it is a JSON array, which in R is `is.list(x) && is.null(names(x))`:
+     datom reads JSON with `simplifyVector = FALSE`, so an array and an object both arrive as
+     lists and only the names tell them apart (review of `91b8a41`, point 2). Each note kept if it
+     is a JSON object (`is.list(note) && !is.null(names(note))`) whose `text` is a single non-`NA`
+     string; anything else skipped (R8.4). Python's `isinstance(x, list)` / `isinstance(note,
+     dict)` make the same split;
   3. clean each text (7.2); drop empties;
   4. cut to 500 code points: `if (nchar(x, type = "chars") > 500L) paste0(substr(x, 1L, 500L), " ... [truncated]")`;
   5. `unique()` on the printed lines, first kept;
   6. keep the first 10; if more, a last line `"  ... and N more"`.
 - `.datom_clean_note_text(x)`:
   ```r
-  x <- gsub("[\\p{Cc}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}]", " ", x, perl = TRUE)
+  x <- gsub("[\\p{Cc}\u202A-\u202E\u2066-\u2069]", " ", x, perl = TRUE)
   x <- gsub(" +", " ", x)
   trimws(x, whitespace = " ")
   ```
+  The bidi range is written with R's `\u` escapes, never PCRE's `\x{...}` (review of `91b8a41`,
+  point 1). When the pattern and the text are both plain ASCII, R compiles the pattern byte by
+  byte, and `\x{202A}` above 255 makes it fail to compile, so every plain-ASCII note would error.
+  With `\u` the pattern string is UTF-8, so PCRE runs in UTF-8 mode whatever the text is. Verified
+  on plain ASCII, ASCII with tab and newline, and non-ASCII text, under `LC_ALL=C.UTF-8` and
+  `LC_ALL=C` (`research/probe-design-review.R`). In `R/` the escapes stay ASCII in the source.
+  Tests: a plain-ASCII note, and P7's generated values. No `tryCatch()` around the notes step in
+  `datom_read()` (owner, 2026-12-17): a bug in it fails the read loudly rather than hiding the
+  notes, and P7 is what keeps that from shipping.
 - `.datom_show_version_notes(name, version, lines)`: if `length(lines) == 0L`, nothing. Else one
   message condition built in base R:
   ```r
@@ -402,9 +469,12 @@ Two `make_case()` calls in `dev/reader-cases/generate.R`, both edited cases:
   `data_sha`; on the entry with a different `data_sha` (must not show); the same text twice; texts
   with `{`, `}`, an ANSI colour code, an OSC 8 hyperlink, U+009B, U+202E, a newline, a tab and a
   leading no-break space; a 600-code-point text; a text of exactly 500 code points beside a
-  longer one with the same first 500; enough notes to pass 10.
-- `notes-malformed`: `notes` as a string, as an object, a note without `text`, a `text` that is a
-  number, a `text` of only control characters. Expect no notes.
+  longer one with the same first 500; at least one note that is plain ASCII from start to end
+  (review of `91b8a41`, point 1); enough notes to pass 10.
+- `notes-malformed`: `notes` as a string; as an object holding a note-shaped value, exactly
+  `{"k": {"text": "a"}}` (review of `91b8a41`, point 2); a note written as an array (`["a"]`); a
+  note without `text`; a `text` that is a number; a `text` of only control characters. Expect no
+  notes.
 
 `case.json` gains `expect.notes`: the message's lines, header first, as an array (absent when
 none). `helper-reader-cases.R` captures the `datom_version_note` condition and compares
@@ -453,7 +523,6 @@ alone.
 | datom 0.1.0 checks no floor and no branch | Nothing can be added to a released build | -- |
 | Renaming the publish branch on GitHub (or deleting it) leaves every write refused; no datom command changes `publish_branch` | Out of scope; the way out is to rename it back. A command to change the recorded branch could come with #166 | #166 |
 | A user commits datom's own files with plain git on another branch and merges them | datom files are written only by datom commands (conventions); such a merge is a hand edit, which the next write or the repair resets | -- |
-| libgit2 rewords its checkout-conflict message | The switch then reports the raw libgit2 error instead of the file list; the test that pins the message fails first | this spec's test |
 | A conflicted `project.yaml` gets advice git refuses (`git checkout --` on an unmerged path) | Already on `dev`; listed in #143 | #143 |
 
 ## 11. Pathway impact

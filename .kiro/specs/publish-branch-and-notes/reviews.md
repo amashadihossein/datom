@@ -81,3 +81,29 @@ none changing the requirements.
 | 3 | Give the detached-HEAD stop a class | Decision 28: `datom_detached_head` (R2.6, AC22) | No |
 
 The owner approved the requirements on 2026-12-17 after this round.
+
+## Review of `91b8a41` (design)
+
+**Reviewer**: Claude Code, handoff
+`claudecode_office/inbox-kiro/2026-12-18-review-publish-branch-design/README.md` (dated
+2026-12-18 UTC; decided with the owner on 2026-12-17 local). The reviewer ran R this time:
+`probe-design-review.R` on R 4.3.3, git2r 0.33.0, libgit2 1.7.2, under `LC_ALL=C.UTF-8` and
+`LC_ALL=C`.
+
+**Re-run here** on R 4.5.2, git2r 0.36.2, libgit2 1.9.2, under both locales: every result matched
+the review's. The probe is copied to `research/probe-design-review.R`.
+
+**Claims checked against the code**: init always ignores `input_files/` (`datom_init_repo()`,
+`ignore_lines`); both JSON readers use `simplifyVector = FALSE` (`R/utils-local.R`,
+`R/utils-s3.R`); `.datom_check_writer_floor()` returns quietly when `project.yaml` is missing.
+
+| # | Point | Outcome | Differs from the review |
+|---|---|---|---|
+| 1 | The cleaning pattern's `\x{202A}` fails to compile on plain-ASCII text, so `datom_read()` would error on most notes | Pattern written with R's `\u` escapes; a plain-ASCII unit test and case note; P7, a generated-values test that the notes code never errors (design 7.1) | **Partly**: no `tryCatch()` safety net around the notes step (owner, 2026-12-17). Dropping notes silently would hide the change they report; P7 covers the risk instead |
+| 2 | A JSON object under `notes` passes "is a list" in R, not in Python | Array is `is.list(x) && is.null(names(x))`, a note is a named list; `{"k": {"text": "a"}}` and `["a"]` in `notes-malformed` (design 7.1, 7.3) | No (the note-level check is ours) |
+| 3 | The switch silently overwrites an ignored file the target tracks | Decision 29: one check before the checkout for every file whose content is not committed on this branch, modified, untracked or ignored (design 6.3; R14.3, R14.6, AC23) | **Yes, wider**: one rule for all three kinds, replacing recognition of libgit2's conflict message; that residual risk is gone from design section 10 |
+| 4 | From a linked worktree the worktree check reads the wrong folder | Common git dir from `commondir`; all HEAD files from there minus the clone's own; tests from both sides (design 6.4) | No |
+| 5 | A missing `project.yaml` gives a raw file error | Decision 30: counts as "Found: nothing" (design 3.1, R2.3) | No |
+| 6 | The detached-HEAD stop's header names an internal function | Decision 31: `call` threaded through `.datom_git_branch()`; with the branch check, advice names the publish branch (design 3.3, R2.6, AC22) | No (the optional named branch taken) |
+
+Requirements amended by decisions 29-31 (owner's "default" on each point).

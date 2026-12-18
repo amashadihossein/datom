@@ -15,6 +15,8 @@ that writers must obey. Spec-driven workflow, a stop after every chunk.
 **Status**: **approved by the owner on 2026-12-17.** Decisions 1-19 taken with the owner on
 2026-12-14, one point at a time. Reviewed by Claude Code at `d8ecf83`, `7d9f30d` and `18f93ff`;
 decisions 20-28 from those reviews taken on 2026-12-17 (`reviews.md`). Nothing open.
+**Amended** on 2026-12-17 by decisions 29-31, from the review of the design at `91b8a41` (owner).
+
 
 **Test baseline**: 7685 expectations, 0 failed, 0 skipped (`dev` at `1b2d89b`, recorded by the
 modular-cleanup spec).
@@ -86,7 +88,7 @@ init's argument. After init, only the recorded name counts.
    | Situation | Condition class | The message says |
    |---|---|---|
    | The repo records a publish branch, and the clone is on another | `datom_not_publish_branch` | the command refused, the recorded publish branch, the current branch, that storage is written only from the publish branch, and the way there: `datom_repo_switch(conn, "<publish branch>")` (R14) |
-   | The repo records no usable `publish_branch`: the key is missing, or its value is empty, not a single string, or not a valid branch name (decision 18) | `datom_no_publish_branch` | the command refused; that `.datom/project.yaml` records no usable publish branch, and what it found there (nothing, or the value quoted); the installed datom version; that a repo created before datom 0.3.0 has none; the ways out (R5.3) |
+   | The repo records no usable `publish_branch`: `.datom/project.yaml` or the key is missing, or its value is empty, not a single string, or not a valid branch name (decisions 18, 30) | `datom_no_publish_branch` | the command refused; that `.datom/project.yaml` records no usable publish branch, and what it found there (nothing, or the value quoted); the installed datom version; that a repo created before datom 0.3.0 has none; the ways out (R5.3) |
 
 4. Neither message tells the user to hand-edit `project.yaml`, and neither names a git command
    (decision 11): the way onto the publish branch is a datom command, `datom_repo_switch()`.
@@ -96,9 +98,11 @@ init's argument. After init, only the recorded name counts.
    detached HEAD with "Check out a branch with `git checkout <branch>`". The branch check calls it,
    so every covered command meets that stop on a detached HEAD. Its advice becomes
    `datom_repo_switch(conn, "<branch>")`, which allows a detached HEAD (R14.6), and it gains a
-   condition class, `datom_detached_head`, as the two new refusals have (decision 28). Its existing
-   tests (in `test-utils-git.R` and `test-repo.R`) match "detached" and keep passing; one test
-   checks the class, the new advice and that no `git` command is named.
+   condition class, `datom_detached_head`, as the two new refusals have (decision 28). Reached from
+   the branch check, its header names the covered command, as the two new refusals do, and its
+   advice names the recorded publish branch, e.g. `datom_repo_switch(conn, "main")` (decision 31).
+   Its existing tests (in `test-utils-git.R` and `test-repo.R`) match "detached" and keep
+   passing; one test checks the class, the new advice and that no `git` command is named.
 
 ### R3. Where the check runs
 
@@ -357,11 +361,15 @@ branches or when: that belongs to the layer above (dpackr).
 2. **Any branch** (decision 12): an existing local branch; a branch the clone already knows on the
    remote (R14.4); or, with `create = TRUE`, a new branch from the current commit. `create` exists
    so that a typo in a name is refused rather than made into a branch.
-3. **Uncommitted changes, as git handles them** (decision 13): changes that do not clash with the
-   other branch come along; if the switch would overwrite one, it refuses, naming the files, with
-   nothing changed. datom's own files left uncommitted by a write that stopped before its commit
-   need nothing special: off the publish branch nothing can publish them, and on it the next write
-   resets or stops on them as it does today.
+3. **Uncommitted changes** (decisions 13, 29): changes that do not clash with the other branch come
+   along, as in git. The switch refuses, naming the files, with nothing changed, if it would change
+   or remove any file whose current content is not committed on this branch: a tracked file with
+   uncommitted changes where the two branches differ, or an untracked **or ignored** file that the
+   other branch tracks. The ignored case is stricter than git, which overwrites ignored files
+   silently; datom ignores `input_files/`, where users keep source data, so a branch tracking a
+   file there would replace the user's copy. datom's own files left uncommitted by a write that
+   stopped before its commit need nothing special: off the publish branch nothing can publish
+   them, and on it the next write resets or stops on them as it does today.
 4. **A branch known only on the remote** (decision 14): when the clone has `origin/<branch>` but no
    local branch, the switch creates the local branch from it and sets it to track it. No fetch, so
    the switch works offline and with no PAT. A branch pushed since the last clone or pull is not
@@ -381,7 +389,7 @@ branches or when: that belongs to the layer above (dpackr).
    | Already on that branch | Do nothing, with a one-line message |
    | Detached HEAD | Allowed: switching is the way out, and every other datom command refuses a detached HEAD |
    | The branch is checked out in another worktree | Refuse, with datom's own message |
-   | An uncommitted change would be overwritten | Refuse, naming the files (R14.3) |
+   | A file whose content is not committed on this branch (modified, untracked or ignored) would be changed or removed | Refuse, naming the files (R14.3) |
 
 7. **It records nothing** (decision 17). It writes no branch or lane state of its own: which branch
    a clone is on is read from git each time, as the rest of datom works out its state from git and
@@ -462,6 +470,15 @@ From the third look, at `18f93ff` and `4e97092` (owner, 2026-12-17; `reviews.md`
 |---|---|---|
 | 28 | The detached-HEAD stop gains the class `datom_detached_head` (R2.6, AC22). | Every covered command can now reach it and its message is changing anyway; tests check the class instead of matching a word. |
 
+From the review of the design at `91b8a41` (owner, 2026-12-17; `reviews.md`). The review's other
+points (the notes pattern, JSON arrays, the worktree check) change the design only.
+
+| # | Decision | Why |
+|---|---|---|
+| 29 | The switch refuses if it would change or remove any file whose content is not committed on this branch, ignored files included, checked before the checkout (R14.3, R14.6). Amends decision 13 ("as git handles them") for ignored files. | libgit2, like git, overwrites an ignored file the target tracks, silently; datom ignores `input_files/`, where users keep source data. One rule checked first also removes the need to recognise libgit2's message by its text. |
+| 30 | A missing `.datom/project.yaml` counts as no usable publish branch (R2.3). | The floor check returns quietly on a missing file, so the branch check would otherwise hit a raw file error. |
+| 31 | Reached from the branch check, the detached-HEAD stop names the covered command in its header and the publish branch in its advice (R2.6). | It already knows both; the two new refusals do the same. |
+
 Also settled in the same discussion: under #166, the repair, `datom_repo_set_data_store()`,
 `datom_repo_attach_governance()` and releases stay publish-branch only, so their refusal is
 permanent; only `datom_write()`, `datom_write_set()` and `datom_sync()` change.
@@ -495,4 +512,5 @@ None. Points A, B and C, raised with the first draft, are settled as decisions 1
 | AC19 | After `datom_repo_switch(conn, "<publish branch>")`, a write that was refused with `datom_not_publish_branch` goes through with the same `conn` | R2.3, R14.1 |
 | AC20 | On another branch, a repo whose writer floor is above this build is refused by the floor; in the two repo commands a conflicted `project.yaml` gets the merge message | R3.1, R3.3, R12.6 |
 | AC21 | `publish_branch` is still in `project.yaml` after a writer floor raise and after `datom_repo_set_data_store()` | R6.4 |
-| AC22 | On a detached HEAD, a covered command stops with `datom_detached_head`, naming `datom_repo_switch()` and no git command | R2.6 |
+| AC22 | On a detached HEAD, a covered command stops with `datom_detached_head`, its header naming the command and its advice `datom_repo_switch(conn, "<publish branch>")`, and no git command | R2.6 |
+| AC23 | `datom_repo_switch()` refuses, naming the file and changing nothing, when the other branch tracks a file that is ignored here (for example under `input_files/`) | R14.3 |
