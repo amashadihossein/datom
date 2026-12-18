@@ -107,3 +107,28 @@ the review's. The probe is copied to `research/probe-design-review.R`.
 | 6 | The detached-HEAD stop's header names an internal function | Decision 31: `call` threaded through `.datom_git_branch()`; with the branch check, advice names the publish branch (design 3.3, R2.6, AC22) | No (the optional named branch taken) |
 
 Requirements amended by decisions 29-31 (owner's "default" on each point).
+
+## Second review of the design, at `393b524`
+
+**Reviewer**: Claude Code, handoff
+`claudecode_office/inbox-kiro/2026-12-18-review-publish-branch-design-2/README.md` (dated
+2026-12-18 UTC; decided by the owner on 2026-12-17 local). Probe `probe-files-at-risk.R` first run
+on git2r 0.33.0 / libgit2 1.7.2.
+
+**Re-run here** on git2r 0.36.2 / libgit2 1.9.2: the same results. Case Y (an ignored
+`input_files/` folder holding `mine.csv`, the other branch tracking a file named `input_files`):
+the exact-path rule finds nothing, `checkout()` switches with no error, and `mine.csv` is gone.
+Case X (an ignored file `out`, the other branch tracking `out/file.txt`): the exact-path rule finds
+nothing and libgit2 refuses with its raw conflict message. The prefix rule finds
+`input_files/mine.csv` and `out`. Copied to `research/probe-files-at-risk.R`.
+
+**Verdict of the review**: the six points of the first design review applied well; one finding.
+
+| # | Point | Outcome | Differs from the review |
+|---|---|---|---|
+| 1 | Design 6.3's "files at risk" compares exact paths, so it misses a path that is a file on one branch and a folder on the other | Decision 32 (owner): compare by prefix both ways; an untracked or ignored file is at risk when the target tree has that path, a parent of it as a file, or a path under it (design 6.3, R14.3, AC24) | No. Ours: the tracked-and-modified row needs no prefix form, because a path that is a folder on the other branch is absent from that branch's tree, so the trees already differ at it (`research/probe-tracked-prefix.R`) |
+
+**Why the owner kept it** (2026-12-17): the guard exists against a mistake, a branch tracking files
+under `input_files/`, which datom ignores on purpose, not against a workflow. The folder-versus-file
+case is unlikely, but the check is three comparisons per file, and without it the promise
+"switching never silently destroys an uncommitted file" would hold only for the common shapes.

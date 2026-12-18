@@ -127,7 +127,7 @@ Units of work are **Kiro specs** under `.kiro/specs/{feature}/` (see Workflow mo
 
 | Spec | Branch | Status |
 |---|---|---|
-| `publish-branch-and-notes` | `spec/publish-branch-and-notes` | #156 (only the publish branch writes to storage) and #165 (`datom_read()` shows notes), for 0.3.0. Requirements drafted 2026-12-14, Requirements approved 2026-12-17 (28 decisions, including a new `datom_repo_switch()`; three Claude Code reviews applied). Design drafted 2026-12-17 (git2r probes in the spec's research/); Claude Code's review of `91b8a41` applied (requirements amended by decisions 29-31); awaiting a second design review; tasks not started. Previously: `modular-cleanup` completed 2026-12-13 (in `dev/history.md`), merged into `dev` 2026-12-13 with a merge commit ([#163](https://github.com/amashadihossein/datom/pull/163), `1b2d89b`). |
+| `publish-branch-and-notes` | `spec/publish-branch-and-notes` | #156 (only the publish branch writes to storage) and #165 (`datom_read()` shows notes), for 0.3.0. Requirements drafted 2026-12-14, Requirements approved 2026-12-17 (28 decisions, including a new `datom_repo_switch()`; three Claude Code reviews applied). Design drafted 2026-12-17 (git2r probes in the spec's research/); two Claude Code design reviews applied (requirements amended by decisions 29-32); task list next. Previously: `modular-cleanup` completed 2026-12-13 (in `dev/history.md`), merged into `dev` 2026-12-13 with a merge commit ([#163](https://github.com/amashadihossein/datom/pull/163), `1b2d89b`). |
 
 In the sibling repo `datom-py` (the Python reader, #129 part 2): 0.1.0 is on PyPI (released
 2026-10-20), with S3 as a preview. Its spec `s3-reader` still has three hardening tasks open

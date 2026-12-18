@@ -4,8 +4,8 @@
 
 **Status**: draft. Design points D1-D3 decided with the owner on 2026-12-17, one at a time; the rest
 of this document follows from the requirements and those three. Reviewed by Claude Code at
-`91b8a41`; its six points decided on 2026-12-17 (`reviews.md`, decisions 29-31 in the
-requirements).
+`91b8a41` (six points) and `393b524` (one point), decided on 2026-12-17 (`reviews.md`,
+decisions 29-32 in the requirements).
 
 **Probes this design rests on** (all in `research/`, run 2026-12-17 on git2r 0.36.2 / libgit2
 1.9.2): `probe-checkout.R` (what `git2r::checkout()` does in each case the switch relies on, and
@@ -360,8 +360,23 @@ committed on this branch. `.datom_switch_files_at_risk(repo, target_tree)` retur
 | File in the working tree | At risk when |
 |---|---|
 | Tracked, with uncommitted changes (staged or not, deletions included) | the HEAD tree and the target tree differ at that path |
-| Untracked | the target tree has that path |
-| Ignored | the target tree has that path |
+| Untracked | the target tree has that path, a parent of it as a file, or a path under it |
+| Ignored | the target tree has that path, a parent of it as a file, or a path under it |
+
+**Compared by prefix, both ways** (second review of the design, at `393b524`; owner, 2026-12-17).
+An exact match misses a path that is a file on one branch and a folder on the other
+(`research/probe-files-at-risk.R`):
+
+- an ignored folder `input_files/` holding the user's `mine.csv`, and a target that tracks a
+  **file** named `input_files`: libgit2 switches with no error and deletes the folder. The target
+  has a parent of `input_files/mine.csv` as a file;
+- an ignored file `out`, and a target that tracks `out/file.txt`: libgit2 refuses with its raw
+  conflict message. The target has a path under `out`.
+
+For each file `f` and each path `t` in the target tree, `f` is at risk when `t == f`,
+`startsWith(f, paste0(t, "/"))` or `startsWith(t, paste0(f, "/"))`. The first row needs no prefix
+form: a path that is a folder on the other branch is absent from its tree there, so the trees
+already differ at it (`research/probe-tracked-prefix.R`).
 
 From `git2r::status(repo, staged = TRUE, unstaged = TRUE, untracked = TRUE, ignored = TRUE)`, the
 HEAD tree, and the target commit's tree (the local branch, the remote branch, or for
@@ -371,8 +386,9 @@ checked. One message names every file at risk.
 
 This replaces recognising libgit2's "conflict prevents checkout" message by its text, so the
 residual risk of libgit2 rewording it (section 10) goes. Tests: one per row, the ignored row with a
-file under `input_files/` that another branch tracks; each refusal leaves the working tree
-byte-identical.
+file under `input_files/` that another branch tracks (AC23); an ignored `input_files/` folder where
+the other branch tracks a file named `input_files` (AC24); an ignored file where the other branch
+has a folder of that name; each refusal leaves the working tree byte-identical (P6).
 
 ### 6.4 Other worktrees, from either side (review of `91b8a41`, point 4)
 

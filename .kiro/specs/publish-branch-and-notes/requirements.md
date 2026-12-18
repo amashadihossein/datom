@@ -15,7 +15,8 @@ that writers must obey. Spec-driven workflow, a stop after every chunk.
 **Status**: **approved by the owner on 2026-12-17.** Decisions 1-19 taken with the owner on
 2026-12-14, one point at a time. Reviewed by Claude Code at `d8ecf83`, `7d9f30d` and `18f93ff`;
 decisions 20-28 from those reviews taken on 2026-12-17 (`reviews.md`). Nothing open.
-**Amended** on 2026-12-17 by decisions 29-31, from the review of the design at `91b8a41` (owner).
+**Amended** on 2026-12-17 by decisions 29-32, from the two reviews of the design (`91b8a41`,
+`393b524`; owner).
 
 
 **Test baseline**: 7685 expectations, 0 failed, 0 skipped (`dev` at `1b2d89b`, recorded by the
@@ -364,9 +365,10 @@ branches or when: that belongs to the layer above (dpackr).
 3. **Uncommitted changes** (decisions 13, 29): changes that do not clash with the other branch come
    along, as in git. The switch refuses, naming the files, with nothing changed, if it would change
    or remove any file whose current content is not committed on this branch: a tracked file with
-   uncommitted changes where the two branches differ, or an untracked **or ignored** file that the
-   other branch tracks. The ignored case is stricter than git, which overwrites ignored files
-   silently; datom ignores `input_files/`, where users keep source data, so a branch tracking a
+   uncommitted changes where the two branches differ, or an untracked **or ignored** file where the
+   other branch has that path, a parent of it as a file, or a path under it (decision 32: a path
+   can be a file on one branch and a folder on the other). The ignored case is stricter than git,
+   which overwrites ignored files silently; datom ignores `input_files/`, where users keep source data, so a branch tracking a
    file there would replace the user's copy. datom's own files left uncommitted by a write that
    stopped before its commit need nothing special: off the publish branch nothing can publish
    them, and on it the next write resets or stops on them as it does today.
@@ -479,6 +481,12 @@ points (the notes pattern, JSON arrays, the worktree check) change the design on
 | 30 | A missing `.datom/project.yaml` counts as no usable publish branch (R2.3). | The floor check returns quietly on a missing file, so the branch check would otherwise hit a raw file error. |
 | 31 | Reached from the branch check, the detached-HEAD stop names the covered command in its header and the publish branch in its advice (R2.6). | It already knows both; the two new refusals do the same. |
 
+From the second review of the design, at `393b524` (owner, 2026-12-17; `reviews.md`):
+
+| # | Decision | Why |
+|---|---|---|
+| 32 | The switch's check compares paths by prefix both ways: an untracked or ignored file is at risk when the other branch has that path, a parent of it as a file, or a path under it (R14.3, AC24). | An exact match misses a folder replaced by a file: libgit2 deletes an ignored `input_files/` folder with no error when the other branch tracks a file named `input_files`. The guard is against a mistake, not a workflow, and the case is unlikely, but the check is cheap and makes "switching never silently destroys an uncommitted file" fully true. |
+
 Also settled in the same discussion: under #166, the repair, `datom_repo_set_data_store()`,
 `datom_repo_attach_governance()` and releases stay publish-branch only, so their refusal is
 permanent; only `datom_write()`, `datom_write_set()` and `datom_sync()` change.
@@ -514,3 +522,4 @@ None. Points A, B and C, raised with the first draft, are settled as decisions 1
 | AC21 | `publish_branch` is still in `project.yaml` after a writer floor raise and after `datom_repo_set_data_store()` | R6.4 |
 | AC22 | On a detached HEAD, a covered command stops with `datom_detached_head`, its header naming the command and its advice `datom_repo_switch(conn, "<publish branch>")`, and no git command | R2.6 |
 | AC23 | `datom_repo_switch()` refuses, naming the file and changing nothing, when the other branch tracks a file that is ignored here (for example under `input_files/`) | R14.3 |
+| AC24 | `datom_repo_switch()` refuses, naming the files and changing nothing, when an ignored folder here (for example `input_files/`) is a tracked file on the other branch, and when an ignored file here is a folder there | R14.3 |
