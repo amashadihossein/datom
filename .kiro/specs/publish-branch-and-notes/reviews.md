@@ -40,3 +40,27 @@ create/switch command). Eight points.
 | 6 | Write the remote's HEAD as bytes | Decision 24: R1.5; the R12.5 test runs on the Windows leg | No |
 | 7 | Probe git2r's checkout before designing the switch | R14.9: the design waits on the probe | No |
 | 8 | `create = TRUE` with the current branch's name | Decision 25: refuse (R14.6) | No |
+
+## Review of `7d9f30d` (requirements, second round)
+
+**Reviewer**: Claude Code, handoff
+`claudecode_office/inbox-kiro/2026-12-18-review-publish-branch-requirements-2/README.md` (dated
+2026-12-18 UTC; decided with the owner on 2026-12-17 local). Checked against `dev` at `1b2d89b`.
+
+**Verdict of the review**: the first round's eight points applied well; ready for design once
+points 1 and 2 are fixed. It withdrew three of its first-round claims: the floor-first order in the
+two repo commands, "one `datom_get_set()` call prints several notes", and writing down
+`ansi_strip()`'s patterns.
+
+**Claims checked**: R6's items did read 1, 2, 4, 3. `.datom_check_writer_floor()`'s stop does
+advise `git checkout -- .datom/project.yaml`. #165 already carried a comment (2026-12-18 UTC)
+giving the new cleaning rule, step order and header; #143's table already lists the
+`project.yaml` message. The datom-py issue had not been filed (Kiro blocked the create).
+
+| # | Point | Outcome | Differs from the review |
+|---|---|---|---|
+| 1 | Which spaces collapse and trim; how duplicates compare | Decision 26: U+0020 only, calls named for R and Python; duplicates compare printed lines, marker included; both in the shared case (R9.3, R9.5, R11.1) | No |
+| 2 | R6's items out of order | Fixed | No |
+| 3 | Update #165 and the datom-py issue | #165: already done, no change. datom-py issue: filed after this commit, with decision 26 in its text | No |
+| 4 | A conflicted `project.yaml` gets advice git refuses | Already listed in #143; left there | No |
+| Ours | The detached-HEAD stop of `.datom_git_branch()` advises `git checkout <branch>`, and the branch check sends every covered command through it (found in #143's table while checking point 4) | Decision 27: its advice names `datom_repo_switch()` (R2.6, AC22); the one exception to "messages naming git are #143's" | -- |
