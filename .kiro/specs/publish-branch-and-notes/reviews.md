@@ -64,3 +64,20 @@ giving the new cleaning rule, step order and header; #143's table already lists 
 | 3 | Update #165 and the datom-py issue | #165: already done, no change. datom-py issue: filed after this commit, with decision 26 in its text | No |
 | 4 | A conflicted `project.yaml` gets advice git refuses | Already listed in #143; left there | No |
 | Ours | The detached-HEAD stop of `.datom_git_branch()` advises `git checkout <branch>`, and the branch check sends every covered command through it (found in #143's table while checking point 4) | Decision 27: its advice names `datom_repo_switch()` (R2.6, AC22); the one exception to "messages naming git are #143's" | -- |
+
+## Third look, at `18f93ff` and `4e97092` (requirements)
+
+**Reviewer**: Claude Code, handoff
+`claudecode_office/inbox-kiro/2026-12-18-review-publish-branch-requirements-3/README.md` (dated
+2026-12-18 UTC; decided with the owner on 2026-12-17 local).
+
+**Verdict of the review**: ready for design; decisions 26 and 27 right. Three notes for the design,
+none changing the requirements.
+
+| # | Note | Outcome | Differs from the review |
+|---|---|---|---|
+| 1 | `datom_repo_switch()` must read HEAD itself (`git2r::is_detached()`, then the branch name), not through `.datom_git_branch()`, which refuses the detached HEAD the switch exists to fix | Carried into the design; AC18's detached-HEAD test runs the real function | No |
+| 2 | The branch helper reads `publish_branch` before the current branch, so a detached HEAD in a repo with no usable `publish_branch` gets `datom_no_publish_branch` | Carried into the design; a case in the R12.2 tests | No |
+| 3 | Give the detached-HEAD stop a class | Decision 28: `datom_detached_head` (R2.6, AC22) | No |
+
+The owner approved the requirements on 2026-12-17 after this round.

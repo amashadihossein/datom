@@ -12,9 +12,9 @@ a version's history entry).
 **Tier**: 3. It decides which branch may write to storage, and it adds a field to `project.yaml`
 that writers must obey. Spec-driven workflow, a stop after every chunk.
 
-**Status**: draft. Decisions 1-19 taken with the owner on 2026-12-14, one point at a time.
-Reviewed by Claude Code at `d8ecf83` and `7d9f30d`; decisions 20-27 from those reviews taken on
-2026-12-17 (`reviews.md`). Nothing open.
+**Status**: **approved by the owner on 2026-12-17.** Decisions 1-19 taken with the owner on
+2026-12-14, one point at a time. Reviewed by Claude Code at `d8ecf83`, `7d9f30d` and `18f93ff`;
+decisions 20-28 from those reviews taken on 2026-12-17 (`reviews.md`). Nothing open.
 
 **Test baseline**: 7685 expectations, 0 failed, 0 skipped (`dev` at `1b2d89b`, recorded by the
 modular-cleanup spec).
@@ -95,9 +95,10 @@ init's argument. After init, only the recorded name counts.
 6. **The detached-HEAD stop names the datom command** (decision 27). `.datom_git_branch()` refuses a
    detached HEAD with "Check out a branch with `git checkout <branch>`". The branch check calls it,
    so every covered command meets that stop on a detached HEAD. Its advice becomes
-   `datom_repo_switch(conn, "<branch>")`, which allows a detached HEAD (R14.6). Its existing tests
-   (in `test-utils-git.R` and `test-repo.R`) match "detached" and keep passing; one test checks the
-   new advice and that no `git` command is named.
+   `datom_repo_switch(conn, "<branch>")`, which allows a detached HEAD (R14.6), and it gains a
+   condition class, `datom_detached_head`, as the two new refusals have (decision 28). Its existing
+   tests (in `test-utils-git.R` and `test-repo.R`) match "detached" and keep passing; one test
+   checks the class, the new advice and that no `git` command is named.
 
 ### R3. Where the check runs
 
@@ -455,6 +456,12 @@ From the review of `7d9f30d` (owner, 2026-12-17; `reviews.md`):
 | 26 | Note cleaning collapses and trims U+0020 only, with the calls named for both languages; duplicates compare printed lines, truncation marker included; the shared case pins both (R9.3, R9.5, R11.1). | The obvious R and Python calls differ on no-break and other Unicode spaces, so the two readers would print different lines. |
 | 27 | The detached-HEAD stop's advice names `datom_repo_switch(conn, "<branch>")` instead of `git checkout <branch>` (R2.6). Found while checking the review's point 4 against #143. | The branch check routes every covered command through that stop, and the datom command that replaces its advice ships in the same release. |
 
+From the third look, at `18f93ff` and `4e97092` (owner, 2026-12-17; `reviews.md`):
+
+| # | Decision | Why |
+|---|---|---|
+| 28 | The detached-HEAD stop gains the class `datom_detached_head` (R2.6, AC22). | Every covered command can now reach it and its message is changing anyway; tests check the class instead of matching a word. |
+
 Also settled in the same discussion: under #166, the repair, `datom_repo_set_data_store()`,
 `datom_repo_attach_governance()` and releases stay publish-branch only, so their refusal is
 permanent; only `datom_write()`, `datom_write_set()` and `datom_sync()` change.
@@ -488,4 +495,4 @@ None. Points A, B and C, raised with the first draft, are settled as decisions 1
 | AC19 | After `datom_repo_switch(conn, "<publish branch>")`, a write that was refused with `datom_not_publish_branch` goes through with the same `conn` | R2.3, R14.1 |
 | AC20 | On another branch, a repo whose writer floor is above this build is refused by the floor; in the two repo commands a conflicted `project.yaml` gets the merge message | R3.1, R3.3, R12.6 |
 | AC21 | `publish_branch` is still in `project.yaml` after a writer floor raise and after `datom_repo_set_data_store()` | R6.4 |
-| AC22 | On a detached HEAD, a covered command's stop names `datom_repo_switch()` and no git command | R2.6 |
+| AC22 | On a detached HEAD, a covered command stops with `datom_detached_head`, naming `datom_repo_switch()` and no git command | R2.6 |
