@@ -404,7 +404,8 @@ branches or when: that belongs to the layer above (dpackr).
 - **Writing notes.** #165 only reads them.
 - **Notes on set versions** (`datom_get_set()`) and in `datom_history()`. #165 covers table reads.
 - **datom-py showing notes.** Yes, but as its own datom-py issue and PR, after this merges (decision
-  7). The shared cases (R11) are its contract.
+  7): [datom-py#10](https://github.com/amashadihossein/datom-py/issues/10). The shared cases (R11)
+  are its contract.
 - **`datom_storage_copy()` overwrites whatever is at its destination**, with no check. Pointed at a
   live store by mistake, it replaces that store's documents. Not a branch question, so not here; no
   issue filed (owner, 2026-12-14).
