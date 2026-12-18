@@ -1,0 +1,207 @@
+# Tasks -- the publish-branch rule and reader notes
+
+## Where things stand
+
+**Issues**: [#156](https://github.com/amashadihossein/datom/issues/156) (only the publish branch
+writes to storage), [#165](https://github.com/amashadihossein/datom/issues/165) (`datom_read()`
+shows notes). Python side: [datom-py#10](https://github.com/amashadihossein/datom-py/issues/10),
+after this merges.
+
+**Branch**: `spec/publish-branch-and-notes`, cut from `dev` at `1b2d89b`. One PR into `dev`.
+
+**Tier**: 3. One commit per task. **Full suite before every commit**, count in the message; the
+count must not drop unless the message names each removed or changed test and why. Each new guard
+is probed once against its own test file (conventions item 2a), result in the commit message.
+Every task that adds or changes an argument updates its roxygen and regenerates `man/` in the same
+commit. Every task that adds an `R/` file adds its line to `tests/testthat/layering/blocks.txt` and
+runs `Rscript dev/map.R` in the same commit; the layering test passes with
+`allowed-calls.txt` empty after every task. **Checkpoint after every task**: post what shipped and
+wait for the owner's go-ahead.
+
+**Test baseline**: 7685 expectations, 0 failed, 0 skipped (`dev` at `1b2d89b`). Re-measured at the
+start of task 1.
+
+**Status**: task list drafted 2026-12-17; not yet reviewed or approved. **Next task:** 1, once the
+list is approved.
+
+**Open with the owner:** none.
+
+**Order**: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9 -> 10. Every commit leaves the package
+working. Tasks 1-3 add nothing that refuses a write; task 3 makes the test fixtures record their
+branch so that task 4, which turns the refusal on, changes no fixture. Tasks 6 (the switch) and 7-8
+(notes) do not depend on 4-5 and could move, but 4 names `datom_repo_switch()` in its message
+before 6 exists; the help link is checked in task 9.
+
+**Tasks known to change existing tests**: 1 (`.datom_folder_remote_state()`'s tests, if any pins
+`is_empty()`), 2 (the two `project.yaml` key-set tests in `test-conn.R`, which gain
+`publish_branch`), 3 (fixtures that hand-write `project.yaml` and then write storage), 4 (tests that
+mock git around a folder that is not a git repo, which now reach the branch check; the
+detached-HEAD tests in `test-utils-git.R` and `test-repo.R`, whose "detached" match still passes),
+7 (the AC34 history-entry test in `test-forward-compat.R`, which gains `notes`). Tasks 5, 6, 8, 9
+and 10 change none.
+
+**Reviews**: each task gets one review at its checkpoint (Claude Code, owner's practice), against
+the scenario table below; findings in one list, each naming its scenario. Recorded in `reviews.md`.
+
+**Model escalation flags (set at planning):**
+- **Design spot-check**: done (two design reviews, `reviews.md`).
+- **Purity audit after task 5**: tasks 4-5 put the branch check on six commands through four entry
+  points and change the order of checks in three of them. Audit every route of R3.4 and every
+  uncovered command of R3.5 against the code, not the design.
+- **Test coverage review before task 10**: every acceptance criterion against the tests that
+  exist, and every guard of R12.12 watched going red.
+
+## The yardstick for every review
+
+A finding names its scenario.
+
+| # | Scenario | How often | What datom does |
+|---|---|---|---|
+| S1 | A new project, written on its publish branch | Almost always | As before; init records `publish_branch: main` |
+| S2 | A write on a feature branch | Common in a product repo | Refused before anything changes, naming `datom_repo_switch(conn, "main")` |
+| S3 | A repo made before 0.3.0 (the owner's own repos, on `master`) | Every existing repo | Writes refused on any branch with the ways out; reads, pull, commit, push work |
+| S4 | A folder remote made by hand with `git2r::init(bare = TRUE)` (36 examples, 56 test lines, 5 dev scripts) | Every example and most tests | Init points its HEAD at the publish branch; a fresh clone checks it out |
+| S5 | A detached HEAD | Rare | Refused with `datom_detached_head`, advice `datom_repo_switch()`; the switch itself works from it |
+| S6 | Switching branches with uncommitted work, including files under `input_files/` | Occasional | Non-clashing changes carried; anything that would be changed or removed refused first |
+| S7 | Worktrees (the owner uses them) | Regularly for the owner | The branch is per worktree; the switch refuses a branch held by another worktree, from either side |
+| S8 | A pull that meets a manifest-only conflict, on a feature branch or in an old repo | Rare | Finishes as today; no branch check |
+| S9 | A note on a version-history entry | None yet (planned for GDPR, #164) | One `datom_version_note` message per read, cleaned and capped |
+| S10 | datom-py reading the same store | After datom-py#10 | The shared reader cases pin the same lines |
+
+## Tasks
+
+- [ ] **1. Branch names, and "empty" means no references** (R1.2, decision 18; design sections 2
+  and 5.3; D1, D2)
+  - `R/utils-validate.R`: `.datom_is_branch_name()`, git's rules as design section 2 lists them.
+  - `R/utils-git.R`: `.datom_folder_remote_state()` classifies a bare repo as `empty_bare` when it
+    has no references; `.datom_git_branch()`'s "no commits" check uses the same test.
+  - Tests: the probe's table of names (P4), including `@`, `a//b` and `""`; a bare remote whose HEAD
+    names a branch other than git's default (made by rewriting HEAD, so it holds on both CI branch
+    names) is `empty_bare`, and init accepts it (today it is refused as "already has content").
+  - Probes: remove each name rule alone; restore `is_empty()` in each of the two places alone.
+  - Acceptance: P4; I8; the defect on `dev` (a hand-made bare remote on a non-default branch
+    refused) has a test that fails on `1b2d89b` and passes here.
+
+- [ ] **2. Init records the publish branch** (R1, R6, R7; decisions 3, 4, 5, 24; design section 5)
+  - `datom_init_repo(..., publish_branch = "main")`: the name check right after
+    `.datom_check_init_folder_free()` (`datom_invalid_branch_name`); `publish_branch` in the config
+    beside `min_writer_version`; the clone and a created bare remote on that branch; an existing
+    empty folder remote's HEAD rewritten as bytes by `.datom_point_bare_head()` just before the
+    first push.
+  - `DESCRIPTION`: `git2r (>= 0.33.0)`; `.datom_check_git2r()` names the minimum when it refuses.
+  - The two key-set tests in `test-conn.R` gain `publish_branch`; `.datom_project_schema` stays 1.
+  - Tests: the recorded value (default and another name); the clone's branch; a created folder
+    remote's branch; an invalid name refused with nothing created; init on a hand-made bare remote
+    whose HEAD names another branch, then a fresh `datom_clone()` on the publish branch with the
+    init commit checked out (P3); a failed push after the HEAD rewrite leaves a remote that the undo
+    and a re-run see as empty. The HEAD-file test runs on the Windows CI leg.
+  - Probes: the name check; the HEAD rewrite; the `branch =` argument on each of the two
+    `git2r::init()` calls.
+  - Acceptance: AC1, AC2, AC8; P3.
+
+- [ ] **3. Test fixtures record their branch** (R12.8, decision 8; design section 8)
+  - `tests/testthat/helper-git.R`: `test_record_publish_branch(repo_dir)`, reading
+    `<repo>/.git/HEAD` (works before the first commit) and writing the branch into the fixture's
+    `project.yaml` by read-modify-write; `local_no_publish_branch(fx)` for the old-repo tests.
+  - Find the fixtures that need it by running the suite once with task 4's check switched on in a
+    scratch copy (not committed); apply the helper to each fixture that hand-writes `project.yaml`
+    and then writes storage. None hard-codes a branch name.
+  - Acceptance: the suite passes with this commit alone, and the scratch run with the check on
+    shows no failure that a fixture's missing `publish_branch` explains. Count unchanged or up.
+
+- [ ] **4. The branch check** (R2, R3.1, R3.2, R4, R5; decisions 1, 10, 18, 20, 27, 28, 30, 31;
+  design sections 3.1-3.4, 4)
+  - New `R/publish-branch.R` (write protocol): `.datom_check_publish_branch(conn, call)`,
+    `.datom_recorded_publish_branch()` (a missing file counts as "Found: nothing"), and the two
+    stops, `datom_not_publish_branch` and `datom_no_publish_branch`, with their condition fields.
+  - `R/write-steps.R`: `.datom_check_write_entry(conn, artifact, call)` becomes floor, branch,
+    `.datom_check_write_documents()`; the roxygen's ordered list gains the branch step and why.
+  - `R/heal.R`: the manifest-conflict resolver calls the floor and `.datom_check_write_documents()`.
+  - `R/utils-git.R`: `.datom_git_branch(path, call, switch_to)`; the detached-HEAD stop reworded,
+    class `datom_detached_head`.
+  - Tests (design section 8): for `datom_write()` (each route), `datom_write_set()` and
+    `datom_sync()` on an ordinary repo, each refusal (other branch, no usable value in each of its
+    forms, missing file, detached HEAD) leaves clone, refs, remote and storage byte-identical (P1)
+    and names the command in the header; another recorded name honoured (AC6); a floor above this
+    build wins over the branch check (AC20, first half); `datom_pull()` with a manifest-only
+    conflict finishes on another branch and in an old repo (AC5, I4); reads work in an old repo;
+    the detached stop's class, advice and header (AC22). Mocked-git tests mock the branch check.
+  - Probes: the call in the shared check; the floor-first order; each refusal case alone; the
+    conflict resolver's skip; the missing-file case; the named branch in the detached advice.
+  - Acceptance: AC3, AC4, AC5, AC6, AC7, AC20 (first half), AC22 for the commands this task
+    covers; I1-I4, I9.
+
+- [ ] **5. The direct calls, and the key surviving rewrites** (R3.3, R3.4, R6.4; decisions 19, 20,
+  23; design section 3.5)
+  - `datom_repo_set_data_store()` and `datom_repo_attach_governance()`: the merge and uncommitted
+    check, then the floor without a pull, then the branch check, then the floor gate.
+  - `datom_validate(fix = TRUE)`: floor and branch check before its first read-only check.
+  - Tests: each of the three refuses on another branch and in an old repo with nothing changed
+    (P1), `datom_validate(fix = TRUE)` before printing any report; a conflicted `project.yaml`
+    gets the merge message in the two repo commands (AC20, second half); `publish_branch` survives
+    a floor raise and `datom_repo_set_data_store()` (AC21); `datom_repo_commit()`,
+    `datom_repo_push()` and the two storage tools work on another branch and in an old repo (AC5).
+  - Probes: each direct call alone; the order in each repo command.
+  - Acceptance: AC3, AC4 and AC5 complete across all six commands; AC20, AC21. **Then the purity
+    audit (escalation flag).**
+
+- [ ] **6. `datom_repo_switch()`** (R14; decisions 11-17, 25, 29, 32; design section 6)
+  - New `R/repo-switch.R` (repo admin): the export and its steps in design 6.1's order; HEAD read
+    with `git2r::is_detached()`, never `.datom_git_branch()`; `.datom_switch_files_at_risk()` with
+    the prefix rule (6.3); `.datom_branches_in_other_worktrees()` from the common git dir (6.4);
+    the classes of 6.5, `datom_merge_in_progress` among them.
+  - Roxygen, `man/`, `_pkgdown.yml` beside `datom_repo_push`.
+  - Tests: an existing local branch; a remote-only branch (tracking set); `create = TRUE` new;
+    each refusal of R14.6 leaving HEAD, refs and the working tree byte-identical (P6), including
+    `create = TRUE` on the current branch; already on the branch; from a detached HEAD; a
+    non-clashing change carried; the files-at-risk rows, with `input_files/` tracked on the other
+    branch (AC23), a folder replaced by a file and the reverse (AC24); worktrees from both sides
+    (skip without command-line git); after switching to the publish branch a refused write goes
+    through with the same `conn` (AC19).
+  - Probes: each refusal alone; each row of the files-at-risk rule; each direction of the prefix
+    rule; the worktree check from each side.
+  - Acceptance: AC17, AC18, AC19, AC23, AC24; P6; I7.
+
+- [ ] **7. Notes in `datom_read()`** (R8-R10; decisions 6, 21, 22, 26; design sections 7.1-7.2)
+  - New `R/version-notes.R` (documents): `.datom_version_note_lines()`, `.datom_clean_note_text()`
+    with the `\u` pattern, `.datom_show_version_notes()`.
+  - `datom_read()`: the one call after `.datom_resolve_version()`, before the data read.
+  - The AC34 test in `test-forward-compat.R` names `notes`.
+  - Tests: #165's eight; the header, with and without a version; plain-ASCII notes; every
+    cleaning step; U+0020-only collapse and trim (a no-break space kept); the step order; both
+    caps; duplicates compared with the marker; arrays versus objects at both levels; the class and
+    its `notes` field; P7 over generated values.
+  - Probes: each cleaning step; each cap; the array and object checks; the duplicate comparison;
+    the call in `datom_read()`.
+  - Acceptance: AC9, AC10, AC11, AC12; P5, P7; I5.
+
+- [ ] **8. Shared reader cases for notes** (R11; decision 9; design section 7.3)
+  - `dev/reader-cases/generate.R`: `notes-shown` and `notes-malformed`, as design 7.3 lists them,
+    both edited cases. Generated once, with the datom of task 7 installed; never edited after.
+  - `tests/testthat/helper-reader-cases.R` and `test-reader-cases.R`: compare the captured
+    message's lines with `expect.notes`.
+  - The cases README: `expect.notes`, and a "Notes" section with the R and Python classes and
+    the rule and steps written out.
+  - Acceptance: AC13; I6. A comment on datom-py#10 names the commit to pin.
+
+- [ ] **9. Documentation** (R13)
+  - `NEWS.md`, the breaking change first (design section 9).
+  - Roxygen: the shared section "Which branch writes to storage" in `?datom_write`, pointed at from
+    the other covered commands; `?datom_init_repo`; `?datom_read`'s "Notes"; the two storage tools.
+  - `dev/datom_pathways.md`: the write-entry card and the read card.
+  - `dev/notes/`: `git.md` (the `is_empty()` finding; what git2r's checkout does), `documents.md`
+    (the notes rule, the `\x{...}` trap), with lines in `dev/engineering-notes.md`.
+  - `devtools::document()`; links checked; no `dev/` or `.kiro/` cited from shipped docs.
+  - Acceptance: AC16.
+
+- [ ] **10. End to end, and spec completion** (conventions items 5 and 7)
+  - **The test coverage review first (escalation flag).**
+  - End to end: `dev/e2e-solo-local.R` (needs a GitHub token; the agent runs it, checks for
+    `SOLO_E2E_RESULT: SUCCESS`, the repo deleted at teardown and no token in the log),
+    `dev/e2e-sets.R` and `dev/e2e-cv1-identity.R` (offline; the agent runs them; they make bare
+    folder remotes by hand, so they exercise S4); `dev/e2e-solo-s3.R` in both credential modes, run
+    by the owner with AWS keys.
+  - `devtools::check()` 0/0/0.
+  - Harvest; a row in `dev/history.md`; the Active Specs table; the PR into `dev`. **Stop: the
+    owner merges.**
+  - Acceptance: AC14, AC15; every task above ticked.
