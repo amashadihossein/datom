@@ -1345,6 +1345,7 @@ test_that("datom_write records lean parents and derived source_lineage", {
 })
 
 test_that("datom_write rejects raw parents lacking data_sha", {
+  local_on_publish_branch()  # a plain folder: no branch to check
   conn <- mock_datom_conn(list())
   conn$role <- "developer"
   conn$path <- tempdir()
@@ -1556,6 +1557,7 @@ test_that("datom_write defaults: derived type, no parents, no original_file_sha"
 # --- datom_write() -- source_lineage -------------------------------------------
 
 test_that("datom_write validates parent source_lineage structure", {
+  local_on_publish_branch()  # a plain folder: no branch to check
   conn <- mock_datom_conn(list())
   conn$role <- "developer"
   conn$path <- tempdir()
@@ -2422,6 +2424,7 @@ test_that("rejects non-datom_conn", {
 })
 
 test_that("rejects non-data-frame data", {
+  local_on_publish_branch()  # a plain folder: no branch to check
   conn <- mock_datom_conn(list())
   conn$role <- "developer"
   conn$path <- "/tmp"
@@ -2429,6 +2432,7 @@ test_that("rejects non-data-frame data", {
 })
 
 test_that("validates table name", {
+  local_on_publish_branch()  # a plain folder: no branch to check
   conn <- mock_datom_conn(list())
   conn$role <- "developer"
   conn$path <- "/tmp"
@@ -2436,6 +2440,7 @@ test_that("validates table name", {
 })
 
 test_that("rejects reader role", {
+  local_on_publish_branch()  # a plain folder: no branch to check
   conn <- mock_datom_conn(list())
   conn$role <- "reader"
   conn$path <- "/tmp"
@@ -2474,6 +2479,7 @@ test_that("NULL data + name delegates to .datom_sync_metadata", {
 })
 
 test_that("skips write when no changes detected", {
+  local_on_publish_branch()  # a plain folder: no branch to check
   conn <- mock_datom_conn(list())
   conn$role <- "developer"
   conn$path <- "/tmp/fakerepo"
@@ -2610,6 +2616,7 @@ test_that("uses default commit message when none provided", {
 })
 
 test_that("data_sha is deterministic for same data", {
+  local_on_publish_branch()  # a plain folder: no branch to check
   conn <- mock_datom_conn(list())
   conn$role <- "developer"
   conn$path <- "/tmp/fakerepo"
@@ -3023,7 +3030,8 @@ test_that("stamping the format does not turn an unchanged table into a new versi
 # route has to stop at the door: an older build writing into a newer repo
 # produces a file that is well-formed for a shape nobody agreed on, and no
 # reader-side check can catch it, because the older build is the one writing.
-.setup_too_new_clone <- function() {
+.setup_too_new_clone <- function(env = parent.frame()) {
+  local_on_publish_branch(env = env)  # a plain folder: no branch to check
   fs::dir_create(".datom")
   jsonlite::write_json(
     list(schema_version = 99L, artifacts = list()),
@@ -3083,6 +3091,7 @@ test_that("datom_write refuses a too-new repo on the mirror-everything route", {
 })
 
 test_that("the write door passes a repo with no manifest and one with no clone", {
+  local_on_publish_branch()  # a plain folder: no branch to check
   # A brand-new repo has nothing to disagree with, and a reader-role connection
   # has no clone to inspect -- it fails a few lines later with a clearer message
   # about needing the developer role, and that message should stand.
@@ -3100,6 +3109,7 @@ test_that("the write door passes a repo with no manifest and one with no clone",
 })
 
 test_that("the write door leaves an unparseable manifest to the parser", {
+  local_on_publish_branch()  # a plain folder: no branch to check
   # A corrupt file is not a schema disagreement, and reporting it as one would
   # send the user to upgrade datom over a truncated write.
   withr::with_tempdir({

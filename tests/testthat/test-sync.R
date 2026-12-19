@@ -384,6 +384,7 @@ test_that("returns empty when pattern matches nothing", {
 # the pull between them, and the look at the clone around each table's write.
 # Its behaviour on a real project is pinned in test-sync-heal.R.
 local_sync_on_folder <- function(env = parent.frame()) {
+  local_on_publish_branch(env = env)
   local_mocked_bindings(
     .datom_heal = function(...) invisible(list(reset = character())),
     .datom_pull_before_write = function(...) invisible(FALSE),
@@ -971,6 +972,7 @@ test_that(".datom_sync_data_metadata rejects conn without path", {
 })
 
 test_that(".datom_sync_data_metadata requires interactive confirmation by default", {
+  local_on_publish_branch()  # a plain folder: no branch to check
   withr::with_tempdir({
     conn <- mock_datom_conn(list())
     conn$role <- "developer"
@@ -998,6 +1000,7 @@ test_that(".datom_sync_data_metadata requires interactive confirmation by defaul
 # are stubbed, so these tests reach its publish. The repair on a real project,
 # heal and all, is tested in test-repair.R.
 local_repair_on_folder <- function(env = parent.frame()) {
+  local_on_publish_branch(env = env)
   local_mocked_bindings(
     .datom_heal = function(...) invisible(list(reset = character())),
     .datom_pull_before_write = function(...) invisible(FALSE),

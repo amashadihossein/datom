@@ -395,28 +395,44 @@
 
 #' Get Current Branch
 #'
-#' Returns the name of the currently checked-out branch.
-#' Aborts on detached HEAD (datom requires a branch).
+#' Returns the name of the currently checked-out branch. Stops when there is
+#' none to name, in two ways:
+#'
+#' * **A branch with no commits yet** (class `datom_branch_no_commits`): a repo
+#'   with no references, or one whose HEAD names a branch with no commits while
+#'   other branches have them -- what `git checkout --orphan`, or a HEAD edited
+#'   by hand, leaves. git2r reports the second as not detached and with no
+#'   `repository_head()`. No datom command makes either state, and state made
+#'   with git directly is not supported, so the stop offers no way out
+#'   (decision 33). `datom_repo_switch()` refuses from it too.
+#' * **A detached HEAD** (class `datom_detached_head`): the stop names
+#'   `datom_repo_switch()`, which works from a detached HEAD, and no git
+#'   command.
 #'
 #' @param path Repository path.
+#' @param call The frame the stops report as their caller, so a command that
+#'   checks the branch is named in the error header rather than this helper.
+#' @param switch_to Branch to name in the detached-HEAD advice, when the caller
+#'   knows which one the command needs (the publish branch); `NULL` names none.
 #' @return Branch name as a string.
 #' @keywords internal
-.datom_git_branch <- function(path) {
+.datom_git_branch <- function(path, call = rlang::caller_env(), switch_to = NULL) {
   .datom_check_git2r()
-
   repo <- tryCatch(
     git2r::repository(path),
     error = function(e) {
-      cli::cli_abort("Not a git repository: {.path {path}}")
+      cli::cli_abort("Not a git repository: {.path {path}}", call = call)
     }
   )
 
-  if (.datom_git_has_no_refs(repo)) {
-    cli::cli_abort(c(
-      "Cannot determine branch \u2014 repository has no commits.",
-      "i" = "Create an initial commit first."
-    ))
+  stop_no_commits <- function() {
+    cli::cli_abort(
+      "Cannot determine the branch: the current branch has no commits yet.",
+      class = "datom_branch_no_commits",
+      call = call
+    )
   }
+  if (.datom_git_has_no_refs(repo)) stop_no_commits()
 
   head_ref <- tryCatch(
     git2r::repository_head(repo),
@@ -424,15 +440,24 @@
       cli::cli_abort(c(
         "Cannot determine branch.",
         "x" = e$message
-      ))
+      ), call = call)
     }
   )
+  # An unborn branch: HEAD names a branch with no commits, so there is no head
+  # reference, yet git2r does not call it detached.
+  if (is.null(head_ref) && !git2r::is_detached(repo)) stop_no_commits()
 
   if (!git2r::is_branch(head_ref)) {
-    cli::cli_abort(c(
-      "HEAD is detached \u2014 datom requires a branch.",
-      "i" = "Check out a branch with {.code git checkout <branch>}"
-    ))
+    target <- if (is.null(switch_to)) "<branch>" else switch_to
+    advice <- paste0("datom_repo_switch(conn, \"", target, "\")")
+    cli::cli_abort(
+      c(
+        "HEAD is detached: datom works on a branch.",
+        "i" = "Switch to one with {.code {advice}}."
+      ),
+      class = "datom_detached_head",
+      call = call
+    )
   }
 
   head_ref$name

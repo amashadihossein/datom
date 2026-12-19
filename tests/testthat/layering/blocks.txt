@@ -60,6 +60,7 @@ projects.R
 heal.R
 write-steps.R
 pull-push.R
+publish-branch.R
 
 [connection]
 > Opening a connection: working out the role (developer or reader), where the data is, and that

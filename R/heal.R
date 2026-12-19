@@ -253,7 +253,8 @@
 #' 1. **The merged-in side's copy** (`MERGE_HEAD`'s, or HEAD's if that one does
 #'    not parse) is written in place of the conflict markers. Its top level,
 #'    `project_name` included, is kept as it is.
-#' 2. **The format check** ([.datom_check_write_entry()]) runs on that copy and
+#' 2. **The format check** (the floor and [.datom_check_write_documents()], never the
+#'    publish branch) runs on that copy and
 #'    on every artifact's files in the merged clone, before anything else is
 #'    written. The merge may have brought documents from a newer datom, which
 #'    this build must not rewrite in its own shape, commit and share. A refusal
@@ -303,9 +304,13 @@
 
   # Before anything else is written. Only the path is read (see above).
   clone <- list(path = path)
+  # The floor and the documents half of the write check, never the branch:
+  # this runs inside a pull, and `datom_pull()` works on any branch and in a
+  # repo that records no publish branch.
   refused <- tryCatch(
     {
-      .datom_check_write_entry(clone, NULL)
+      .datom_check_writer_floor(clone)
+      .datom_check_write_documents(clone, NULL)
       NULL
     },
     error = function(e) {

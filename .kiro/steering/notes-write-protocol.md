@@ -1,6 +1,6 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: ['**/R/heal.R', '**/R/write-steps.R', '**/R/pull-push.R']
+fileMatchPattern: ['**/R/heal.R', '**/R/write-steps.R', '**/R/pull-push.R', '**/R/publish-branch.R']
 ---
 
 # datom -- engineering notes: write protocol block (on demand)

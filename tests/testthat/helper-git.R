@@ -56,6 +56,22 @@ test_record_publish_branch <- function(repo_dir) {
   invisible(branch)
 }
 
+#' Let a Test on a Plain Folder Past the Publish-Branch Check
+#'
+#' For a test that runs a write command on a folder that is not a git repo, with
+#' git and storage steps mocked, to check something else (argument checks, the
+#' format check, what a sync records). The branch check would refuse such a
+#' folder, which has no branch and usually no `project.yaml`. A test of the
+#' branch rule itself uses a real project instead.
+#'
+#' @param env Frame the mock lasts for.
+local_on_publish_branch <- function(env = parent.frame()) {
+  testthat::local_mocked_bindings(
+    .datom_check_publish_branch = function(conn, call = NULL) invisible("main"),
+    .env = env
+  )
+}
+
 #' Remove the Publish Branch from a Fixture Repo's Config
 #'
 #' Makes a fixture look like a repo created before datom 0.3.0, which records no

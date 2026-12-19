@@ -21,12 +21,12 @@ wait for the owner's go-ahead.
 **Test baseline**: 7685 expectations, 0 failed, 0 skipped (`dev` at `1b2d89b`); re-measured on
 this branch at the start of task 1 (2026-12-18), the same.
 
-**Test count**: 7764 expectations, 0 failed, 0 skipped, after task 3.
+**Test count**: 8004 expectations, 0 failed, 0 skipped, after task 4.
 
 **Status**: task list drafted 2026-12-17; reviewed by Claude Code at `00ed147`, its points applied
-2026-12-18 (`reviews.md`); **approved by the owner on 2026-12-18.** Tasks 1-3 done 2026-12-18;
+2026-12-18 (`reviews.md`); **approved by the owner on 2026-12-18.** Tasks 1-3 done 2026-12-18, task 4 on 2026-12-19;
 decision 33 folded into tasks 4 and 6. Draft PR [#167](https://github.com/amashadihossein/datom/pull/167) into `dev`
-open from task 2 on. **Next task:** 4, after the owner's go-ahead.
+open from task 2 on. **Next task:** 5, after the owner's go-ahead.
 
 **Open with the owner:** none.
 
@@ -199,7 +199,7 @@ A finding names its scenario.
       none of their tests reaches a covered command.
     - Full suite: 7764 expectations, 0 failed, 0 skipped (unchanged).
 
-- [ ] **4. The branch check** (R2, R3.1, R3.2, R4, R5; decisions 1, 10, 18, 20, 27, 28, 30, 31, 33;
+- [x] **4. The branch check** (R2, R3.1, R3.2, R4, R5; decisions 1, 10, 18, 20, 27, 28, 30, 31, 33;
   design sections 3.1-3.4, 4)
   - New `R/publish-branch.R` (write protocol): `.datom_check_publish_branch(conn, call)`,
     `.datom_recorded_publish_branch()` (a missing file counts as "Found: nothing"), and the two
@@ -226,6 +226,38 @@ A finding names its scenario.
     unborn-HEAD branch of `.datom_git_branch()`.
   - Acceptance: AC3, AC4, AC5, AC6, AC7, AC20 (first half), AC22, AC25 (its first half) for the
     commands this task covers; I1-I4, I9.
+  - **Done 2026-12-19.** 7764 -> 8004 expectations, 0 failed, 0 skipped.
+    - New `R/publish-branch.R` (write protocol): `.datom_check_publish_branch()`,
+      `.datom_recorded_publish_branch()` and the two stops, with condition fields
+      `publish_branch`, `current_branch` and `found`. A value that is not one string is shown as
+      R prints it (a YAML list reads back as two strings).
+    - `.datom_check_write_entry(conn, artifact, call)` is floor, branch,
+      `.datom_check_write_documents()`; the conflict resolver calls the floor and the documents
+      half. `.datom_git_branch(path, call, switch_to)`: the detached stop names
+      `datom_repo_switch()` with class `datom_detached_head`; a repo with no references and a
+      branch with no commits yet share one stop. **Not in the design:** that stop has a class,
+      `datom_branch_no_commits`, so tests and callers tell it from the detached one by class.
+    - Also: `blocks.txt` and the write-protocol notes rule list the new file; `dev/map.md`
+      regenerated (0 wrong-way calls).
+    - Tests: new `test-publish-branch.R`, each covered command (`datom_write()` on its three
+      routes, `datom_sync()`, `datom_write_set()`) refused with HEAD, refs, files, remote and
+      storage unchanged and its own name in the header: on another branch; with no
+      `publish_branch` on the publish branch and on another; on a detached HEAD; on a branch with
+      no commits. Plus four unusable values, a removed `project.yaml` (the `datom_write()` routes
+      only: `datom_write_set()` and `datom_sync()` read the config earlier and refuse for their
+      own reason), another recorded name, the floor first, reads in an old repo, and
+      `datom_pull()` finishing a manifest-only conflict on another branch and in an old repo.
+    - The 30 plain-folder tests (task 3): `local_on_publish_branch()`, a new helper in
+      `helper-git.R`, mocks the branch check in `test-sync.R`'s two folder fixtures and in 13
+      single tests; the `test-manifest-conflict.R` test calls `.datom_check_write_documents()`.
+    - Probes (`test-publish-branch.R`; failed + errored), all red, control green: branch call
+      removed from the shared check (8); branch before floor (1); header call not passed (6); each
+      refusal removed (4, 2); unusable value accepted (1); missing file unhandled (1); HEAD read
+      before `project.yaml` (2); conflict resolver back on the full entry check (2); detached
+      advice without the publish branch (1); unborn HEAD treated as detached (1); detached class
+      dropped (2).
+    - The first full run hung in a `test-read-write.R` test and was killed at 15 minutes; the file
+      alone and two later full runs passed in about 4 minutes each. Not reproduced.
 
 - [ ] **5. The direct calls, and the key surviving rewrites** (R3.3, R3.4, R6.4; decisions 19, 20,
   23; design section 3.5)
