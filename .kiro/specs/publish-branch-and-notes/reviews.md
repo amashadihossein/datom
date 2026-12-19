@@ -206,3 +206,13 @@ check for uncommitted files first.
 | # | Point | Outcome | Differs from the review |
 |---|---|---|---|
 | 1 | Task 5's direct calls reach fixtures task 3 did not record | Owner: the follow-up before task 4. Survey re-run with the check also at the three task-5 places: 49 errored, then 33 after fixes (the 30 known plus 3). `test-repo.R` fixed in `write_project_yaml()` and the two inline configs, each before its commit. The 3 left are `test-validate.R` tests mocking the repair in a plain folder (no git repo, so nothing to record); they go to task 5, and the "change none" line now names them | **Partly**: the run found fewer than the review's file list suggested. `test-ref.R` and `test-conn.R` reach no covered command, and the other files it listed use `datom_init_repo()`, which records the branch |
+
+## Review of `09b6719` (task 3 follow-up)
+
+**Reviewer**: Claude Code, handoff
+`claudecode_office/inbox-kiro/2026-12-19-review-publish-branch-task-3-followup/` (2026-12-19 UTC;
+read 2026-12-18 local). **Verdict: right, no findings.** It checked that the survey placed the
+check where task 5 will, that the counts add up (49 = 30 + 16 + 3; 33 = 30 + 3), that every fixture
+records the branch before its commit, that `write_project_yaml()` recording only when `.git/HEAD`
+exists leaves nothing out, and that CI on `09b6719` was 11 of 11 green. It withdrew its own naming
+of `test-ref.R` and `test-conn.R`. No outcome to record.
