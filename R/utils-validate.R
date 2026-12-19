@@ -161,6 +161,65 @@
   invisible(key)
 }
 
+#' Is a Value a Name git Accepts for a Branch?
+#'
+#' git's rules for a branch name (`git check-ref-format --branch`), checked
+#' without a repo. datom needs a rule of its own because `git2r::init(branch =)`
+#' checks nothing -- it accepts `""` or `"bad..name"` and writes a HEAD git can
+#' never resolve -- and `git2r::branch_create()`, the only call that validates,
+#' needs a repo with a commit. One rule for every caller, so the commands that
+#' take a branch name agree on which names are valid.
+#'
+#' Refused: anything but one non-empty string; `HEAD` and `@`; an ASCII control
+#' character, a space or any of `~ ^ : ? * [ \`; `..`, `@{` or `//`; a leading
+#' `-` or `/`; a trailing `/` or `.`; a `/`-separated part that starts with `.`
+#' or ends with `.lock`. git itself accepts `@` (it expands it to the current
+#' branch) and libgit2 accepts `a//b` (it collapses the slashes); refusing both
+#' is stricter than either, which is safe, since neither is a name anyone means.
+#'
+#' @param x Value to check.
+#' @return `TRUE` or `FALSE`, never an error.
+#' @keywords internal
+.datom_is_branch_name <- function(x) {
+  if (!is.character(x) || length(x) != 1L || is.na(x) || !nzchar(x)) return(FALSE)
+  if (!validUTF8(x)) return(FALSE)
+  if (x %in% c("HEAD", "@")) return(FALSE)
+  if (grepl("[\\x01-\\x20\\x7f~^:?*\\[\\\\]", x, perl = TRUE)) return(FALSE)
+  if (any(vapply(c("..", "@{", "//"), grepl, logical(1), x = x, fixed = TRUE))) {
+    return(FALSE)
+  }
+  if (startsWith(x, "-") || startsWith(x, "/") || endsWith(x, "/") || endsWith(x, ".")) {
+    return(FALSE)
+  }
+  parts <- strsplit(x, "/", fixed = TRUE)[[1L]]
+  !any(startsWith(parts, ".") | endsWith(parts, ".lock"))
+}
+
+#' Stop Unless a Value Is a Valid Branch Name
+#'
+#' The refusal every command that takes a branch name gives, before it changes
+#' anything: [datom_init_repo()] for `publish_branch`, and the branch switch.
+#'
+#' @param x Value to check ([.datom_is_branch_name()]).
+#' @param arg Name of the argument, for the message.
+#' @return Invisibly, `x`. Aborts with class `datom_invalid_branch_name`.
+#' @keywords internal
+.datom_check_branch_name <- function(x, arg = "branch") {
+  if (.datom_is_branch_name(x)) return(invisible(x))
+  # A string is shown as a value ({.val} escapes control characters); anything
+  # else as R would print it, so a NULL does not read as an empty "Got:".
+  got <- if (is.character(x)) cli::format_inline("{.val {x}}") else deparse1(x)
+  cli::cli_abort(
+    c(
+      "{.arg {arg}} must be a valid git branch name.",
+      "x" = "Got: {got}.",
+      "i" = "For example {.val main}. A name has no spaces, no {.val ..}, and none of \\
+             {.code ~ ^ : ? * [ \\}, and does not start with {.val -} or end with {.val /}."
+    ),
+    class = "datom_invalid_branch_name"
+  )
+}
+
 
 # --- Repo schema version contract ---------------------------------------------
 

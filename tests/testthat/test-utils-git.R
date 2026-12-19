@@ -35,6 +35,22 @@ test_that(".datom_check_git2r aborts when git2r is missing", {
   expect_error(.datom_check_git2r(), "git2r.*required")
 })
 
+test_that(".datom_check_git2r aborts on a git2r older than the floor, naming it (R7)", {
+  skip_if_no_git2r()
+  local_mocked_bindings(
+    packageVersion = function(...) package_version("0.32.0"),
+    .package = "utils"
+  )
+  expect_error(.datom_check_git2r(), "git2r.*>= 0\\.33\\.0.*required")
+})
+
+test_that("the git2r floor in the code matches DESCRIPTION (R7)", {
+  desc_file <- system.file("DESCRIPTION", package = "datom")
+  suggests <- read.dcf(desc_file, fields = "Suggests")[1, 1]
+  entry <- unname(regmatches(suggests, regexpr("git2r[^,]*", suggests)))
+  expect_identical(entry, paste0("git2r (>= ", .datom_git2r_min_version, ")"))
+})
+
 
 # =============================================================================
 # .datom_git_author()
@@ -744,6 +760,15 @@ test_that(".datom_git_branch aborts on non-git directory", {
 test_that(".datom_git_branch aborts on repo with no commits", {
   dir <- withr::local_tempdir()
   git2r::init(dir)
+  expect_error(.datom_git_branch(dir), "no commits")
+})
+
+test_that(".datom_git_branch says 'no commits' whatever an unborn HEAD names (D1)", {
+  skip_if_no_git2r()
+  dir <- withr::local_tempdir()
+  git2r::init(dir)
+  writeBin(charToRaw("ref: refs/heads/datom-test-not-default\n"),
+           file.path(dir, ".git", "HEAD"))
   expect_error(.datom_git_branch(dir), "no commits")
 })
 
@@ -1674,4 +1699,30 @@ test_that(".datom_folder_remote_state() tells every folder state apart", {
   git2r::remote_add(repo, name = "origin", url = bare)
   git2r::push(repo, name = "origin", refspec = test_head_refspec(repo))
   expect_identical(.datom_folder_remote_state(bare), "bare_with_history")
+})
+
+# A bare repo with no commits whose HEAD names a branch that is not git's
+# default on any machine. git2r::is_empty() reports such a repo as not empty
+# (research/probe-empty.R), so this is the fixture that tells the two tests
+# apart, on both CI branch names.
+make_bare_off_default <- function(root, name = "remote.git") {
+  bare <- file.path(root, name)
+  dir.create(bare)
+  git2r::init(bare, bare = TRUE)
+  writeBin(charToRaw("ref: refs/heads/datom-test-not-default\n"), file.path(bare, "HEAD"))
+  bare
+}
+
+test_that("a bare repo with no commits is empty whatever its HEAD names (D1)", {
+  skip_if_no_git2r()
+  bare <- make_bare_off_default(withr::local_tempdir())
+  expect_false(git2r::is_empty(git2r::repository(bare)))  # the reason for the rule
+  expect_identical(.datom_folder_remote_state(bare), "empty_bare")
+})
+
+test_that("undoing a folder remote removes an empty one whose HEAD names another branch (D1)", {
+  skip_if_no_git2r()
+  bare <- make_bare_off_default(withr::local_tempdir())
+  .datom_undo_folder_remote(list(path = bare, existed = FALSE))
+  expect_false(fs::dir_exists(bare))
 })
