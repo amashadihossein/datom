@@ -132,7 +132,7 @@ A finding names its scenario.
     record it): the suite passes with this commit alone, and the scratch run with the check on
     shows no failure that a fixture's missing `publish_branch` explains. Count unchanged or up.
 
-- [ ] **4. The branch check** (R2, R3.1, R3.2, R4, R5; decisions 1, 10, 18, 20, 27, 28, 30, 31;
+- [ ] **4. The branch check** (R2, R3.1, R3.2, R4, R5; decisions 1, 10, 18, 20, 27, 28, 30, 31, 33;
   design sections 3.1-3.4, 4)
   - New `R/publish-branch.R` (write protocol): `.datom_check_publish_branch(conn, call)`,
     `.datom_recorded_publish_branch()` (a missing file counts as "Found: nothing"), and the two
@@ -141,18 +141,24 @@ A finding names its scenario.
     `.datom_check_write_documents()`; the roxygen's ordered list gains the branch step and why.
   - `R/heal.R`: the manifest-conflict resolver calls the floor and `.datom_check_write_documents()`.
   - `R/utils-git.R`: `.datom_git_branch(path, call, switch_to)`; the detached-HEAD stop reworded,
-    class `datom_detached_head`.
+    class `datom_detached_head`. A branch with no commits yet (`repository_head()` `NULL`, not
+    detached) stops saying the current branch has no commits yet, the same stop as a repo with no
+    references, with no `datom_detached_head` class and no advice (decision 33).
   - Tests (design section 8): for `datom_write()` (each route), `datom_write_set()` and
     `datom_sync()` on an ordinary repo, each refusal (other branch, no usable value in each of its
     forms, missing file, detached HEAD) leaves clone, refs, remote and storage byte-identical (P1)
     and names the command in the header; another recorded name honoured (AC6); a floor above this
     build wins over the branch check (AC20, first half); `datom_pull()` with a manifest-only
     conflict finishes on another branch and in an old repo (AC5, I4); reads work in an old repo;
-    the detached stop's class, advice and header (AC22). Mocked-git tests mock the branch check.
+    the detached stop's class, advice and header (AC22); on a branch with no commits yet (HEAD
+    rewritten to an unborn name in a repo that has a commit) a covered command stops with the
+    "no commits yet" wording, not the detached class or advice, with nothing changed (AC25).
+    Mocked-git tests mock the branch check.
   - Probes: the call in the shared check; the floor-first order; each refusal case alone; the
-    conflict resolver's skip; the missing-file case; the named branch in the detached advice.
-  - Acceptance: AC3, AC4, AC5, AC6, AC7, AC20 (first half), AC22 for the commands this task
-    covers; I1-I4, I9.
+    conflict resolver's skip; the missing-file case; the named branch in the detached advice; the
+    unborn-HEAD branch of `.datom_git_branch()`.
+  - Acceptance: AC3, AC4, AC5, AC6, AC7, AC20 (first half), AC22, AC25 (its first half) for the
+    commands this task covers; I1-I4, I9.
 
 - [ ] **5. The direct calls, and the key surviving rewrites** (R3.3, R3.4, R6.4; decisions 19, 20,
   23; design section 3.5)
@@ -168,22 +174,24 @@ A finding names its scenario.
   - Acceptance: AC3, AC4 and AC5 complete across all six commands; AC20, AC21. **Then the purity
     audit (escalation flag).**
 
-- [ ] **6. `datom_repo_switch()`** (R14; decisions 11-17, 25, 29, 32; design section 6)
+- [ ] **6. `datom_repo_switch()`** (R14; decisions 11-17, 25, 29, 32, 33; design section 6)
   - New `R/repo-switch.R` (repo admin): the export and its steps in design 6.1's order; HEAD read
-    with `git2r::is_detached()`, never `.datom_git_branch()`; `.datom_switch_files_at_risk()` with
+    with `git2r::is_detached()`, never `.datom_git_branch()`, refusing at step 4 on a branch with
+    no commits yet (decision 33); `.datom_switch_files_at_risk()` with
     the prefix rule (6.3); `.datom_branches_in_other_worktrees()` from the common git dir (6.4);
     the classes of 6.5, `datom_merge_in_progress` among them.
   - Roxygen, `man/`, `_pkgdown.yml` beside `datom_repo_push`.
   - Tests: an existing local branch; a remote-only branch (tracking set); `create = TRUE` new;
     each refusal of R14.6 leaving HEAD, refs and the working tree byte-identical (P6), including
-    `create = TRUE` on the current branch; already on the branch; from a detached HEAD; a
+    `create = TRUE` on the current branch; already on the branch; from a detached HEAD; from a
+    branch with no commits yet, refused with nothing changed (AC25, second half); a
     non-clashing change carried; the files-at-risk rows, with `input_files/` tracked on the other
     branch (AC23), a folder replaced by a file and the reverse (AC24); worktrees from both sides
     (skip without command-line git); after switching to the publish branch a refused write goes
     through with the same `conn` (AC19).
-  - Probes: each refusal alone; each row of the files-at-risk rule; each direction of the prefix
-    rule; the worktree check from each side.
-  - Acceptance: AC17, AC18, AC19, AC23, AC24; P6; I7.
+  - Probes: each refusal alone, the unborn-HEAD one included; each row of the files-at-risk rule;
+    each direction of the prefix rule; the worktree check from each side.
+  - Acceptance: AC17, AC18, AC19, AC23, AC24, AC25 (second half); P6; I7.
 
 - [ ] **7. Notes in `datom_read()`** (R8-R10; decisions 6, 21, 22, 26; design sections 7.1-7.2)
   - New `R/version-notes.R` (documents): `.datom_version_note_lines()`, `.datom_clean_note_text()`

@@ -16,7 +16,7 @@ that writers must obey. Spec-driven workflow, a stop after every chunk.
 2026-12-14, one point at a time. Reviewed by Claude Code at `d8ecf83`, `7d9f30d` and `18f93ff`;
 decisions 20-28 from those reviews taken on 2026-12-17 (`reviews.md`). Nothing open.
 **Amended** on 2026-12-17 by decisions 29-32, from the two reviews of the design (`91b8a41`,
-`393b524`; owner).
+`393b524`; owner), and on 2026-12-18 by decision 33, from the review of task 1 (owner).
 
 
 **Test baseline**: 7685 expectations, 0 failed, 0 skipped (`dev` at `1b2d89b`, recorded by the
@@ -104,6 +104,11 @@ init's argument. After init, only the recorded name counts.
    advice names the recorded publish branch, e.g. `datom_repo_switch(conn, "main")` (decision 31).
    Its existing tests (in `test-utils-git.R` and `test-repo.R`) match "detached" and keep
    passing; one test checks the class, the new advice and that no `git` command is named.
+   **A branch with no commits yet is not a detached HEAD** (decision 33). git2r reports such a
+   HEAD (`git checkout --orphan`, or HEAD edited by hand) as not detached and with no
+   `repository_head()`, and today's stop calls it "detached". It stops instead saying the current
+   branch has no commits yet, with no `datom_detached_head` class and no advice: `datom_repo_switch()`
+   refuses from that state too, and state made with git directly is not supported.
 
 ### R3. Where the check runs
 
@@ -390,6 +395,7 @@ branches or when: that belongs to the layer above (dpackr).
    | Not a valid branch name | Refuse |
    | Already on that branch | Do nothing, with a one-line message |
    | Detached HEAD | Allowed: switching is the way out, and every other datom command refuses a detached HEAD |
+   | The current branch has no commits yet (an unborn HEAD, made only with git directly, e.g. `git checkout --orphan`) | Refuse at once, before anything changes, saying the current branch has no commits yet; no way out offered (decision 33) |
    | The branch is checked out in another worktree | Refuse, with datom's own message |
    | A file whose content is not committed on this branch (modified, untracked or ignored) would be changed or removed | Refuse, naming the files (R14.3) |
 
@@ -487,6 +493,13 @@ From the second review of the design, at `393b524` (owner, 2026-12-17; `reviews.
 |---|---|---|
 | 32 | The switch's check compares paths by prefix both ways: an untracked or ignored file is at risk when the other branch has that path, a parent of it as a file, or a path under it (R14.3, AC24). | An exact match misses a folder replaced by a file: libgit2 deletes an ignored `input_files/` folder with no error when the other branch tracks a file named `input_files`. The guard is against a mistake, not a workflow, and the case is unlikely, but the check is cheap and makes "switching never silently destroys an uncommitted file" fully true. |
 
+From the review of task 1, at `8aa2f08` (owner, 2026-12-18 local; handoff
+`2026-12-19-owner-decision-direct-git`; `reviews.md`):
+
+| # | Decision | Why |
+|---|---|---|
+| 33 | **A general principle: state made by using git directly is not supported. datom refuses cleanly, before changing anything, so nothing is lost, and it does not offer a way out.** This case: a branch with no commits yet (an unborn HEAD, from `git checkout --orphan` or editing HEAD by hand; no datom command makes it). Every command that reads the branch stops saying the current branch has no commits yet, not "detached", with no `datom_detached_head` class and no advice to switch (R2.6); `datom_repo_switch()` refuses from it at once (R14.6, AC25). | Owner: "users shouldn't be directly working with git. Of course if someone does I don't want that to corrupt a project irreversibly, but don't want to support folks using git directly." Recorded once so later cases of the same kind need no decision each. Supporting this one would need an empty HEAD tree in the switch's check and a no-commit path for `create = TRUE`, for a state git itself handles. |
+
 Also settled in the same discussion: under #166, the repair, `datom_repo_set_data_store()`,
 `datom_repo_attach_governance()` and releases stay publish-branch only, so their refusal is
 permanent; only `datom_write()`, `datom_write_set()` and `datom_sync()` change.
@@ -523,3 +536,4 @@ None. Points A, B and C, raised with the first draft, are settled as decisions 1
 | AC22 | On a detached HEAD, a covered command stops with `datom_detached_head`, its header naming the command and its advice `datom_repo_switch(conn, "<publish branch>")`, and no git command | R2.6 |
 | AC23 | `datom_repo_switch()` refuses, naming the file and changing nothing, when the other branch tracks a file that is ignored here (for example under `input_files/`) | R14.3 |
 | AC24 | `datom_repo_switch()` refuses, naming the files and changing nothing, when an ignored folder here (for example `input_files/`) is a tracked file on the other branch, and when an ignored file here is a folder there | R14.3 |
+| AC25 | On a branch with no commits yet, while other branches have commits, a covered command stops saying the current branch has no commits yet, without the `datom_detached_head` class or advice to switch; `datom_repo_switch()` refuses the same way with nothing changed | R2.6, R14.6 |

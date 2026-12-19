@@ -188,7 +188,16 @@ same advice; those that pass their own frame get their name in the header, the r
 header. The existing tests match "detached" and still pass.
 
 Its "repository has no commits" check uses `git2r::is_empty()`, which depends on HEAD's name (D1).
-It becomes "no references" like the folder-remote check (section 5.3).
+It becomes "no references" like the folder-remote check (section 5.3; done in task 1).
+
+**A branch with no commits yet** (decision 33; `research/probe-unborn-head.R`). After
+`git checkout --orphan` (or HEAD edited by hand) the repo has references but HEAD names a branch
+with none: `is_detached()` is `FALSE` and `repository_head()` is `NULL`, and today's stop says
+"HEAD is detached". Both states, a repo with no references and a current branch with no commits,
+get one stop: "The current branch has no commits yet." It has no `datom_detached_head` class and
+no advice, since `datom_repo_switch()` refuses from it too (6.1 step 4) and state made with git
+directly is not supported. It takes the same `call` as the detached stop. Tests build the state by
+rewriting HEAD to an unborn name in a repo that has a commit.
 
 ### 3.4 Splitting `.datom_check_write_entry()` (decision 1, R3.1, R3.2)
 
@@ -319,7 +328,9 @@ datom_repo_switch <- function(conn, branch, create = FALSE) {
   # 1. developer connection with a clone; `branch` a single string; `create` TRUE/FALSE
   # 2. .datom_is_branch_name(branch), else datom_invalid_branch_name
   # 3. a merge in progress (MERGE_HEAD exists): stop, naming datom_pull(conn, finish_merge = TRUE)
-  # 4. read HEAD itself: git2r::is_detached(), else repository_head()$name   (never .datom_git_branch())
+  # 4. read HEAD itself: git2r::is_detached(), else repository_head()$name   (never .datom_git_branch());
+  #    not detached and repository_head() NULL (a branch with no commits yet): stop, the same
+  #    "no commits yet" stop as .datom_git_branch(), no way out (decision 33)
   # 5. local  <- branch is a local branch; remote <- "origin/<branch>" is a remote branch
   # 6. create && (local || remote): stop, datom_branch_exists        (wins over "already on it")
   # 7. !create && current == branch: one-line message, return conn

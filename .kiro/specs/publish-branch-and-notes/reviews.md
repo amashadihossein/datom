@@ -157,3 +157,26 @@ connection never meets it.
 | 3 | NEWS's endpoint line tells users to hand-edit `project.yaml`, then the new rule refuses the write | Owner (2026-12-18): **drop the hand-edit advice**. Task 9 rewrites the line: read with a reader connection; written only by the release that made it, or replaced by a new project | **Yes**: the review offered keeping the edit with a caveat; the owner chose to drop it, since with writes refused the edit only buys a developer connection that cannot write, and every 0.3.0 message stays free of hand edits |
 | 4 | The Windows CI leg first runs task 2's HEAD-file test at task 10's PR | Owner (2026-12-18): **a draft PR into `dev` after task 2**; every later push runs CI; task 10 marks it ready | No (the review's first option) |
 | Nit | P2 named nowhere | Task 3's acceptance names P2 | No |
+
+## Review of `4f90414` and `8aa2f08` (the task-list fixes, and task 1)
+
+**Reviewer**: Claude Code, handoff
+`claudecode_office/inbox-kiro/2026-12-19-review-publish-branch-task-1/README.md`, with
+`probe-unborn-head.R`; the owner's answer in `inbox-kiro/2026-12-19-owner-decision-direct-git/`.
+Both dated 2026-12-19 UTC; recorded here on 2026-12-18 local.
+
+**Verdict of the review**: `4f90414` right (it re-checked that only the developer path meets the
+"Store/config mismatch" stop). Task 1 right: `.datom_is_branch_name()` agreed with
+`git check-ref-format --branch` (git 2.43) on 4,285 generated names except `@`, by design; "no
+references" never says less than `is_empty()` did, since `is_empty()` also requires no references.
+The reviewer did not run the suite (no R test dependencies in its container).
+
+**Re-run here** (git2r 0.36.2 / libgit2 1.9.2): `probe-unborn-head.R` gives the review's results in
+both cases (HEAD rewritten; `git checkout --orphan gh-pages`): `is_detached()` `FALSE`,
+`repository_head()` `NULL`, `.datom_git_branch()` says "HEAD is detached", design 6.1 step 7 as
+written is an R error, and `git2r::checkout()` back to the old branch is refused with libgit2's raw
+conflict message. Copied to `research/probe-unborn-head.R`.
+
+| # | Point | Outcome | Differs from the review |
+|---|---|---|---|
+| 1 | A branch with no commits yet (unborn HEAD) reaches tasks 4 and 6 unhandled: called "detached", sent to a switch that then fails | Owner: refuse, as a **general principle, decision 33**: state made by using git directly is not supported; datom refuses cleanly before changing anything and offers no way out. R2.6 and R14.6 amended, AC25 added; design 3.3 and 6.1 step 4; folded into tasks 4 and 6 | No. Ours: the new stop is one stop for both "no references" and "current branch has no commits", rather than a second message |
