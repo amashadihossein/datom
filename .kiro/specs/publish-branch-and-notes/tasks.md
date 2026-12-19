@@ -21,12 +21,12 @@ wait for the owner's go-ahead.
 **Test baseline**: 7685 expectations, 0 failed, 0 skipped (`dev` at `1b2d89b`); re-measured on
 this branch at the start of task 1 (2026-12-18), the same.
 
-**Test count**: 7764 expectations, 0 failed, 0 skipped, after task 2.
+**Test count**: 7764 expectations, 0 failed, 0 skipped, after task 3.
 
 **Status**: task list drafted 2026-12-17; reviewed by Claude Code at `00ed147`, its points applied
-2026-12-18 (`reviews.md`); **approved by the owner on 2026-12-18.** Tasks 1-2 done 2026-12-18;
-decision 33 folded into tasks 4 and 6. Draft PR into `dev` open from task 2 on. **Next task:** 3, after the owner's
-go-ahead.
+2026-12-18 (`reviews.md`); **approved by the owner on 2026-12-18.** Tasks 1-3 done 2026-12-18;
+decision 33 folded into tasks 4 and 6. Draft PR [#167](https://github.com/amashadihossein/datom/pull/167) into `dev`
+open from task 2 on. **Next task:** 4, after the owner's go-ahead.
 
 **Open with the owner:** none.
 
@@ -145,7 +145,7 @@ A finding names its scenario.
       dropped (1). The bytes-versus-text difference cannot redden on macOS; the Windows CI leg of
       the draft PR is what checks it.
 
-- [ ] **3. Test fixtures record their branch** (R12.8, decision 8; design section 8)
+- [x] **3. Test fixtures record their branch** (R12.8, decision 8; design section 8)
   - `tests/testthat/helper-git.R`: `test_record_publish_branch(repo_dir)`, reading
     `<repo>/.git/HEAD` (works before the first commit) and writing the branch into the fixture's
     `project.yaml` by read-modify-write; `local_no_publish_branch(fx)` for the old-repo tests.
@@ -155,6 +155,26 @@ A finding names its scenario.
   - Acceptance: P2 (on the publish branch the existing suite passes, apart from fixtures that now
     record it): the suite passes with this commit alone, and the scratch run with the check on
     shows no failure that a fixture's missing `publish_branch` explains. Count unchanged or up.
+  - **Done 2026-12-18.** 7764 expectations, 0 failed, 0 skipped (unchanged); no `R/` change.
+    - `helper-git.R`: `test_record_publish_branch(repo_dir)` and `drop_publish_branch(repo_dir)`.
+      The second is named for what it does rather than `local_no_publish_branch(fx)` (design 8):
+      it does not undo itself, so a `local_` name would mislead, and it takes the repo folder
+      like the first.
+    - The scratch run (a crude check inside `.datom_check_write_entry()`, in a copy restored
+      from a fixed backup; `R/write-steps.R` byte-identical afterwards): 314 tests failed on a
+      missing `publish_branch`, all through fixtures built with `write_product_config()` (12
+      files) or the hand-made project in `test-sync-set.R`; a second pass that also refused a
+      missing `project.yaml` added the real-repo fixtures with no config at all
+      (`local_fc_project`, `local_identity_project`, `local_rebuild_project`, and repos made
+      inside tests in `test-read-write.R` and `test-hashable.R`). The helper is now called in
+      each: 28 fixture or test sites in 15 files.
+    - After: no failure from a missing `publish_branch`. **30 left for task 4**, all with no
+      `project.yaml` at all and almost all mocking git or the write steps around a folder:
+      12 in `test-read-write.R`, 17 in `test-sync.R`, 1 in `test-manifest-conflict.R`
+      (list in the task 3 commit message). They are the "mocked-git tests" task 4 already plans
+      for: there a missing file refuses (decision 30), so each mocks the branch check or gains
+      a config, decided per test in task 4.
+    - CI on the draft PR at task 2's commit `251ae9f`: all 11 checks green, Windows included.
 
 - [ ] **4. The branch check** (R2, R3.1, R3.2, R4, R5; decisions 1, 10, 18, 20, 27, 28, 30, 31, 33;
   design sections 3.1-3.4, 4)

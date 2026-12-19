@@ -413,6 +413,7 @@ local_member_project <- function(env = parent.frame()) {
   conn$github_pat <- "SUPER-SECRET-TOKEN-XYZ"
 
   write_product_config(repo_dir, "set-project", "product-a")
+  test_record_publish_branch(repo_dir)
 
   list(conn = conn, repo_dir = repo_dir, store_dir = store_dir,
        repo = repo, set_name = "product-a")

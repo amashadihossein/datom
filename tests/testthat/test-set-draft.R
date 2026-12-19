@@ -64,6 +64,7 @@ local_draft_project <- function(project_name = "set-project",
   conn$github_pat <- "SUPER-SECRET-TOKEN-XYZ"
 
   write_product_config(repo_dir, project_name, set_name)
+  test_record_publish_branch(repo_dir)
 
   list(conn = conn, repo_dir = repo_dir, store_dir = store_dir,
        repo = repo, set_name = set_name)

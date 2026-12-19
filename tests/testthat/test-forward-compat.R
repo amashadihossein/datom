@@ -34,6 +34,7 @@ local_fc_project <- function(env = parent.frame()) {
 
   git2r::init(bare_dir, bare = TRUE)
   repo <- git2r::init(repo_dir)
+  test_record_publish_branch(repo_dir)
   git2r::config(repo, user.name = "FC Test", user.email = "fc@test.com")
   writeLines("init", fs::path(repo_dir, "README.md"))
   git2r::add(repo, "README.md")
@@ -277,6 +278,7 @@ test_that("every field written onto a manifest row is in the row vocabulary", {
 
   # A set row, written through the real verb into the same repo.
   write_product_config(fx$repo_dir, "fc-project", "fc-product")
+  test_record_publish_branch(fx$repo_dir)
   version <- datom_history(fx$conn, "dm", short_hash = FALSE)$version[[1L]]
   suppressMessages(datom_write_set(
     fx$conn, list(datom_member(fx$conn, "dm", version))

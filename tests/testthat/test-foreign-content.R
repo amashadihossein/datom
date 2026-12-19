@@ -68,6 +68,7 @@ local_foreign_project <- function(env = parent.frame()) {
   conn$project_name <- "foreign-project"
 
   write_product_config(repo_dir, "foreign-project", "product-a")
+  test_record_publish_branch(repo_dir)
 
   list(conn = conn, repo_dir = repo_dir, store_dir = store_dir, repo = repo)
 }

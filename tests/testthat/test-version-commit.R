@@ -46,6 +46,7 @@ local_commit_link_project <- function(set_name = "product-a", env = parent.frame
   conn$path <- as.character(repo_dir)
   conn$project_name <- "link-project"
   write_product_config(repo_dir, "link-project", set_name)
+  test_record_publish_branch(repo_dir)
   list(conn = conn, repo_dir = repo_dir, store_dir = store_dir,
        repo = repo, set_name = set_name)
 }

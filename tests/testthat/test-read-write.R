@@ -1275,6 +1275,7 @@ test_that("Feature: datom-cv1, Property 17: full-history dedup (non-latest match
 test_that("datom_write records lean parents and derived source_lineage", {
   withr::with_tempdir({
     repo <- git2r::init(".")
+    test_record_publish_branch(".")
     git2r::config(repo, user.name = "Writer", user.email = "w@test.com")
     writeLines("init", "README.md")
     git2r::add(repo, "README.md")
@@ -1405,6 +1406,7 @@ test_that("datom_write refuses a missing or non-finite value in custom metadata,
 test_that("datom_write does not read parent snapshots (no enrichment)", {
   withr::with_tempdir({
     repo <- git2r::init(".")
+    test_record_publish_branch(".")
     git2r::config(repo, user.name = "Writer", user.email = "w@test.com")
     writeLines("init", "README.md")
     git2r::add(repo, "README.md")
@@ -1453,6 +1455,7 @@ test_that("datom_write does not read parent snapshots (no enrichment)", {
 test_that("datom_write computes size_bytes from parquet", {
   withr::with_tempdir({
     repo <- git2r::init(".")
+    test_record_publish_branch(".")
     git2r::config(repo, user.name = "Writer", user.email = "w@test.com")
     writeLines("init", "README.md")
     git2r::add(repo, "README.md")
@@ -1485,6 +1488,7 @@ test_that("datom_write computes size_bytes from parquet", {
 test_that("datom_write passes original_file_sha to version_history", {
   withr::with_tempdir({
     repo <- git2r::init(".")
+    test_record_publish_branch(".")
     git2r::config(repo, user.name = "Writer", user.email = "w@test.com")
     writeLines("init", "README.md")
     git2r::add(repo, "README.md")
@@ -1516,6 +1520,7 @@ test_that("datom_write passes original_file_sha to version_history", {
 test_that("datom_write defaults: derived type, no parents, no original_file_sha", {
   withr::with_tempdir({
     repo <- git2r::init(".")
+    test_record_publish_branch(".")
     git2r::config(repo, user.name = "Writer", user.email = "w@test.com")
     writeLines("init", "README.md")
     git2r::add(repo, "README.md")
@@ -1570,6 +1575,7 @@ test_that("datom_write validates parent source_lineage structure", {
 test_that("datom_write records .source_lineage on the imported path", {
   withr::with_tempdir({
     repo <- git2r::init(".")
+    test_record_publish_branch(".")
     git2r::config(repo, user.name = "Writer", user.email = "w@test.com")
     writeLines("init", "README.md")
     git2r::add(repo, "README.md")
@@ -1610,6 +1616,7 @@ test_that("datom_write records .source_lineage on the imported path", {
 test_that("datom_write allows NULL source_lineage when parents is also NULL", {
   withr::with_tempdir({
     repo <- git2r::init(".")
+    test_record_publish_branch(".")
     git2r::config(repo, user.name = "Writer", user.email = "w@test.com")
     writeLines("init", "README.md")
     git2r::add(repo, "README.md")
@@ -1641,6 +1648,7 @@ test_that("datom_write allows NULL source_lineage when parents is also NULL", {
 test_that("datom_write updates manifest.json locally", {
   withr::with_tempdir({
     repo <- git2r::init(".")
+    test_record_publish_branch(".")
     git2r::config(repo, user.name = "Writer", user.email = "w@test.com")
     writeLines("init", "README.md")
     git2r::add(repo, "README.md")
@@ -1681,6 +1689,7 @@ test_that("datom_write updates manifest.json locally", {
 test_that("datom_write includes manifest.json in git commit", {
   withr::with_tempdir({
     repo <- git2r::init(".")
+    test_record_publish_branch(".")
     git2r::config(repo, user.name = "Writer", user.email = "w@test.com")
     writeLines("init", "README.md")
     git2r::add(repo, "README.md")
@@ -1722,6 +1731,7 @@ test_that("datom_write includes manifest.json in git commit", {
 test_that("datom_write pushes manifest.json to S3", {
   withr::with_tempdir({
     repo <- git2r::init(".")
+    test_record_publish_branch(".")
     git2r::config(repo, user.name = "Writer", user.email = "w@test.com")
     writeLines("init", "README.md")
     git2r::add(repo, "README.md")
@@ -1762,6 +1772,7 @@ test_that("datom_write pushes manifest.json to S3", {
 test_that("datom_write stores sync fields in manifest when provided", {
   withr::with_tempdir({
     repo <- git2r::init(".")
+    test_record_publish_branch(".")
     git2r::config(repo, user.name = "Writer", user.email = "w@test.com")
     writeLines("init", "README.md")
     git2r::add(repo, "README.md")
@@ -1805,6 +1816,7 @@ test_that("datom_write stores sync fields in manifest when provided", {
 test_that("datom_write omits sync fields in manifest for derived tables", {
   withr::with_tempdir({
     repo <- git2r::init(".")
+    test_record_publish_branch(".")
     git2r::config(repo, user.name = "Writer", user.email = "w@test.com")
     writeLines("init", "README.md")
     git2r::add(repo, "README.md")
@@ -1843,6 +1855,7 @@ test_that("datom_write omits sync fields in manifest for derived tables", {
 test_that("datom_write skips manifest update when no changes detected", {
   withr::with_tempdir({
     repo <- git2r::init(".")
+    test_record_publish_branch(".")
     git2r::config(repo, user.name = "Writer", user.email = "w@test.com")
     writeLines("init", "README.md")
     git2r::add(repo, "README.md")
@@ -2105,6 +2118,7 @@ test_that("resolve parquet_sha: full with the file already stored records the st
 test_that("full datom_write records parquet_sha and hash_algo, and no per-column hashes, in metadata.json", {
   withr::with_tempdir({
     repo <- git2r::init(".")
+    test_record_publish_branch(".")
     git2r::config(repo, user.name = "Writer", user.email = "w@test.com")
     writeLines("init", "README.md")
     git2r::add(repo, "README.md")
@@ -2145,6 +2159,7 @@ test_that("a written table's metadata.json records the repo's project name", {
   # copying an unverified string into a second place.
   withr::with_tempdir({
     repo <- git2r::init(".")
+    test_record_publish_branch(".")
     git2r::config(repo, user.name = "Writer", user.email = "w@test.com")
     writeLines("init", "README.md")
     git2r::add(repo, "README.md")
@@ -2179,6 +2194,7 @@ test_that("a written table's metadata.json records the repo's project name", {
 test_that("full datom_write persists all columns of a wide frame, in order, untruncated", {
   withr::with_tempdir({
     repo <- git2r::init(".")
+    test_record_publish_branch(".")
     git2r::config(repo, user.name = "Writer", user.email = "w@test.com")
     writeLines("init", "README.md")
     git2r::add(repo, "README.md")
@@ -2347,6 +2363,7 @@ test_that("writes versioned metadata snapshot to S3", {
 test_that("uses default commit message when none provided", {
   withr::with_tempdir({
     repo <- git2r::init(".")
+    test_record_publish_branch(".")
     git2r::config(repo, user.name = "Test", user.email = "test@test.com")
 
     conn <- mock_datom_conn(list())
@@ -2479,6 +2496,7 @@ test_that("skips write when no changes detected", {
 test_that("performs full write: parquet + metadata + git", {
   withr::with_tempdir({
     repo <- git2r::init(".")
+    test_record_publish_branch(".")
     git2r::config(repo, user.name = "Writer", user.email = "w@test.com")
     # Need an initial commit for push to work
     writeLines("init", "README.md")
@@ -2528,6 +2546,7 @@ test_that("performs full write: parquet + metadata + git", {
 test_that("metadata-only write skips parquet upload", {
   withr::with_tempdir({
     repo <- git2r::init(".")
+    test_record_publish_branch(".")
     git2r::config(repo, user.name = "Writer", user.email = "w@test.com")
     writeLines("init", "README.md")
     git2r::add(repo, "README.md")
@@ -2564,6 +2583,7 @@ test_that("metadata-only write skips parquet upload", {
 test_that("uses default commit message when none provided", {
   withr::with_tempdir({
     repo <- git2r::init(".")
+    test_record_publish_branch(".")
     git2r::config(repo, user.name = "Writer", user.email = "w@test.com")
     writeLines("init", "README.md")
     git2r::add(repo, "README.md")
@@ -2681,6 +2701,7 @@ test_that("skips sync when no changes detected", {
 test_that("syncs metadata.json to S3 on change", {
   withr::with_tempdir({
     repo <- git2r::init(".")
+    test_record_publish_branch(".")
     git2r::config(repo, user.name = "Test", user.email = "test@test.com")
     writeLines("init", "README.md")
     git2r::add(repo, "README.md")
@@ -2716,6 +2737,7 @@ test_that("syncs metadata.json to S3 on change", {
 test_that("syncs version_history.json to S3 when present", {
   withr::with_tempdir({
     repo <- git2r::init(".")
+    test_record_publish_branch(".")
     git2r::config(repo, user.name = "Test", user.email = "test@test.com")
     writeLines("init", "README.md")
     git2r::add(repo, "README.md")
@@ -2804,6 +2826,7 @@ test_that("makes no commit", {
 test_that(".datom_sync_metadata forwards conn$github_pat to pull and push (#74 A)", {
   withr::with_tempdir({
     repo <- git2r::init(".")
+    test_record_publish_branch(".")
     git2r::config(repo, user.name = "Test", user.email = "test@test.com")
     writeLines("init", "README.md")
     git2r::add(repo, "README.md")
@@ -2885,6 +2908,7 @@ test_that("datom_write converts an old-shape manifest and keeps counting the tab
 
   withr::with_tempdir({
     repo <- git2r::init(".")
+    test_record_publish_branch(".")
     git2r::config(repo, user.name = "Writer", user.email = "w@test.com")
     writeLines("init", "README.md")
     git2r::add(repo, "README.md")
@@ -2928,6 +2952,7 @@ test_that("datom_write converts an old-shape manifest and keeps counting the tab
 test_that("datom_write stamps the format on the metadata document it writes", {
   withr::with_tempdir({
     repo <- git2r::init(".")
+    test_record_publish_branch(".")
     git2r::config(repo, user.name = "Writer", user.email = "w@test.com")
     writeLines("init", "README.md")
     git2r::add(repo, "README.md")
