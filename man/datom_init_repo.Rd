@@ -13,6 +13,7 @@ datom_init_repo(
   max_file_size_gb = 1000,
   mode = NULL,
   set = NULL,
+  publish_branch = "main",
   git_ignore = c(".Rprofile", ".Renviron", ".Rhistory", ".Rapp.history", ".Rproj.user/",
     ".DS_Store", "*.csv", "*.tsv", "*.rds", "*.txt", "*.parquet", "*.sas7bdat", ".RData",
     ".RDataTmp", "*.html", "*.png", "*.pdf", ".vscode/", "rsconnect/"),
@@ -51,6 +52,14 @@ is written to \code{project.yaml} unless you ask for a product.}
 \code{mode = "product"} and refused without it: one repo holds one set, and a
 product repo that names none passes the mode check and then fails every set
 write, which is a repo that looks initialised and is not.}
+
+\item{publish_branch}{The project's publish branch: the one git branch whose
+work is written to storage. Default \code{"main"}; any valid git branch name is
+accepted, and git's own default-branch setting is not consulted. Recorded
+as \code{publish_branch} in \code{.datom/project.yaml}. Init creates the project's
+git repo on this branch, and a folder repo too: one it creates is made on
+it, and an existing empty one is pointed at it, so a later \code{\link[=datom_clone]{datom_clone()}}
+checks it out. An invalid name stops before anything is created.}
 
 \item{git_ignore}{Character vector of patterns to add to .gitignore.}
 

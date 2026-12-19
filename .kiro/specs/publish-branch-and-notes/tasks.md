@@ -21,11 +21,12 @@ wait for the owner's go-ahead.
 **Test baseline**: 7685 expectations, 0 failed, 0 skipped (`dev` at `1b2d89b`); re-measured on
 this branch at the start of task 1 (2026-12-18), the same.
 
-**Test count**: 7735 expectations, 0 failed, 0 skipped, after task 1.
+**Test count**: 7764 expectations, 0 failed, 0 skipped, after task 2.
 
 **Status**: task list drafted 2026-12-17; reviewed by Claude Code at `00ed147`, its points applied
-2026-12-18 (`reviews.md`); **approved by the owner on 2026-12-18.** Task 1 done 2026-12-18.
-**Next task:** 2, after the owner's go-ahead.
+2026-12-18 (`reviews.md`); **approved by the owner on 2026-12-18.** Tasks 1-2 done 2026-12-18;
+decision 33 folded into tasks 4 and 6. Draft PR into `dev` open from task 2 on. **Next task:** 3, after the owner's
+go-ahead.
 
 **Open with the owner:** none.
 
@@ -100,7 +101,7 @@ A finding names its scenario.
       leading and trailing (1), the part rule (1).
     - The rule matched `research/probe-branch-names.R`'s table under `LC_ALL=C` too.
 
-- [ ] **2. Init records the publish branch** (R1, R6, R7; decisions 3, 4, 5, 24; design section 5)
+- [x] **2. Init records the publish branch** (R1, R6, R7; decisions 3, 4, 5, 24; design section 5)
   - `datom_init_repo(..., publish_branch = "main")`: the name check right after
     `.datom_check_init_folder_free()` (`datom_invalid_branch_name`); `publish_branch` in the config
     beside `min_writer_version`; the clone and a created bare remote on that branch; an existing
@@ -120,6 +121,29 @@ A finding names its scenario.
     the HEAD-file test at task 10. From here on every task's push runs CI; its result goes in the
     checkpoint. The PR stays a draft until task 10.
   - Acceptance: AC1, AC2, AC8; P3; the draft PR's CI green on every leg, Windows included.
+  - **Done 2026-12-18.** 7735 -> 7764 expectations, 0 failed, 0 skipped.
+    - `datom_init_repo(publish_branch = "main")`: checked by `.datom_check_branch_name()` (new, in
+      `R/utils-validate.R`, class `datom_invalid_branch_name`, shared with task 6) right after the
+      folder check; recorded in `project.yaml`; the clone and a created bare remote made on it;
+      an existing empty folder remote pointed at it by `.datom_point_bare_head()` (new, in
+      `R/utils-git.R`) where init would otherwise create the bare repo, just before the first
+      push.
+    - `DESCRIPTION`: `git2r (>= 0.33.0)`. `.datom_check_git2r()` now also refuses an older
+      git2r, naming the floor (`.datom_git2r_min_version`); a test keeps the constant equal to
+      `DESCRIPTION`. Not in the task text: R lets Suggests load below their stated floor, so
+      without the check an older git2r would fail inside init with "unused argument".
+    - Key-set tests gain `publish_branch`; `.datom_project_schema` stays 1.
+    - Tests (`test-conn.R`, `test-utils-git.R`): default and another name (`release/v1`) recorded,
+      on the clone and on a created remote; six invalid values refused with no folder, remote or
+      storage written; for `main`, `master` and `trunk`, init on a hand-made remote whose HEAD
+      names a branch that is no machine's default, then a fresh clone on the publish branch with
+      `project.yaml` checked out (P3); the HEAD file's exact bytes; a push failure after the
+      rewrite leaves the remote `empty_bare`, and a re-run succeeds; git2r floor.
+    - Probes (own test files; failed + errored), all red, control green: name check removed (1);
+      HEAD rewrite removed (5, incl. two existing push tests that clone); clone without
+      `branch =` (6); bare without `branch =` (3); key not recorded (4); git2r version part
+      dropped (1). The bytes-versus-text difference cannot redden on macOS; the Windows CI leg of
+      the draft PR is what checks it.
 
 - [ ] **3. Test fixtures record their branch** (R12.8, decision 8; design section 8)
   - `tests/testthat/helper-git.R`: `test_record_publish_branch(repo_dir)`, reading

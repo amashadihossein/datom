@@ -195,6 +195,31 @@
   !any(startsWith(parts, ".") | endsWith(parts, ".lock"))
 }
 
+#' Stop Unless a Value Is a Valid Branch Name
+#'
+#' The refusal every command that takes a branch name gives, before it changes
+#' anything: [datom_init_repo()] for `publish_branch`, and the branch switch.
+#'
+#' @param x Value to check ([.datom_is_branch_name()]).
+#' @param arg Name of the argument, for the message.
+#' @return Invisibly, `x`. Aborts with class `datom_invalid_branch_name`.
+#' @keywords internal
+.datom_check_branch_name <- function(x, arg = "branch") {
+  if (.datom_is_branch_name(x)) return(invisible(x))
+  # A string is shown as a value ({.val} escapes control characters); anything
+  # else as R would print it, so a NULL does not read as an empty "Got:".
+  got <- if (is.character(x)) cli::format_inline("{.val {x}}") else deparse1(x)
+  cli::cli_abort(
+    c(
+      "{.arg {arg}} must be a valid git branch name.",
+      "x" = "Got: {got}.",
+      "i" = "For example {.val main}. A name has no spaces, no {.val ..}, and none of \\
+             {.code ~ ^ : ? * [ \\}, and does not start with {.val -} or end with {.val /}."
+    ),
+    class = "datom_invalid_branch_name"
+  )
+}
+
 
 # --- Repo schema version contract ---------------------------------------------
 

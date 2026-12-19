@@ -35,6 +35,22 @@ test_that(".datom_check_git2r aborts when git2r is missing", {
   expect_error(.datom_check_git2r(), "git2r.*required")
 })
 
+test_that(".datom_check_git2r aborts on a git2r older than the floor, naming it (R7)", {
+  skip_if_no_git2r()
+  local_mocked_bindings(
+    packageVersion = function(...) package_version("0.32.0"),
+    .package = "utils"
+  )
+  expect_error(.datom_check_git2r(), "git2r.*>= 0\\.33\\.0.*required")
+})
+
+test_that("the git2r floor in the code matches DESCRIPTION (R7)", {
+  desc_file <- system.file("DESCRIPTION", package = "datom")
+  suggests <- read.dcf(desc_file, fields = "Suggests")[1, 1]
+  entry <- unname(regmatches(suggests, regexpr("git2r[^,]*", suggests)))
+  expect_identical(entry, paste0("git2r (>= ", .datom_git2r_min_version, ")"))
+})
+
 
 # =============================================================================
 # .datom_git_author()

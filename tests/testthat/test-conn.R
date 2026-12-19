@@ -1592,6 +1592,107 @@ test_that("datom_init_repo accepts an empty bare repo whose HEAD names another b
   expect_identical(.datom_folder_remote_state(remote), "bare_with_history")
 })
 
+# --- publish_branch at init (R1; publish-branch-and-notes task 2) ---------------
+
+# The branch a repo's HEAD names, read from the HEAD file, so it works for a
+# bare repo and before the first commit.
+head_file_branch <- function(git_dir) {
+  sub("^ref: refs/heads/", "", readLines(file.path(git_dir, "HEAD"), warn = FALSE)[[1]])
+}
+
+test_that("datom_init_repo records publish_branch, main by default, and makes both repos on it (AC1)", {
+  skip_if_no_git2r()
+  root <- withr::local_tempdir()
+  remote <- file.path(root, "remote.git")
+  suppressMessages(datom_init_repo(file.path(root, "repo"), "proj",
+                                   folder_store(remote, root), create_repo = TRUE))
+  cfg <- yaml::read_yaml(file.path(root, "repo", ".datom", "project.yaml"))
+  expect_identical(cfg$publish_branch, "main")
+  expect_identical(test_head_branch(git2r::repository(file.path(root, "repo"))), "main")
+  expect_identical(head_file_branch(remote), "main")
+})
+
+test_that("datom_init_repo honours any valid publish_branch, whatever git's default is (AC1)", {
+  skip_if_no_git2r()
+  root <- withr::local_tempdir()
+  remote <- file.path(root, "remote.git")
+  suppressMessages(datom_init_repo(file.path(root, "repo"), "proj",
+                                   folder_store(remote, root), create_repo = TRUE,
+                                   publish_branch = "release/v1"))
+  cfg <- yaml::read_yaml(file.path(root, "repo", ".datom", "project.yaml"))
+  expect_identical(cfg$publish_branch, "release/v1")
+  expect_identical(test_head_branch(git2r::repository(file.path(root, "repo"))), "release/v1")
+  expect_identical(head_file_branch(remote), "release/v1")
+})
+
+test_that("datom_init_repo refuses an invalid publish_branch before creating anything (AC1)", {
+  skip_if_no_git2r()
+  root <- withr::local_tempdir()
+  remote <- file.path(root, "remote.git")
+  store <- folder_store(remote, root)
+  for (bad in list("bad..name", "", "a b", NULL, 1L, c("main", "dev"))) {
+    expect_error(
+      suppressMessages(datom_init_repo(file.path(root, "repo"), "proj", store,
+                                       create_repo = TRUE, publish_branch = bad)),
+      class = "datom_invalid_branch_name"
+    )
+  }
+  expect_false(fs::dir_exists(file.path(root, "repo")))
+  expect_false(fs::dir_exists(remote))
+  expect_length(fs::dir_ls(file.path(root, "storage"), all = TRUE, recurse = TRUE), 0L)
+})
+
+test_that("a fresh clone of a hand-made bare remote checks out the publish branch (AC2, P3)", {
+  # The remote is made the way every example and most tests make one, then its
+  # HEAD is set to a name that is no machine's default, so the case holds on both
+  # CI branch names. Without the HEAD rewrite the clone reports success and
+  # checks out nothing.
+  skip_if_no_git2r()
+  for (b in c("main", "master", "trunk")) {
+    root <- withr::local_tempdir()
+    remote <- file.path(root, "remote.git")
+    dir.create(remote)
+    git2r::init(remote, bare = TRUE)
+    writeBin(charToRaw("ref: refs/heads/datom-test-not-default\n"), file.path(remote, "HEAD"))
+    store <- folder_store(remote, root)
+    suppressMessages(datom_init_repo(file.path(root, "repo"), "proj", store,
+                                     publish_branch = b))
+    suppressMessages(datom_clone(file.path(root, "copy"), store))
+    expect_identical(test_head_branch(git2r::repository(file.path(root, "copy"))), b)
+    expect_true(fs::file_exists(file.path(root, "copy", ".datom", "project.yaml")))
+  }
+})
+
+test_that("the remote's HEAD is written as bytes with a plain newline (R1.5)", {
+  # On Windows a text connection would write \r\n.
+  skip_if_no_git2r()
+  root <- withr::local_tempdir()
+  remote <- file.path(root, "remote.git")
+  dir.create(remote)
+  git2r::init(remote, bare = TRUE)
+  suppressMessages(datom_init_repo(file.path(root, "repo"), "proj", folder_store(remote, root)))
+  expect_identical(readBin(file.path(remote, "HEAD"), "raw", 100L),
+                   charToRaw("ref: refs/heads/main\n"))
+})
+
+test_that("a push that fails after the HEAD rewrite leaves the remote usable by a re-run (D1)", {
+  skip_if_no_git2r()
+  root <- withr::local_tempdir()
+  remote <- file.path(root, "remote.git")
+  dir.create(remote)
+  git2r::init(remote, bare = TRUE)
+  store <- folder_store(remote, root)
+  local({
+    local_mocked_bindings(.datom_git_push = function(...) stop("simulated push failure"))
+    expect_error(suppressMessages(datom_init_repo(file.path(root, "repo"), "proj", store)),
+                 "simulated push failure")
+  })
+  expect_identical(head_file_branch(remote), "main")
+  expect_identical(.datom_folder_remote_state(remote), "empty_bare")
+  expect_no_error(suppressMessages(datom_init_repo(file.path(root, "repo2"), "proj", store)))
+  expect_identical(.datom_folder_remote_state(remote), "bare_with_history")
+})
+
 test_that("datom_init_repo refuses a folder that is not a bare git repo (#134)", {
   skip_if_no_git2r()
   root <- withr::local_tempdir()
@@ -2024,10 +2125,13 @@ test_that("project.yaml's key set is pinned to its declared format", {
 
   expected_keys <- c(
     "project_name", "project_description", "created_at", "datom_version",
-    "schema_version", "min_writer_version", "storage", "repos", "sync", "renv"
+    "schema_version", "min_writer_version", "publish_branch", "storage", "repos",
+    "sync", "renv"
   )
   # `min_writer_version` (the writer floor) is an addition: 0.2.0 already reads
   # it, and an older reader never asks for it, so the declared format stays put.
+  # `publish_branch` is an addition too, and the writer floor already stops every
+  # older writer, so the number stays at 1 (decision 5).
   expect_setequal(names(cfg), expected_keys)
   expect_equal(.datom_project_schema, 1L)
 })
@@ -2046,8 +2150,8 @@ test_that("a product repo's project.yaml key set is pinned too", {
 
   expected_keys <- c(
     "project_name", "project_description", "created_at", "datom_version",
-    "schema_version", "min_writer_version", "storage", "repos", "sync", "renv",
-    "mode", "set"
+    "schema_version", "min_writer_version", "publish_branch", "storage", "repos",
+    "sync", "renv", "mode", "set"
   )
   expect_setequal(names(cfg), expected_keys)
   # Adding these two keys is an addition, so the declared format does NOT move --

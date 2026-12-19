@@ -909,6 +909,13 @@ datom_repo_push <- function(conn) {
 #'   `mode = "product"` and refused without it: one repo holds one set, and a
 #'   product repo that names none passes the mode check and then fails every set
 #'   write, which is a repo that looks initialised and is not.
+#' @param publish_branch The project's publish branch: the one git branch whose
+#'   work is written to storage. Default `"main"`; any valid git branch name is
+#'   accepted, and git's own default-branch setting is not consulted. Recorded
+#'   as `publish_branch` in `.datom/project.yaml`. Init creates the project's
+#'   git repo on this branch, and a folder repo too: one it creates is made on
+#'   it, and an existing empty one is pointed at it, so a later [datom_clone()]
+#'   checks it out. An invalid name stops before anything is created.
 #' @param .force If `TRUE`, skip the storage namespace safety check. Use only for
 #'   intentional takeover of an existing namespace. Default `FALSE`. Two cases it
 #'   does not cover, both refusals that stand:
@@ -952,6 +959,7 @@ datom_init_repo <- function(path = ".",
                            max_file_size_gb = 1000,
                            mode = NULL,
                            set = NULL,
+                           publish_branch = "main",
                            git_ignore = c(
                              ".Rprofile", ".Renviron", ".Rhistory",
                              ".Rapp.history", ".Rproj.user/",
@@ -1046,6 +1054,10 @@ datom_init_repo <- function(path = ".",
   # run stopped after its push, so it gives both ways out.
   path <- fs::path_abs(path)
   .datom_check_init_folder_free(path)
+  # The publish branch's name, before the remote or anything else is touched:
+  # `git2r::init(branch =)` checks nothing, and would make a repo whose HEAD
+  # names a branch git can never create.
+  .datom_check_branch_name(publish_branch, "publish_branch")
 
   # --- Resolve data_repo_url -------------------------------------------------
   remote_url <- store$data_repo_url
@@ -1237,6 +1249,9 @@ datom_init_repo <- function(path = ".",
     # The writer floor from the first commit (R3.8): every repo this release
     # makes refuses writers older than .datom_min_writer_version.
     min_writer_version = .datom_min_writer_version,
+    # The one branch whose work is written to storage. Never inferred later:
+    # a repo without it is refused for writes, not read as "main".
+    publish_branch = publish_branch,
     storage = storage_block,
     repos = repos_block,
     sync = list(
@@ -1302,7 +1317,8 @@ datom_init_repo <- function(path = ".",
   writeLines(readme_content, fs::path(path, "README.md"))
 
   # --- Git init, remote, commit, push -----------------------------------------
-  repo <- git2r::init(path)
+  # On the publish branch, whatever git's own default-branch setting says.
+  repo <- git2r::init(path, branch = publish_branch)
 
   # The repo's own git config datom needs for fetch and push. No identity is
   # written: commits work it out at commit time, so a global one is honoured.
@@ -1311,9 +1327,13 @@ datom_init_repo <- function(path = ".",
   if (isTRUE(folder_remote$create)) {
     fs::dir_create(folder_remote$path)
     .bare_dir_created <- TRUE
-    git2r::init(folder_remote$path, bare = TRUE)
+    git2r::init(folder_remote$path, bare = TRUE, branch = publish_branch)
     .bare_created <- TRUE
     cli::cli_alert_success("Created bare git repo {.path {folder_remote$path}}.")
+  } else if (is_folder_remote) {
+    # An empty bare repo made beforehand names git's default branch in HEAD, so
+    # after the publish branch is pushed a fresh clone would check out nothing.
+    .datom_point_bare_head(folder_remote$path, publish_branch)
   }
 
   git2r::remote_add(repo, name = "origin", url = remote_url)
