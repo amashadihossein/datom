@@ -132,3 +132,28 @@ nothing and libgit2 refuses with its raw conflict message. The prefix rule finds
 under `input_files/`, which datom ignores on purpose, not against a workflow. The folder-versus-file
 case is unlikely, but the check is three comparisons per file, and without it the promise
 "switching never silently destroys an uncommitted file" would hold only for the common shapes.
+
+## Review of `b8bf744` and `00ed147` (the second design fix, and the task list)
+
+**Reviewer**: Claude Code, handoff
+`claudecode_office/inbox-kiro/2026-12-19-review-publish-branch-tasks/README.md` (commit
+`c31cba0`; dated 2026-12-19 UTC; decided with the owner on 2026-12-18 local).
+
+**Verdict of the review**: `b8bf744` right (it re-ran `research/probe-tracked-prefix.R` on git2r
+0.33.0 / libgit2 1.7.2 with the same result); the task list solid, every AC1-AC24 in a task; no
+existing test hard-codes `master`. Three gaps in work outside the code, one CI timing point, a
+nit.
+
+**Claims checked**: `.github/workflows/R-CMD-check.yaml` runs on pushes to `main`/`master` and on
+pull requests only. `NEWS.md` on `dev` tells a pre-0.3.0 S3-compatible project to add `endpoint:` to
+`.datom/project.yaml` by hand. The "Store/config mismatch" stop is raised only on the developer
+path (`.datom_check_store_matches_config()`, called from `.datom_get_conn_developer()`), so a reader
+connection never meets it.
+
+| # | Point | Outcome | Differs from the review |
+|---|---|---|---|
+| 1 | No task posts the spec note for #166 (R13.4) | Task 9 comments on #166 | No |
+| 2 | No task marks #143's detached-HEAD row done (decision 27) | Task 10 comments on #143 | No |
+| 3 | NEWS's endpoint line tells users to hand-edit `project.yaml`, then the new rule refuses the write | Owner (2026-12-18): **drop the hand-edit advice**. Task 9 rewrites the line: read with a reader connection; written only by the release that made it, or replaced by a new project | **Yes**: the review offered keeping the edit with a caveat; the owner chose to drop it, since with writes refused the edit only buys a developer connection that cannot write, and every 0.3.0 message stays free of hand edits |
+| 4 | The Windows CI leg first runs task 2's HEAD-file test at task 10's PR | Owner (2026-12-18): **a draft PR into `dev` after task 2**; every later push runs CI; task 10 marks it ready | No (the review's first option) |
+| Nit | P2 named nowhere | Task 3's acceptance names P2 | No |

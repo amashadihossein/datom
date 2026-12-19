@@ -21,8 +21,8 @@ wait for the owner's go-ahead.
 **Test baseline**: 7685 expectations, 0 failed, 0 skipped (`dev` at `1b2d89b`). Re-measured at the
 start of task 1.
 
-**Status**: task list drafted 2026-12-17; not yet reviewed or approved. **Next task:** 1, once the
-list is approved.
+**Status**: task list drafted 2026-12-17; reviewed by Claude Code at `00ed147`, its points applied
+2026-12-18 (`reviews.md`); not yet approved. **Next task:** 1, once the list is approved.
 
 **Open with the owner:** none.
 
@@ -97,7 +97,11 @@ A finding names its scenario.
     and a re-run see as empty. The HEAD-file test runs on the Windows CI leg.
   - Probes: the name check; the HEAD rewrite; the `branch =` argument on each of the two
     `git2r::init()` calls.
-  - Acceptance: AC1, AC2, AC8; P3.
+  - **Open a draft PR into `dev`** after this task's push (owner, 2026-12-18). CI runs only on
+    pushes to `main`/`master` and on pull requests, so without it the Windows leg would first run
+    the HEAD-file test at task 10. From here on every task's push runs CI; its result goes in the
+    checkpoint. The PR stays a draft until task 10.
+  - Acceptance: AC1, AC2, AC8; P3; the draft PR's CI green on every leg, Windows included.
 
 - [ ] **3. Test fixtures record their branch** (R12.8, decision 8; design section 8)
   - `tests/testthat/helper-git.R`: `test_record_publish_branch(repo_dir)`, reading
@@ -106,7 +110,8 @@ A finding names its scenario.
   - Find the fixtures that need it by running the suite once with task 4's check switched on in a
     scratch copy (not committed); apply the helper to each fixture that hand-writes `project.yaml`
     and then writes storage. None hard-codes a branch name.
-  - Acceptance: the suite passes with this commit alone, and the scratch run with the check on
+  - Acceptance: P2 (on the publish branch the existing suite passes, apart from fixtures that now
+    record it): the suite passes with this commit alone, and the scratch run with the check on
     shows no failure that a fixture's missing `publish_branch` explains. Count unchanged or up.
 
 - [ ] **4. The branch check** (R2, R3.1, R3.2, R4, R5; decisions 1, 10, 18, 20, 27, 28, 30, 31;
@@ -186,13 +191,21 @@ A finding names its scenario.
 
 - [ ] **9. Documentation** (R13)
   - `NEWS.md`, the breaking change first (design section 9).
+  - `NEWS.md`'s existing 0.3.0 line for S3-compatible projects made before 0.3.0 drops its advice to
+    add `endpoint:` to `.datom/project.yaml` by hand (owner, 2026-12-18). It says instead: such a
+    project is read with a reader connection (a store with no clone), which never compares the
+    store with `project.yaml`; like every project made before 0.3.0, it takes writes only from the
+    release that made it, or its tables go into a new project. One message, no hand edit, the same
+    ways out as R5.3.
   - Roxygen: the shared section "Which branch writes to storage" in `?datom_write`, pointed at from
     the other covered commands; `?datom_init_repo`; `?datom_read`'s "Notes"; the two storage tools.
   - `dev/datom_pathways.md`: the write-entry card and the read card.
   - `dev/notes/`: `git.md` (the `is_empty()` finding; what git2r's checkout does), `documents.md`
     (the notes rule, the `\x{...}` trap), with lines in `dev/engineering-notes.md`.
   - `devtools::document()`; links checked; no `dev/` or `.kiro/` cited from shipped docs.
-  - Acceptance: AC16.
+  - Comment on #166: the shared write check serves both the ordinary writes and the repair, so
+    #166 splits them there, and why (R13.4; design section 3.6).
+  - Acceptance: AC16; the #166 comment posted.
 
 - [ ] **10. End to end, and spec completion** (conventions items 5 and 7)
   - **The test coverage review first (escalation flag).**
@@ -202,6 +215,10 @@ A finding names its scenario.
     folder remotes by hand, so they exercise S4); `dev/e2e-solo-s3.R` in both credential modes, run
     by the owner with AWS keys.
   - `devtools::check()` 0/0/0.
-  - Harvest; a row in `dev/history.md`; the Active Specs table; the PR into `dev`. **Stop: the
-    owner merges.**
+  - Comment on #143: the detached-HEAD row of its table (`R/utils-git.R`, advice
+    `git checkout <branch>`) is done in this spec, and the new advice is
+    `datom_repo_switch(conn, "<branch>")` (decision 27).
+  - Harvest; a row in `dev/history.md`; the Active Specs table; mark the draft PR from task 2
+    ready for review (a merge commit, since task commits are cited here). **Stop: the owner
+    merges.**
   - Acceptance: AC14, AC15; every task above ticked.
