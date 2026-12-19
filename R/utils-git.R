@@ -400,7 +400,7 @@
     }
   )
 
-  if (git2r::is_empty(repo)) {
+  if (.datom_git_has_no_refs(repo)) {
     cli::cli_abort(c(
       "Cannot determine branch \u2014 repository has no commits.",
       "i" = "Create an initial commit first."
@@ -694,7 +694,26 @@
   }
 
   if (!git2r::is_bare(repo)) return("not_bare")
-  if (git2r::is_empty(repo)) "empty_bare" else "bare_with_history"
+  if (.datom_git_has_no_refs(repo)) "empty_bare" else "bare_with_history"
+}
+
+#' Does a Repo Hold No Branches or Tags?
+#'
+#' The test for "nothing has been committed or pushed here yet". Not
+#' `git2r::is_empty()`: that is libgit2's `git_repository_is_empty()`, which is
+#' `TRUE` only when HEAD names git's default initial branch (`master`, or
+#' `init.defaultBranch`) and that branch is unborn. A repo with no commits whose
+#' HEAD names any other branch -- one made with `git2r::init(branch = "main")`
+#' on a machine whose default is `master`, or one whose HEAD datom has pointed
+#' at a project's publish branch -- reports `FALSE`, so it would read as having
+#' history. The answer here depends only on what the repo holds, not on HEAD's
+#' name or the machine's git settings. HEAD itself is not a reference here.
+#'
+#' @param repo A `git2r::repository` handle.
+#' @return `TRUE` when the repo has no references.
+#' @keywords internal
+.datom_git_has_no_refs <- function(repo) {
+  length(git2r::references(repo)) == 0L
 }
 
 

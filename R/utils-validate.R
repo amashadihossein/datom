@@ -161,6 +161,40 @@
   invisible(key)
 }
 
+#' Is a Value a Name git Accepts for a Branch?
+#'
+#' git's rules for a branch name (`git check-ref-format --branch`), checked
+#' without a repo. datom needs a rule of its own because `git2r::init(branch =)`
+#' checks nothing -- it accepts `""` or `"bad..name"` and writes a HEAD git can
+#' never resolve -- and `git2r::branch_create()`, the only call that validates,
+#' needs a repo with a commit. One rule for every caller, so the commands that
+#' take a branch name agree on which names are valid.
+#'
+#' Refused: anything but one non-empty string; `HEAD` and `@`; an ASCII control
+#' character, a space or any of `~ ^ : ? * [ \`; `..`, `@{` or `//`; a leading
+#' `-` or `/`; a trailing `/` or `.`; a `/`-separated part that starts with `.`
+#' or ends with `.lock`. git itself accepts `@` (it expands it to the current
+#' branch) and libgit2 accepts `a//b` (it collapses the slashes); refusing both
+#' is stricter than either, which is safe, since neither is a name anyone means.
+#'
+#' @param x Value to check.
+#' @return `TRUE` or `FALSE`, never an error.
+#' @keywords internal
+.datom_is_branch_name <- function(x) {
+  if (!is.character(x) || length(x) != 1L || is.na(x) || !nzchar(x)) return(FALSE)
+  if (!validUTF8(x)) return(FALSE)
+  if (x %in% c("HEAD", "@")) return(FALSE)
+  if (grepl("[\\x01-\\x20\\x7f~^:?*\\[\\\\]", x, perl = TRUE)) return(FALSE)
+  if (any(vapply(c("..", "@{", "//"), grepl, logical(1), x = x, fixed = TRUE))) {
+    return(FALSE)
+  }
+  if (startsWith(x, "-") || startsWith(x, "/") || endsWith(x, "/") || endsWith(x, ".")) {
+    return(FALSE)
+  }
+  parts <- strsplit(x, "/", fixed = TRUE)[[1L]]
+  !any(startsWith(parts, ".") | endsWith(parts, ".lock"))
+}
+
 
 # --- Repo schema version contract ---------------------------------------------
 

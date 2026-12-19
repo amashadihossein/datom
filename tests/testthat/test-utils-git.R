@@ -747,6 +747,15 @@ test_that(".datom_git_branch aborts on repo with no commits", {
   expect_error(.datom_git_branch(dir), "no commits")
 })
 
+test_that(".datom_git_branch says 'no commits' whatever an unborn HEAD names (D1)", {
+  skip_if_no_git2r()
+  dir <- withr::local_tempdir()
+  git2r::init(dir)
+  writeBin(charToRaw("ref: refs/heads/datom-test-not-default\n"),
+           file.path(dir, ".git", "HEAD"))
+  expect_error(.datom_git_branch(dir), "no commits")
+})
+
 test_that(".datom_git_branch returns correct name after branch switch", {
   info <- create_test_repo()
   git2r::branch_create(git2r::last_commit(info$repo), name = "feature-x")
@@ -1674,4 +1683,30 @@ test_that(".datom_folder_remote_state() tells every folder state apart", {
   git2r::remote_add(repo, name = "origin", url = bare)
   git2r::push(repo, name = "origin", refspec = test_head_refspec(repo))
   expect_identical(.datom_folder_remote_state(bare), "bare_with_history")
+})
+
+# A bare repo with no commits whose HEAD names a branch that is not git's
+# default on any machine. git2r::is_empty() reports such a repo as not empty
+# (research/probe-empty.R), so this is the fixture that tells the two tests
+# apart, on both CI branch names.
+make_bare_off_default <- function(root, name = "remote.git") {
+  bare <- file.path(root, name)
+  dir.create(bare)
+  git2r::init(bare, bare = TRUE)
+  writeBin(charToRaw("ref: refs/heads/datom-test-not-default\n"), file.path(bare, "HEAD"))
+  bare
+}
+
+test_that("a bare repo with no commits is empty whatever its HEAD names (D1)", {
+  skip_if_no_git2r()
+  bare <- make_bare_off_default(withr::local_tempdir())
+  expect_false(git2r::is_empty(git2r::repository(bare)))  # the reason for the rule
+  expect_identical(.datom_folder_remote_state(bare), "empty_bare")
+})
+
+test_that("undoing a folder remote removes an empty one whose HEAD names another branch (D1)", {
+  skip_if_no_git2r()
+  bare <- make_bare_off_default(withr::local_tempdir())
+  .datom_undo_folder_remote(list(path = bare, existed = FALSE))
+  expect_false(fs::dir_exists(bare))
 })

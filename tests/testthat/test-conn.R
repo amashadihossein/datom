@@ -1576,6 +1576,22 @@ test_that("datom_init_repo refuses a bare repo with history before writing anyth
   expect_false(fs::dir_exists(file.path(root, "second")))
 })
 
+test_that("datom_init_repo accepts an empty bare repo whose HEAD names another branch (D1)", {
+  # Refused as "already has content" before: git2r::is_empty() is TRUE only
+  # when HEAD names git's default branch, so a bare repo made by hand on, say,
+  # `main` on a machine whose default is `master` read as having history.
+  skip_if_no_git2r()
+  root <- withr::local_tempdir()
+  remote <- file.path(root, "remote.git")
+  dir.create(remote)
+  git2r::init(remote, bare = TRUE)
+  writeBin(charToRaw("ref: refs/heads/datom-test-not-default\n"), file.path(remote, "HEAD"))
+  expect_no_error(
+    suppressMessages(datom_init_repo(file.path(root, "repo"), "proj", folder_store(remote, root)))
+  )
+  expect_identical(.datom_folder_remote_state(remote), "bare_with_history")
+})
+
 test_that("datom_init_repo refuses a folder that is not a bare git repo (#134)", {
   skip_if_no_git2r()
   root <- withr::local_tempdir()

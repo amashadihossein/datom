@@ -18,11 +18,14 @@ runs `Rscript dev/map.R` in the same commit; the layering test passes with
 `allowed-calls.txt` empty after every task. **Checkpoint after every task**: post what shipped and
 wait for the owner's go-ahead.
 
-**Test baseline**: 7685 expectations, 0 failed, 0 skipped (`dev` at `1b2d89b`). Re-measured at the
-start of task 1.
+**Test baseline**: 7685 expectations, 0 failed, 0 skipped (`dev` at `1b2d89b`); re-measured on
+this branch at the start of task 1 (2026-12-18), the same.
+
+**Test count**: 7735 expectations, 0 failed, 0 skipped, after task 1.
 
 **Status**: task list drafted 2026-12-17; reviewed by Claude Code at `00ed147`, its points applied
-2026-12-18 (`reviews.md`); not yet approved. **Next task:** 1, once the list is approved.
+2026-12-18 (`reviews.md`); **approved by the owner on 2026-12-18.** Task 1 done 2026-12-18.
+**Next task:** 2, after the owner's go-ahead.
 
 **Open with the owner:** none.
 
@@ -70,7 +73,7 @@ A finding names its scenario.
 
 ## Tasks
 
-- [ ] **1. Branch names, and "empty" means no references** (R1.2, decision 18; design sections 2
+- [x] **1. Branch names, and "empty" means no references** (R1.2, decision 18; design sections 2
   and 5.3; D1, D2)
   - `R/utils-validate.R`: `.datom_is_branch_name()`, git's rules as design section 2 lists them.
   - `R/utils-git.R`: `.datom_folder_remote_state()` classifies a bare repo as `empty_bare` when it
@@ -81,6 +84,21 @@ A finding names its scenario.
   - Probes: remove each name rule alone; restore `is_empty()` in each of the two places alone.
   - Acceptance: P4; I8; the defect on `dev` (a hand-made bare remote on a non-default branch
     refused) has a test that fails on `1b2d89b` and passes here.
+  - **Done 2026-12-18.** 7685 -> 7735 expectations, 0 failed, 0 skipped.
+    - `.datom_is_branch_name()` in `R/utils-validate.R`; `.datom_git_has_no_refs()` in
+      `R/utils-git.R`, used by `.datom_folder_remote_state()` and `.datom_git_branch()`. No other
+      `git2r::is_empty()` call in `R/`.
+    - Tests: the name table and non-string inputs (`test-utils-validate.R`); a bare repo with no
+      commits whose HEAD names `datom-test-not-default` is `empty_bare` and is removed by the
+      undo, and an unborn non-default HEAD gives "no commits" (`test-utils-git.R`); init accepts
+      such a remote (`test-conn.R`). The fixture rewrites HEAD to a name that is git's default
+      nowhere, so it holds on both CI branch names.
+    - Probes (own test files, failed + errored counted), all red, control green: folder state back
+      to `is_empty()` (3 red, including the init test, which is the `dev` behaviour); the
+      no-commits check back to `is_empty()` (1); each of the name rules removed alone: type and
+      empty (2), `validUTF8()` (1), `HEAD`/`@` (1), the character class (1), `..`/`@{`/`//` (1),
+      leading and trailing (1), the part rule (1).
+    - The rule matched `research/probe-branch-names.R`'s table under `LC_ALL=C` too.
 
 - [ ] **2. Init records the publish branch** (R1, R6, R7; decisions 3, 4, 5, 24; design section 5)
   - `datom_init_repo(..., publish_branch = "main")`: the name check right after
