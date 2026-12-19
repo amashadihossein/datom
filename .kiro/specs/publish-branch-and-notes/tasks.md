@@ -41,8 +41,9 @@ before 6 exists; the help link is checked in task 9.
 `publish_branch`), 3 (fixtures that hand-write `project.yaml` and then write storage), 4 (tests that
 mock git around a folder that is not a git repo, which now reach the branch check; the
 detached-HEAD tests in `test-utils-git.R` and `test-repo.R`, whose "detached" match still passes),
-7 (the AC34 history-entry test in `test-forward-compat.R`, which gains `notes`). Tasks 5, 6, 8, 9
-and 10 change none.
+5 (three `test-validate.R` tests that mock the repair in a plain folder, which now reach the
+branch check; found by task 3's follow-up survey), 7 (the AC34 history-entry test in
+`test-forward-compat.R`, which gains `notes`). Tasks 6, 8, 9 and 10 change none.
 
 **Reviews**: each task gets one review at its checkpoint (Claude Code, owner's practice), against
 the scenario table below; findings in one list, each naming its scenario. Recorded in `reviews.md`.
@@ -175,6 +176,28 @@ A finding names its scenario.
       for: there a missing file refuses (decision 30), so each mocks the branch check or gains
       a config, decided per test in task 4.
     - CI on the draft PR at task 2's commit `251ae9f`: all 11 checks green, Windows included.
+  - **Follow-up, 2026-12-18** (owner's choice, from the review of `515e101`): the survey re-run
+    with the crude check also at the three places task 5 adds it, where task 5 will put it:
+    before `.datom_writer_floor_gate()` in `datom_repo_set_data_store()` and
+    `datom_repo_attach_governance()`, and in `datom_validate()` with `fix = TRUE` before its
+    read-only checks. The three `R/` files restored from fixed copies, byte-identical.
+    - **Counts.** First run: 49 tests errored: the 30 known from the shared check, plus 16 in
+      `test-repo.R` (12 through `datom_repo_set_data_store()`, 4 through
+      `datom_repo_attach_governance()`, all missing `publish_branch`) and 3 in `test-validate.R`
+      (through `datom_validate(fix = TRUE)`, no `project.yaml` at all). After the fixes: 33, the
+      30 plus those 3.
+    - **Fixed** in `test-repo.R`, each before the fixture's commit, since both commands check for
+      uncommitted files before the branch: `write_project_yaml()` records the branch when the
+      folder is already a git repo (covers its 12 call sites), and the two fixtures that write
+      the config inline (the governance-untouched test and `repoint_from()`).
+    - **Left for task 5**: the 3 `test-validate.R` tests ("fix = TRUE calls metadata sync on
+      failure", "fix = TRUE names tables it cannot repair", "a stop inside the repair comes
+      through datom_validate(fix = TRUE) unchanged"). Each mocks the repair in a plain folder
+      that is not a git repo, so no branch can be recorded; like task 4's 30 they mock the
+      branch check or gain a config.
+    - `test-ref.R` and `test-conn.R`'s hand-built configs, named by the review, were not flagged:
+      none of their tests reaches a covered command.
+    - Full suite: 7764 expectations, 0 failed, 0 skipped (unchanged).
 
 - [ ] **4. The branch check** (R2, R3.1, R3.2, R4, R5; decisions 1, 10, 18, 20, 27, 28, 30, 31, 33;
   design sections 3.1-3.4, 4)

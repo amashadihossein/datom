@@ -180,3 +180,29 @@ conflict message. Copied to `research/probe-unborn-head.R`.
 | # | Point | Outcome | Differs from the review |
 |---|---|---|---|
 | 1 | A branch with no commits yet (unborn HEAD) reaches tasks 4 and 6 unhandled: called "detached", sent to a switch that then fails | Owner: refuse, as a **general principle, decision 33**: state made by using git directly is not supported; datom refuses cleanly before changing anything and offers no way out. R2.6 and R14.6 amended, AC25 added; design 3.3 and 6.1 step 4; folded into tasks 4 and 6 | No. Ours: the new stop is one stop for both "no references" and "current branch has no commits", rather than a second message |
+
+## Review of `92d0d7f` and `251ae9f` (decision 33, and task 2)
+
+**Reviewer**: Claude Code, handoff `claudecode_office/inbox-kiro/2026-12-19-review-publish-branch-task-2/`
+(2026-12-19 UTC; read 2026-12-18 local). **Verdict: both right, no findings.** It checked R1 and
+R7 against the code (the HEAD rewrite is reachable only in the `empty_bare` state), rendered the
+invalid-name refusal for eleven values, read the Windows CI log (the HEAD-bytes test ran there;
+the two Windows skips are existing read-only-folder tests), and timed the git2r floor check at
+about 0.2 ms. No outcome to record.
+
+## Review of `515e101` (task 3)
+
+**Reviewer**: Claude Code, handoff `claudecode_office/inbox-kiro/2026-12-19-review-publish-branch-task-3/`
+(2026-12-19 UTC; decided by the owner on 2026-12-18 local). It did not run R.
+
+**Verdict of the review**: right for what it surveyed: no hard-coded branch name,
+`write_product_config()` keeps the key, no test relied on `project.yaml` being absent, tests that
+overwrite the file still meet the floor first. One gap: the survey turned the check on only in the
+shared write check, so task 5's three direct calls would meet hand-built fixtures, contrary to the
+task list's "Tasks 5, 6, 8, 9 and 10 change none". It named `test-repo.R`'s `write_project_yaml()`
+and warned that the branch must be recorded before a fixture's commit, since both repo commands
+check for uncommitted files first.
+
+| # | Point | Outcome | Differs from the review |
+|---|---|---|---|
+| 1 | Task 5's direct calls reach fixtures task 3 did not record | Owner: the follow-up before task 4. Survey re-run with the check also at the three task-5 places: 49 errored, then 33 after fixes (the 30 known plus 3). `test-repo.R` fixed in `write_project_yaml()` and the two inline configs, each before its commit. The 3 left are `test-validate.R` tests mocking the repair in a plain folder (no git repo, so nothing to record); they go to task 5, and the "change none" line now names them | **Partly**: the run found fewer than the review's file list suggested. `test-ref.R` and `test-conn.R` reach no covered command, and the other files it listed use `datom_init_repo()`, which records the branch |
