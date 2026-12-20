@@ -557,7 +557,8 @@ datom_sync_manifest <- function(conn,
 #'
 #' Each table's write raises the repo's writer floor in its own commit, and the
 #' sync stops when the installed datom is older than the floor; see
-#' "Which datom may write to a repo" in [datom_write()].
+#' "Which datom may write to a repo" in [datom_write()]. It writes only from the
+#' project's publish branch; see "Which branch writes to storage" there.
 #'
 #' @param conn A `datom_conn` object from [datom_get_conn()].
 #' @param manifest Data frame from [datom_sync_manifest()]. On an ordinary repo,

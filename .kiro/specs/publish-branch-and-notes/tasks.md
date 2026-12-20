@@ -21,12 +21,12 @@ wait for the owner's go-ahead.
 **Test baseline**: 7685 expectations, 0 failed, 0 skipped (`dev` at `1b2d89b`); re-measured on
 this branch at the start of task 1 (2026-12-18), the same.
 
-**Test count**: 9951 expectations, 0 failed, 0 skipped, after task 8.
+**Test count**: 9951 expectations, 0 failed, 0 skipped, after task 9.
 
 **Status**: task list drafted 2026-12-17; reviewed by Claude Code at `00ed147`, its points applied
-2026-12-18 (`reviews.md`); **approved by the owner on 2026-12-18.** Tasks 1-3 done 2026-12-18, tasks 4-8 on 2026-12-19;
+2026-12-18 (`reviews.md`); **approved by the owner on 2026-12-18.** Tasks 1-3 done 2026-12-18, tasks 4-9 on 2026-12-19;
 decision 33 folded into tasks 4 and 6. Draft PR [#167](https://github.com/amashadihossein/datom/pull/167) into `dev`
-open from task 2 on. **Next task:** 9, after the owner's go-ahead.
+open from task 2 on. **Next task:** 10, after the owner's go-ahead.
 
 **Open with the owner:** none.
 
@@ -450,8 +450,10 @@ A finding names its scenario.
       shown each redden their case (`notes-shown` or `notes-malformed`). A first trim probe with
       `trimws(x)` changed nothing (R's default does not trim a no-break space either) and was
       re-run with `[\h\v]`.
+    - **The datom-py#10 comment was blocked** (Kiro does not post to GitHub from this session);
+      its text, naming `605780c`, is ready for the owner to post.
 
-- [ ] **9. Documentation** (R13)
+- [x] **9. Documentation** (R13)
   - `NEWS.md`, the breaking change first (design section 9).
   - `NEWS.md`'s existing 0.3.0 line for S3-compatible projects made before 0.3.0 drops its advice to
     add `endpoint:` to `.datom/project.yaml` by hand (owner, 2026-12-18). It says instead: such a
@@ -468,6 +470,23 @@ A finding names its scenario.
   - Comment on #166: the shared write check serves both the ordinary writes and the repair, so
     #166 splits them there, and why (R13.4; design section 3.6).
   - Acceptance: AC16; the #166 comment posted.
+  - **Done 2026-12-19.** 9951 expectations, 0 failed, 0 skipped (unchanged; documentation only).
+    - `NEWS.md`: six items first (the branch rule and old projects, both breaking; the switch;
+      `publish_branch =`; notes; git2r 0.33.0); the S3-compatible line now points at a reader
+      connection instead of a hand edit.
+    - Roxygen: "Which branch writes to storage" in `?datom_write` (two paragraphs); one sentence
+      pointing at it in `?datom_write_set`, `?datom_sync`, `?datom_validate`,
+      `?datom_repo_set_data_store` and `?datom_repo_attach_governance`; a "Notes" section in
+      `?datom_read`; a paragraph in `?datom_storage_copy` and `?datom_storage_delete_prefix`.
+      `?datom_init_repo` and `?datom_repo_switch` were written in tasks 2 and 6, and the pkgdown
+      entry in task 6. `devtools::document()` without warnings; no `dev/` or `.kiro/` in `man/`
+      or `NEWS.md`.
+    - `dev/datom_pathways.md`: the read card's step 3a (notes), the write-entry card's step 1a
+      (the branch check) and who else runs it or never does.
+    - `dev/notes/git.md` ("Branches: what git2r does, and what datom checks itself") and
+      `dev/notes/documents.md` ("Notes on version-history entries"), with index lines.
+    - **The #166 comment was blocked** (Kiro does not post to GitHub from this session); its text
+      is ready for the owner to post.
 
 - [ ] **10. End to end, and spec completion** (conventions items 5 and 7)
   - **The test coverage review first (escalation flag).**

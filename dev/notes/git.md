@@ -111,3 +111,35 @@ below were settled by running git2r 0.36.2, because the wrong one looks right.
   is the right tool when you want the tree's contents (see the commit-shaped-test note above), and
   the wrong one when you know the path.
 
+
+### Branches: what git2r does, and what datom checks itself
+
+Found writing the publish-branch rule and `datom_repo_switch()` (#156, spec
+`publish-branch-and-notes`; probes in its `research/`).
+
+- **`git2r::is_empty()` depends on HEAD's name.** It is libgit2's `git_repository_is_empty()`,
+  `TRUE` only when HEAD names git's default initial branch and that branch has no commits. A bare
+  repo with no commits whose HEAD names `main`, on a machine whose default is `master`, reports
+  `FALSE`. datom decides "empty" by references instead: `.datom_git_has_no_refs()`
+  (`length(git2r::references(repo)) == 0L`), in the folder-remote check and in
+  `.datom_git_branch()`'s "no commits" check.
+- **`git2r::init(branch = )` checks nothing.** It accepted every name tried, `""` included, and
+  wrote a HEAD git can never resolve. `git2r::branch_create()` is the only call that validates, and
+  it needs a commit. So datom has its own rule, `.datom_is_branch_name()`, stricter than git: it
+  also refuses `" < > |` and a `/` part ending in `.`, which libgit2 on Windows cannot hold.
+- **A bare repo's HEAD decides what a fresh clone checks out.** Init points an empty folder remote's
+  HEAD at the publish branch by writing the file's bytes (`.datom_point_bare_head()`), so a later
+  `datom_clone()` lands on it rather than on the machine's default.
+- **A branch with no commits yet is not detached.** After `git checkout --orphan`,
+  `git2r::is_detached()` is `FALSE` and `git2r::repository_head()` is `NULL`. Test both before
+  reading a branch name.
+- **`git2r::checkout()` overwrites an ignored file the target branch tracks, with no error.** It
+  refuses a clashing uncommitted edit with "N conflict(s) prevents checkout", naming no files;
+  with `create = TRUE` on a name that exists it switches silently; from a remote-only branch it
+  creates a local one tracking it; it refuses a branch checked out in another worktree.
+  `datom_repo_switch()` checks each of these first, so the stop names the files or the worktree,
+  and libgit2's refusals stay as a backstop that datom never matches by text.
+- **On a case-insensitive disk, git records a new file under the case of a folder that already
+  exists.** On macOS, adding `Input_Files/a.csv` when `input_files/` exists records
+  `input_files/a.csv`. A test of a case-only clash must use a folder no fixture creates, and assert
+  the case git recorded.

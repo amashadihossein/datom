@@ -54,7 +54,8 @@ or folder, prefix, region and \code{endpoint}) as a set, keeping any other field
 
 It pulls first, stops when the installed datom is older than the repo's
 writer floor, and raises the floor to 0.3.0 in its own commit; see
-"Which datom may write to a repo" in \code{\link[=datom_write]{datom_write()}}.
+"Which datom may write to a repo" in \code{\link[=datom_write]{datom_write()}}. It runs only on the
+project's publish branch; see "Which branch writes to storage" there.
 }
 \examples{
 # Offline, self-contained: a bare git repo stands in for GitHub and a

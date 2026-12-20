@@ -40,6 +40,10 @@ update \code{project.yaml}, or switch \code{ref.json}. For a complete managed
 migration (governed projects) use \code{datomanager::gov_migrate_data()}.
 For solo-project relocation combine this function with
 \code{\link[=datom_repo_set_data_store]{datom_repo_set_data_store()}}.
+
+It works on storage alone: it reads no git repo and ignores which branch a
+clone is on, unlike datom's write commands (see "Which branch writes to
+storage" in \code{\link[=datom_write]{datom_write()}}).
 }
 \examples{
 # Offline, self-contained: a bare git repo stands in for GitHub and two

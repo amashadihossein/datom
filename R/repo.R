@@ -40,7 +40,8 @@
 #'
 #' It pulls first, stops when the installed datom is older than the repo's
 #' writer floor, and raises the floor to 0.3.0 in its own commit; see
-#' "Which datom may write to a repo" in [datom_write()].
+#' "Which datom may write to a repo" in [datom_write()]. It runs only on the
+#' project's publish branch; see "Which branch writes to storage" there.
 #'
 #' @param conn A `datom_conn` object with `role = "developer"` and a local
 #'   repo path (`conn$path`).
@@ -364,7 +365,8 @@ datom_repo_delete <- function(conn, confirm, force_gov_attached = FALSE) {
 #'
 #' It pulls first and stops, changing nothing, when the installed datom is older
 #' than the repo's writer floor. It never raises the floor; see
-#' "Which datom may write to a repo" in [datom_write()].
+#' "Which datom may write to a repo" in [datom_write()]. It runs only on the
+#' project's publish branch; see "Which branch writes to storage" there.
 #'
 #' @param conn A `datom_conn` object with `role = "developer"` and a local
 #'   data clone (`conn$path`).

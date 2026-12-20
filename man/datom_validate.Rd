@@ -94,7 +94,9 @@ and \code{fix = TRUE}, or the artifact's next write, clears it.
 
 With \code{fix = TRUE} it stops, as a write does, when the installed datom is older
 than the repo's writer floor; see "Which datom may write to a repo" in
-\code{\link[=datom_write]{datom_write()}}.
+\code{\link[=datom_write]{datom_write()}}. It also stops, before checking anything, when the clone is
+not on the project's publish branch; see "Which branch writes to storage"
+there.
 }
 
 \examples{

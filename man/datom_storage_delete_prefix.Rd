@@ -28,6 +28,10 @@ namespace for this connection. A missing or empty prefix is a no-op.
 datom (e.g. datomanager for rollback or source deletion after migration).
 End users performing a full project teardown should use
 \code{\link[=datom_repo_delete]{datom_repo_delete()}} instead.
+
+It works on storage alone: it reads no git repo and ignores which branch a
+clone is on, unlike datom's write commands (see "Which branch writes to
+storage" in \code{\link[=datom_write]{datom_write()}}).
 }
 \examples{
 # Offline, self-contained: a bare git repo stands in for GitHub and a

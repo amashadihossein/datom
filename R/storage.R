@@ -69,6 +69,10 @@ datom_storage_list <- function(conn) {
 #' End users performing a full project teardown should use
 #' [datom_repo_delete()] instead.
 #'
+#' It works on storage alone: it reads no git repo and ignores which branch a
+#' clone is on, unlike datom's write commands (see "Which branch writes to
+#' storage" in [datom_write()]).
+#'
 #' @param conn A `datom_conn` object.
 #' @param prefix_key Relative prefix to delete under (after
 #'   `{prefix}/datom/`). `NULL` (default) deletes the entire datom namespace
@@ -251,6 +255,10 @@ datom_storage_delete_prefix <- function(conn, prefix_key = NULL) {
 #' migration (governed projects) use `datomanager::gov_migrate_data()`.
 #' For solo-project relocation combine this function with
 #' [datom_repo_set_data_store()].
+#'
+#' It works on storage alone: it reads no git repo and ignores which branch a
+#' clone is on, unlike datom's write commands (see "Which branch writes to
+#' storage" in [datom_write()]).
 #'
 #' @param from_conn A `datom_conn` object (source).
 #' @param to_conn A `datom_conn` object (destination).

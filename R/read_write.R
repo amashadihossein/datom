@@ -4,6 +4,17 @@
 #' version when you pass `version` (copy it from [datom_history()]). Works with
 #' both developer and reader connections. To read a set, use [datom_get_set()].
 #'
+#' @section Notes:
+#' A version's history entry can carry notes, for example to say that rows
+#' were erased from its data file. `datom_read()` shows the notes recorded for
+#' the data file it reads, on any version that uses that file, as one message
+#' of class `datom_version_note` before the data is read. Silence it with
+#' [suppressMessages()], or catch it by class; its `notes` field holds the note
+#' lines. Each note is shown on one line, with control characters turned into
+#' spaces, cut at 500 characters; repeated notes show once, and after 10 a line
+#' says how many more there are. A note that is not well formed is skipped. The
+#' full text stays in the table's `version_history.json`.
+#'
 #' @param conn A `datom_conn` object from [datom_get_conn()].
 #' @param name Table name.
 #' @param version Optional metadata_sha (datom version). If NULL, uses current.
@@ -523,6 +534,24 @@ datom_read <- function(conn,
 #' already running when a teammate raises the floor still lands; the next
 #' command stops. A repo made by 0.2.0 that no 0.3.0 build has written to or
 #' repointed has no floor yet.
+#'
+#' @section Which branch writes to storage:
+#' A project has one publish branch, recorded as `publish_branch` in
+#' `.datom/project.yaml` by [datom_init_repo()] (`"main"` unless you chose
+#' another), and only work on it reaches storage. On any other branch, or a
+#' detached HEAD, `datom_write()`, [datom_write_set()], [datom_sync()],
+#' [datom_validate()] with `fix = TRUE`, [datom_repo_set_data_store()] and
+#' [datom_repo_attach_governance()] stop before changing anything and name the
+#' branch to go back to with [datom_repo_switch()]. Reads, [datom_pull()],
+#' [datom_repo_commit()], [datom_repo_push()], [datom_repo_switch()],
+#' [datom_storage_copy()] and [datom_storage_delete_prefix()] work on any
+#' branch.
+#'
+#' A project created before datom 0.3.0 records no publish branch, so those
+#' commands stop on every branch, saying so; datom does not assume `"main"`.
+#' It still reads as before. To keep writing it, install the datom release it
+#' was made with, or create a new project with this release and write its
+#' tables into it; version history is not carried over.
 #'
 #' @param conn A `datom_conn` object from [datom_get_conn()].
 #' @param data Data frame to write. If `NULL` with `name`, publishes what is
