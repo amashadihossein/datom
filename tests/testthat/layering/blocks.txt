@@ -45,6 +45,7 @@ forward-compat.R
 manifest-rebuild.R
 manifest.R
 conn-class.R
+version-notes.R
 
 [governance]
 > Reading the governance side: where a project's data lives (ref.json), the governance pointer,

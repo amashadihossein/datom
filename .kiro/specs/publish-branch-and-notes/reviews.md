@@ -268,3 +268,22 @@ In each covered command the check precedes the first statement that can change a
 
 The audit is to be re-run after task 6 (`datom_repo_switch()` should reach neither the check nor a
 storage write) and at task 10.
+
+## Review of `54cdce2` (task 6)
+
+**Reviewer**: Claude Code, handoff `claudecode_office/inbox-kiro/2026-12-20-review-publish-branch-task-6/`
+(2026-12-20). **Verdict: right.** It checked design 6.1's order (every refusal before the
+checkout), `create = TRUE` from a detached HEAD, each stop's header, the files-at-risk rule
+against 6.3, the worktree reading, everything folded in from task 5's review and the audit, and
+that its `purity-audit.R` and output match ours.
+
+**Re-run here**: the review's `check-same-answers.R` (0 mismatches in 300 cases, 223 with files at
+risk) and `check-speed.R` (20.3 s at `54cdce2`, 0.1 s with the drop-in; the review measured
+24.1 s); and again with our final function, which adds decision 37: still 0 mismatches and 0.1 s.
+Scripts copied to `research/task6-review/`.
+
+| # | Point | Outcome | Differs from the review |
+|---|---|---|---|
+| 1 | The files-at-risk check is files x tracked paths, slow with a large ignored folder (`renv/library/`) | Owner: the drop-in, same rule, folders pruned, set lookups; existing tests unchanged; a probe disabling the pruning reddens the four tests with an ignored folder the target touches (in task 7's commit) | No |
+| 2 | Optional: case-insensitive disks, an ignored `input_files/Mine.csv` against a target `input_files/mine.csv` | Owner: **decision 37**, compare untracked and ignored paths ignoring case, the pruning too; tracked exactly. Two tests (a file, and a folder) refuse on any disk. Probes: case rule off for files, off in the pruning, and applied to tracked files, each red | No. Found writing the folder test: on macOS, when a folder of that name already exists, git records a new file under the existing folder's case, so the first fixture held `input_files/a.csv` and could not fail; the test now uses a folder no fixture creates and asserts the recorded case |
+| Looked at | A rebase or cherry-pick in progress is not refused by the switch | Nothing is lost (`git rebase --abort` still restores); state made with git directly (decision 33); no action | No |

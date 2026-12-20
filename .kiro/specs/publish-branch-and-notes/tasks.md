@@ -21,12 +21,12 @@ wait for the owner's go-ahead.
 **Test baseline**: 7685 expectations, 0 failed, 0 skipped (`dev` at `1b2d89b`); re-measured on
 this branch at the start of task 1 (2026-12-18), the same.
 
-**Test count**: 8200 expectations, 0 failed, 0 skipped, after task 6.
+**Test count**: 9143 expectations, 0 failed, 0 skipped, after task 7.
 
 **Status**: task list drafted 2026-12-17; reviewed by Claude Code at `00ed147`, its points applied
-2026-12-18 (`reviews.md`); **approved by the owner on 2026-12-18.** Tasks 1-3 done 2026-12-18, tasks 4-5 on 2026-12-19, task 6 on 2026-12-20;
+2026-12-18 (`reviews.md`); **approved by the owner on 2026-12-18.** Tasks 1-3 done 2026-12-18, tasks 4-5 on 2026-12-19, tasks 6-7 on 2026-12-20;
 decision 33 folded into tasks 4 and 6. Draft PR [#167](https://github.com/amashadihossein/datom/pull/167) into `dev`
-open from task 2 on. **Next task:** 7, after the owner's go-ahead.
+open from task 2 on. **Next task:** 8, after the owner's go-ahead.
 
 **Open with the owner:** none.
 
@@ -371,7 +371,7 @@ A finding names its scenario.
       more export; `datom_repo_switch` reaches neither the branch check nor a storage write, and
       does not push.
 
-- [ ] **7. Notes in `datom_read()`** (R8-R10; decisions 6, 21, 22, 26; design sections 7.1-7.2)
+- [x] **7. Notes in `datom_read()`** (R8-R10; decisions 6, 21, 22, 26; design sections 7.1-7.2)
   - New `R/version-notes.R` (documents): `.datom_version_note_lines()`, `.datom_clean_note_text()`
     with the `\u` pattern, `.datom_show_version_notes()`.
   - `datom_read()`: the one call after `.datom_resolve_version()`, before the data read.
@@ -383,6 +383,37 @@ A finding names its scenario.
   - Probes: each cleaning step; each cap; the array and object checks; the duplicate comparison;
     the call in `datom_read()`.
   - Acceptance: AC9, AC10, AC11, AC12; P5, P7; I5.
+  - **Done 2026-12-20.** 8200 -> 9143 expectations, 0 failed, 0 skipped (P7's generated values
+    are 800 of them).
+    - New `R/version-notes.R` (documents): `.datom_version_note_lines()`,
+      `.datom_clean_note_text()` (the `\u` pattern), `.datom_show_version_notes()`, the two caps
+      as constants. `datom_read()` calls it once, after `.datom_resolve_version()`, before the
+      data read. `blocks.txt`, the documents notes rule and `dev/map.md` list the file.
+    - **Not in the design:** the lines function returns `list(notes, more)`, so the "and N more"
+      line is built with the header; the message condition's `notes` field holds the note lines.
+    - Tests: new `test-version-notes.R` (#165's tests through `datom_read()` on a real project,
+      with three versions, two of them on one data file; each cleaning step, the caps, the step
+      order, duplicates with the marker, arrays and objects at both levels, history order, the
+      header with and without a version, the class and its field, P7). The AC34 test in
+      `test-forward-compat.R` names `notes` (R10.2). **One change from the plan:** #165's "a
+      later write keeps notes" is that AC34 test only; a note written into storage's copy of the
+      history alone does not survive the next write, which uploads the clone's history, so the
+      test placing it in storage was dropped.
+    - Probes (`test-version-notes.R`; failed + errored), control green: the call in
+      `datom_read()` (5); the `data_sha` match (2); `notes` not an array (2); the text not one
+      string (1); the `\x{...}` pattern (13); bidi controls kept (2); controls removed rather than
+      spaced (3); spaces not collapsed (2); Unicode whitespace trimmed (1); empty notes kept (2);
+      no length cap (1); cap without marker (1); no dedupe (3); dedupe before cutting (1); no count
+      cap (1); no version in the header (2); the class dropped (6). The "a note is an object"
+      check cannot redden anything (an unnamed list has no `text`, so the text check skips it
+      too); it stays, with a comment at the site, so the rule reads as other readers apply it.
+    - Folded in (owner): the task 6 review. Point 1: the drop-in
+      `.datom_switch_files_at_risk()` (folders pruned, set lookups; `.datom_path_parents()`),
+      existing tests unchanged, a probe disabling the pruning reddening 4. Point 2, decision 37:
+      untracked and ignored paths also compared ignoring case, the pruning too; two tests (a file
+      and a folder clash) and three probes (case rule off for files, off in the pruning, and
+      applied to tracked files), each red. Recorded in `reviews.md`; the review's scripts in
+      `research/task6-review/`.
 
 - [ ] **8. Shared reader cases for notes** (R11; decision 9; design section 7.3)
   - `dev/reader-cases/generate.R`: `notes-shown` and `notes-malformed`, as design 7.3 lists them,

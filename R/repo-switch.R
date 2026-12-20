@@ -174,8 +174,17 @@ datom_repo_switch <- function(conn, branch, create = FALSE) {
 #' Ignored files count, though git would overwrite them silently: datom ignores
 #' `input_files/`, where users keep source data.
 #'
-#' `git2r::status()` reports a wholly untracked or ignored folder as the folder,
-#' so such folders are expanded to their files.
+#' **Untracked and ignored files are also compared ignoring case** (decision
+#' 37): on a case-insensitive disk (macOS and Windows by default) a target path
+#' `input_files/mine.csv` lands on the user's `input_files/Mine.csv`. Tracked
+#' files keep the exact comparison. On a case-sensitive disk this can only add a
+#' refusal for a case-only clash.
+#'
+#' `git2r::status()` reports a wholly untracked or ignored folder as the folder.
+#' Such a folder is expanded to its files only when the target could touch one
+#' of them (it has that path as a file or a folder, or a parent of it as a file),
+#' so a large folder the target never touches (`renv/library/`) costs nothing;
+#' the prefix tests are set lookups on parent folders, built once.
 #'
 #' @param repo A `git2r::repository` handle.
 #' @param target_sha The commit the switch would check out.
@@ -184,27 +193,60 @@ datom_repo_switch <- function(conn, branch, create = FALSE) {
 .datom_switch_files_at_risk <- function(repo, target_sha) {
   st <- git2r::status(repo, staged = TRUE, unstaged = TRUE, untracked = TRUE,
                       ignored = TRUE)
-  reported <- unique(unlist(st, use.names = FALSE))
+  reported <- unique(sub("/$", "", unlist(st, use.names = FALSE)))
   if (length(reported) == 0L) return(character())
-  root <- git2r::workdir(repo)
-  files <- unique(unlist(lapply(reported, function(p) {
-    full <- fs::path(root, sub("/$", "", p))
-    if (fs::dir_exists(full)) {
-      inside <- fs::dir_ls(full, recurse = TRUE, all = TRUE, type = "file")
-      as.character(fs::path_rel(inside, root))
-    } else {
-      sub("/$", "", p)
-    }
-  })))
+  loose_reported <- unique(sub("/$", "", unlist(st[c("untracked", "ignored")], use.names = FALSE)))
   head_blobs <- .datom_tree_blobs(git2r::tree(git2r::revparse_single(repo, "HEAD")))
   target_blobs <- .datom_tree_blobs(git2r::tree(git2r::lookup(repo, target_sha)))
   target_paths <- names(target_blobs)
-  at_risk <- vapply(files, function(f) {
-    !identical(head_blobs[f], target_blobs[f]) ||
-      any(startsWith(f, paste0(target_paths, "/"))) ||
-      any(startsWith(target_paths, paste0(f, "/")))
+  target_dirs <- unique(unlist(lapply(target_paths, .datom_path_parents)))
+  lower_paths <- tolower(target_paths)
+  lower_dirs <- tolower(target_dirs)
+
+  # Does the target hold `p` as a file or a folder, or a parent of `p` as a
+  # file? Ignoring case when `loose`.
+  touches <- function(p, loose) {
+    parents <- .datom_path_parents(p)
+    p %in% target_paths || p %in% target_dirs || any(parents %in% target_paths) ||
+      (loose && (tolower(p) %in% lower_paths || tolower(p) %in% lower_dirs ||
+                   any(tolower(parents) %in% lower_paths)))
+  }
+
+  root <- git2r::workdir(repo)
+  expanded <- lapply(reported, function(p) {
+    loose <- p %in% loose_reported
+    full <- fs::path(root, p)
+    if (!fs::dir_exists(full)) return(list(files = p, loose = loose))
+    if (!touches(p, loose)) return(list(files = character(), loose = loose))
+    inside <- fs::dir_ls(full, recurse = TRUE, all = TRUE, type = "file")
+    list(files = as.character(fs::path_rel(inside, root)), loose = loose)
+  })
+  files <- unlist(lapply(expanded, `[[`, "files"))
+  loose <- unlist(lapply(expanded, function(e) rep(e$loose, length(e$files))))
+  keep <- !duplicated(files)
+  files <- files[keep]
+  loose <- loose[keep]
+
+  at_risk <- vapply(seq_along(files), function(i) {
+    f <- files[[i]]
+    !identical(unname(head_blobs[f]), unname(target_blobs[f])) ||
+      f %in% target_dirs ||                              # the target has a path under f
+      any(.datom_path_parents(f) %in% target_paths) ||   # the target has a parent of f as a file
+      (loose[[i]] && touches(f, TRUE))                   # the same, ignoring case
   }, logical(1))
   sort(files[at_risk])
+}
+
+#' The Parent Folders of a Repo-Relative Path
+#'
+#' @param p A path such as `"a/b/c"`.
+#' @return Its parents, shortest first (`c("a", "a/b")`); empty for a top-level
+#'   path.
+#' @keywords internal
+.datom_path_parents <- function(p) {
+  parts <- strsplit(p, "/", fixed = TRUE)[[1L]]
+  if (length(parts) < 2L) return(character())
+  vapply(seq_len(length(parts) - 1L), function(i) paste(parts[seq_len(i)], collapse = "/"), "")
 }
 
 #' Every File in a Tree, by Path, with Its Blob

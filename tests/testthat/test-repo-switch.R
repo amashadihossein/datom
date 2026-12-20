@@ -268,6 +268,36 @@ test_that("an ignored folder the other branch has as a file, and the reverse, ar
   expect_identical(err$files, "out.txt")
 })
 
+test_that("an ignored file differing from a target path only in case is refused (decision 37)", {
+  # On a case-insensitive disk the target's input_files/mine.csv would land on
+  # the user's input_files/Mine.csv, and libgit2 overwrites ignored files. The
+  # same refusal on a case-sensitive disk is harmless.
+  fx <- sw_project()
+  sw_branch_with(fx, "feature", list("input_files/mine.csv" = "branch copy"), force = TRUE)
+  dir.create(file.path(fx$repo, "input_files"), showWarnings = FALSE)
+  writeLines("USER DATA", file.path(fx$repo, "input_files", "Mine.csv"))
+  err <- sw_expect_refusal(fx, "datom_switch_would_overwrite", "feature")
+  expect_identical(err$files, "input_files/Mine.csv")
+  expect_identical(readLines(file.path(fx$repo, "input_files", "Mine.csv")), "USER DATA")
+})
+
+test_that("a folder differing from a target path only in case is expanded and refused (decision 37)", {
+  # The target tracks Notes/a.R; the untracked folder here is notes/. A folder no
+  # fixture creates, so the branch records the name as given even on a
+  # case-insensitive disk.
+  fx <- sw_project()
+  sw_branch_with(fx, "feature", list("Notes/a.R" = "branch copy"))
+  expect_true("Notes/a.R" %in% names(.datom_tree_blobs(git2r::tree(git2r::lookup(
+    git2r::repository(fx$repo),
+    git2r::branch_target(git2r::branches(git2r::repository(fx$repo), flags = "local")[["feature"]])
+  )))))
+  unlink(file.path(fx$repo, "Notes"), recursive = TRUE)
+  dir.create(file.path(fx$repo, "notes"), showWarnings = FALSE)
+  writeLines("mine", file.path(fx$repo, "notes", "a.R"))
+  err <- sw_expect_refusal(fx, "datom_switch_would_overwrite", "feature")
+  expect_identical(err$files, "notes/a.R")
+})
+
 test_that("an ignored file the other branch does not touch is carried, not refused (R14.3)", {
   fx <- sw_project()
   sw_branch_with(fx, "feature", list(other.R = "y <- 2"))

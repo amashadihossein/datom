@@ -391,6 +391,14 @@ For each file `f` and each path `t` in the target tree, `f` is at risk when `t =
 form: a path that is a folder on the other branch is absent from its tree there, so the trees
 already differ at it (`research/probe-tracked-prefix.R`).
 
+**Case and speed** (review of task 6; decision 37). Untracked and ignored files are also compared
+ignoring case, with the same prefix rules on lowercased paths; tracked files exactly. A wholly
+untracked or ignored folder is expanded only when the target could touch a file in it (it has the
+folder's path, ignoring case for these, as a file or a folder, or a parent of it as a file), and the
+prefix tests are set lookups on parent folders (`.datom_path_parents()`), so a large ignored
+`renv/library/` costs nothing: 3,000 tracked and 60,000 ignored files went from 20 s to 0.1 s
+(`research/task6-review/`).
+
 From `git2r::status(repo, staged = TRUE, unstaged = TRUE, untracked = TRUE, ignored = TRUE)`, the
 HEAD tree, and the target commit's tree (the local branch, the remote branch, or for
 `create = TRUE` HEAD's own commit, where nothing is at risk). An ignored or untracked folder is

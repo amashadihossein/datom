@@ -70,7 +70,15 @@ datom_read <- function(conn,
     metadata_list, version = version, name = name, field = "parquet_sha"
   )
 
-  # 4. Download and read parquet, verifying its integrity against parquet_sha.
+  # 4. Show the notes recorded for this data file (#165), before the data read,
+  #    so a note still shows when the read then fails: a note may be what
+  #    explains the failure. One call per read, so one message.
+  .datom_show_version_notes(
+    name, resolved$version,
+    .datom_version_note_lines(metadata_list$history, resolved$data_sha)
+  )
+
+  # 5. Download and read parquet, verifying its integrity against parquet_sha.
   .datom_read_parquet(
     conn, name, resolved$data_sha,
     parquet_sha = resolved$object_sha

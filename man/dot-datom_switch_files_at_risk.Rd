@@ -25,7 +25,16 @@ Ignored files count, though git would overwrite them silently: datom ignores
 \verb{input_files/}, where users keep source data.
 }
 \details{
-\code{git2r::status()} reports a wholly untracked or ignored folder as the folder,
-so such folders are expanded to their files.
+\strong{Untracked and ignored files are also compared ignoring case} (decision
+37): on a case-insensitive disk (macOS and Windows by default) a target path
+\code{input_files/mine.csv} lands on the user's \code{input_files/Mine.csv}. Tracked
+files keep the exact comparison. On a case-sensitive disk this can only add a
+refusal for a case-only clash.
+
+\code{git2r::status()} reports a wholly untracked or ignored folder as the folder.
+Such a folder is expanded to its files only when the target could touch one
+of them (it has that path as a file or a folder, or a parent of it as a file),
+so a large folder the target never touches (\verb{renv/library/}) costs nothing;
+the prefix tests are set lookups on parent folders, built once.
 }
 \keyword{internal}
