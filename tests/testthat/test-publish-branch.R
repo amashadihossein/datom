@@ -163,16 +163,17 @@ test_that("a repo recording another publish branch writes on it and refuses on m
 })
 
 test_that("advice naming a branch with a quote in it is valid R", {
-  # git accepts `a"b`, and so does .datom_is_branch_name(); the advice must
-  # quote it as R would, not wrap it in bare quotes.
-  fx <- local_interrupt_project(publish_branch = "a\"b")
-  pb_write(fx$conn, "dm")
+  # No valid branch name holds a quote any more (decision 34), so the quoting is
+  # a guard; it is tested on the two stops directly. The advice must quote the
+  # name as R would, not wrap it in bare quotes.
   want <- "datom_repo_switch(conn, \"a\\\"b\")"
-  pb_new_branch(fx)
-  err <- expect_error(pb_write(fx$conn, "dm", 5L, "b"), class = "datom_not_publish_branch")
+  err <- expect_error(.datom_stop_not_publish_branch("a\"b", "feature", NULL),
+                      class = "datom_not_publish_branch")
   expect_match(pb_msg(err), want, fixed = TRUE)
+  fx <- pb_project()
   pb_detach(fx)
-  err <- expect_error(pb_write(fx$conn, "dm", 5L, "b"), class = "datom_detached_head")
+  err <- expect_error(.datom_git_branch(fx$repo, switch_to = "a\"b"),
+                      class = "datom_detached_head")
   expect_match(pb_msg(err), want, fixed = TRUE)
   # The advice parses as R, and its branch argument is the name itself.
   expect_identical(parse(text = want)[[1]][[3]], "a\"b")

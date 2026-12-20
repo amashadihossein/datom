@@ -16,7 +16,8 @@ that writers must obey. Spec-driven workflow, a stop after every chunk.
 2026-12-14, one point at a time. Reviewed by Claude Code at `d8ecf83`, `7d9f30d` and `18f93ff`;
 decisions 20-28 from those reviews taken on 2026-12-17 (`reviews.md`). Nothing open.
 **Amended** on 2026-12-17 by decisions 29-32, from the two reviews of the design (`91b8a41`,
-`393b524`; owner), and on 2026-12-18 by decision 33, from the review of task 1 (owner).
+`393b524`; owner), on 2026-12-18 by decision 33, from the review of task 1 (owner), and on
+2026-12-19 by decision 34, from CI (owner).
 
 
 **Test baseline**: 7685 expectations, 0 failed, 0 skipped (`dev` at `1b2d89b`, recorded by the
@@ -503,6 +504,12 @@ From the review of task 1, at `8aa2f08` (owner, 2026-12-18 local; handoff
 Also settled in the same discussion: under #166, the repair, `datom_repo_set_data_store()`,
 `datom_repo_attach_governance()` and releases stay publish-branch only, so their refusal is
 permanent; only `datom_write()`, `datom_write_set()` and `datom_sync()` change.
+
+From the Windows CI leg of task 5's commit (owner, 2026-12-19):
+
+| # | Decision | Why |
+|---|---|---|
+| 34 | The branch-name rule (R1.2, used by init, the switch and the branch check) also refuses `"`, `<`, `>` and `|`, which git on Linux and macOS accepts. Windows' reserved device names (`CON`, `NUL`, ...) are not checked. | libgit2 on Windows refuses such a branch (init failed at its first commit for `a"b` on CI), because a branch is stored as a file and Windows forbids those characters in file names. A publish branch is shared by everyone on a project, so it must work on every machine. |
 
 ## Open with the owner
 

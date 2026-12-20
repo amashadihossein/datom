@@ -86,6 +86,8 @@ that git accepts as a branch name. It follows `git check-ref-format`'s rules for
 
 - not empty, not `HEAD`, not `@`;
 - no ASCII control character (U+0000-U+001F, U+007F), and none of space `~ ^ : ? * [ \`;
+- none of `" < > |` (decision 34: Windows forbids them in file names, and libgit2 there
+  refuses such a branch, though git elsewhere accepts them);
 - no `..`, no `@{`, no `//`;
 - no component (between `/`) that starts with `.` or ends with `.lock`;
 - does not start with `-` or `/`, does not end with `/` or `.`.

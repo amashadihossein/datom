@@ -21,7 +21,7 @@ wait for the owner's go-ahead.
 **Test baseline**: 7685 expectations, 0 failed, 0 skipped (`dev` at `1b2d89b`); re-measured on
 this branch at the start of task 1 (2026-12-18), the same.
 
-**Test count**: 8091 expectations, 0 failed, 0 skipped, after task 5.
+**Test count**: 8096 expectations, 0 failed, 0 skipped, after task 5 and its Windows follow-up.
 
 **Status**: task list drafted 2026-12-17; reviewed by Claude Code at `00ed147`, its points applied
 2026-12-18 (`reviews.md`); **approved by the owner on 2026-12-18.** Tasks 1-3 done 2026-12-18, tasks 4-5 on 2026-12-19;
@@ -301,6 +301,13 @@ A finding names its scenario.
       own check still refuses, but after a report, which the nothing-printed check catches); the
       floor not before the branch in each repo command (1, 1); floor and branch moved above the
       merge check in each (2, 2); each nit-2 quoting reverted (1, 1).
+    - **Follow-up on the Windows CI leg** (decision 34, owner 2026-12-19): the test making a
+      project whose publish branch is `a"b` failed there, because libgit2 on Windows refuses `"`
+      in a branch name. `.datom_is_branch_name()` now also refuses `" < > |`; the refusal message
+      names them. A quote can no longer reach the advice through a valid name, so the quoting
+      test calls the two stops directly; init's invalid-name test gains `a"b`; the name table
+      gains the four. Probe: the four characters removed from the rule, 2 red (the name table, the
+      init test), control green.
 
 - [ ] **6. `datom_repo_switch()`** (R14; decisions 11-17, 25, 29, 32, 33; design section 6)
   - New `R/repo-switch.R` (repo admin): the export and its steps in design 6.1's order; HEAD read

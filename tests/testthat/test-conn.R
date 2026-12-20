@@ -1630,7 +1630,7 @@ test_that("datom_init_repo refuses an invalid publish_branch before creating any
   root <- withr::local_tempdir()
   remote <- file.path(root, "remote.git")
   store <- folder_store(remote, root)
-  for (bad in list("bad..name", "", "a b", NULL, 1L, c("main", "dev"))) {
+  for (bad in list("bad..name", "", "a b", "a\"b", NULL, 1L, c("main", "dev"))) {
     expect_error(
       suppressMessages(datom_init_repo(file.path(root, "repo"), "proj", store,
                                        create_repo = TRUE, publish_branch = bad)),
