@@ -538,5 +538,7 @@ A finding names its scenario.
       `datom_repo_switch()`, notes, `project.yaml`'s key, the `notes` field); `dev/history.md`;
       Active Specs. Pathways and notes were done in task 9. No backlog entry: #166 (a branch's own
       store) and #164 (the feature that writes notes) are issues.
-    - **Blocked from this session, with the owner:** the comments on #143, #166 and
-      datom-py#10, and marking PR #167 ready.
+    - Comments posted 2026-12-19, once the owner allowed `gh` issue comments: #143 (the
+      detached-HEAD row done), #166 (the split point), datom-py#10 (the cases, the U+0000 step,
+      the surrogate note; pin the merge commit or `1f6a79a` or later). Marking PR #167 ready was
+      blocked; with the owner.
