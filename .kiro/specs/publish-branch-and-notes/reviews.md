@@ -216,3 +216,18 @@ check where task 5 will, that the counts add up (49 = 30 + 16 + 3; 33 = 30 + 3),
 records the branch before its commit, that `write_project_yaml()` recording only when `.git/HEAD`
 exists leaves nothing out, and that CI on `09b6719` was 11 of 11 green. It withdrew its own naming
 of `test-ref.R` and `test-conn.R`. No outcome to record.
+
+## Review of `6b640c5` and `5bd3f20` (task 4)
+
+**Reviewer**: Claude Code, handoff `claudecode_office/inbox-kiro/2026-12-19-review-publish-branch-task-4/`
+(2026-12-19). **Verdict: right; two nits.** It checked the order of the checks, that every
+write-check call sits before the pull so a refusal has not pulled, the command names in the
+headers, decision 33's stop, and that the old-repo advice ("install the release it was made
+with") holds: only `datom_write()`, `datom_write_set()` and `datom_repo_set_data_store()` raise
+the writer floor, and the branch check refuses all three in an old repo (the third from task 5).
+CI on `5bd3f20` 11 of 11 green; no new test skips; the local hang did not occur on CI.
+
+| # | Point | Outcome | Differs from the review |
+|---|---|---|---|
+| Nit 1 | The "Split in two" paragraph sat after `@param artifact`, so roxygen put it in that parameter (and `.datom_check_write_documents()` inherits it) | Owner: fixed in task 5's commit; the paragraph moved above the tags | No |
+| Nit 2 | git and `.datom_is_branch_name()` accept `a"b`, and both advice strings put the name in hand-placed quotes, giving `datom_repo_switch(conn, "a"b")` | Owner: fixed in task 5's commit with `encodeString(x, quote = "\"")` in both stops, and a test with `a"b` | No |

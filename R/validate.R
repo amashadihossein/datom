@@ -199,6 +199,14 @@ datom_validate <- function(conn, fix = FALSE) {
       "i" = "Use {.fn datom_get_conn} with a datom-initialized repo."
     ))
   }
+  # The repair writes storage, so only from the publish branch (#156). Checked
+  # here, before the read-only checks below, so a refusal comes before a report
+  # that seems to promise a repair; the repair's own path checks again.
+  # `datom_validate(conn)` without `fix` reports on any branch.
+  if (isTRUE(fix)) {
+    .datom_check_writer_floor(conn)
+    .datom_check_publish_branch(conn)
+  }
 
   # --- Repo-level file checks ---
   repo_file_checks <- .datom_validate_repo_files(conn)

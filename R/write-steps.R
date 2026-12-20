@@ -1221,16 +1221,16 @@
 #' so a collaborator's newer document can arrive in that pull; that route runs
 #' the sequence again afterwards. See `.datom_sync_metadata()`.
 #'
-#' @param conn A `datom_conn` object.
-#' @param artifact Names of the artifacts this write touches (one for a table or
-#'   set write; every table in the preview for [datom_sync()], whose one heal may
-#'   publish any of them), or `NULL` to check every artifact present in the
-#'   clone.
 #' **Split in two so a pull can skip the branch.** The manifest-conflict step of
 #' a pull ([.datom_resolve_manifest_conflict()]) runs the floor and
 #' [.datom_check_write_documents()] on the manifest it rebuilt, never the
 #' branch: `datom_pull()` works on any branch and in a repo that records none.
 #'
+#' @param conn A `datom_conn` object.
+#' @param artifact Names of the artifacts this write touches (one for a table or
+#'   set write; every table in the preview for [datom_sync()], whose one heal may
+#'   publish any of them), or `NULL` to check every artifact present in the
+#'   clone.
 #' @param call The frame a refusal reports as its caller. Each write command's
 #'   first call comes straight from its own frame, so the error names it.
 #' @return Invisibly `NULL`. Aborts on any refusal.

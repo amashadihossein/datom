@@ -111,7 +111,8 @@
 #' @param call The command refused.
 #' @keywords internal
 .datom_stop_not_publish_branch <- function(publish_branch, current_branch, call) {
-  advice <- paste0("datom_repo_switch(conn, \"", publish_branch, "\")")
+  # encodeString(), so a name holding a quote (git allows `a"b`) gives valid R.
+  advice <- paste0("datom_repo_switch(conn, ", encodeString(publish_branch, quote = "\""), ")")
   cli::cli_abort(
     c(
       "datom writes to storage only from this project's publish branch.",

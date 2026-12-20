@@ -403,6 +403,7 @@ test_that("datom_validate returns correct structure", {
 })
 
 test_that("datom_validate with fix = TRUE calls metadata sync on failure", {
+  local_on_publish_branch()  # a plain folder: no branch to check
   withr::with_tempdir({
     conn <- mock_datom_conn(list())
     conn$role <- "developer"
@@ -430,6 +431,7 @@ test_that("datom_validate with fix = TRUE calls metadata sync on failure", {
 })
 
 test_that("datom_validate with fix = TRUE names tables it cannot repair", {
+  local_on_publish_branch()  # a plain folder: no branch to check
   withr::with_tempdir({
     conn <- mock_datom_conn(list())
     conn$role <- "developer"
@@ -567,6 +569,7 @@ test_that("datom_validate handles multiple tables with mixed status", {
 })
 
 test_that("a stop inside the repair comes through datom_validate(fix = TRUE) unchanged", {
+  local_on_publish_branch()  # a plain folder: no branch to check
   # As it does from datom_write(conn): each stop names its own way out, and a
   # script should halt on it rather than read `fixed`.
   withr::with_tempdir({

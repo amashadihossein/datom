@@ -12,11 +12,7 @@
 \item{artifact}{Names of the artifacts this write touches (one for a table or
 set write; every table in the preview for \code{\link[=datom_sync]{datom_sync()}}, whose one heal may
 publish any of them), or \code{NULL} to check every artifact present in the
-clone.
-\strong{Split in two so a pull can skip the branch.} The manifest-conflict step of
-a pull (\code{\link[=.datom_resolve_manifest_conflict]{.datom_resolve_manifest_conflict()}}) runs the floor and
-\code{\link[=.datom_check_write_documents]{.datom_check_write_documents()}} on the manifest it rebuilt, never the
-branch: \code{datom_pull()} works on any branch and in a repo that records none.}
+clone.}
 }
 \value{
 Invisibly \code{NULL}. Aborts on any refusal.

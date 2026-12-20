@@ -162,6 +162,22 @@ test_that("a repo recording another publish branch writes on it and refuses on m
   expect_match(pb_msg(err), "datom_repo_switch(conn, \"release\")", fixed = TRUE)
 })
 
+test_that("advice naming a branch with a quote in it is valid R", {
+  # git accepts `a"b`, and so does .datom_is_branch_name(); the advice must
+  # quote it as R would, not wrap it in bare quotes.
+  fx <- local_interrupt_project(publish_branch = "a\"b")
+  pb_write(fx$conn, "dm")
+  want <- "datom_repo_switch(conn, \"a\\\"b\")"
+  pb_new_branch(fx)
+  err <- expect_error(pb_write(fx$conn, "dm", 5L, "b"), class = "datom_not_publish_branch")
+  expect_match(pb_msg(err), want, fixed = TRUE)
+  pb_detach(fx)
+  err <- expect_error(pb_write(fx$conn, "dm", 5L, "b"), class = "datom_detached_head")
+  expect_match(pb_msg(err), want, fixed = TRUE)
+  # The advice parses as R, and its branch argument is the name itself.
+  expect_identical(parse(text = want)[[1]][[3]], "a\"b")
+})
+
 # --- a repo with no usable publish branch (AC4, R5) --------------------------------
 
 test_that("every covered write refuses in a repo that records no publish branch, on any branch (AC4)", {
@@ -297,4 +313,168 @@ test_that("datom_pull() finishes a manifest-only conflict in a repo that records
   expect_false(fs::file_exists(file.path(s$b$repo, ".git", "MERGE_HEAD")))
   cfg <- yaml::read_yaml(file.path(s$b$repo, ".datom", "project.yaml"))
   expect_null(cfg$publish_branch)
+})
+
+# === task 5: the commands that call the branch check directly ======================
+
+pb_direct <- list(
+  datom_repo_set_data_store = list(
+    prepare = function(fx) {
+      fx$new_store <- suppressMessages(datom_store_local(file.path(fx$root, "new-store")))
+      fx
+    },
+    run = function(fx) datom_repo_set_data_store(fx$conn, fx$new_store)
+  ),
+  datom_repo_attach_governance = list(
+    prepare = function(fx) {
+      fx$gov_dir <- file.path(fx$root, "gov-storage")
+      dir.create(fx$gov_dir)
+      fx
+    },
+    run = function(fx) {
+      datom_repo_attach_governance(fx$conn, "https://github.com/acme/gov.git",
+                                   datom_store_local(fx$gov_dir, validate = FALSE))
+    }
+  ),
+  datom_validate = list(
+    run = function(fx) datom_validate(fx$conn, fix = TRUE)
+  )
+)
+
+# As pb_expect_refusal(), for the direct callers; also checks that nothing at
+# all was printed, so datom_validate(fix = TRUE) refuses before any report.
+pb_expect_direct_refusal <- function(cmd_name, set_state, class, header = TRUE) {
+  cmd <- pb_direct[[cmd_name]]
+  fx <- pb_project(env = parent.frame())
+  if (!is.null(cmd$prepare)) fx <- cmd$prepare(fx)
+  set_state(fx)
+  before <- pb_snapshot(fx)
+  said <- character()
+  err <- withCallingHandlers(
+    expect_error(cmd$run(fx), class = class, inherit = FALSE),
+    message = function(m) {
+      said <<- c(said, conditionMessage(m))
+      invokeRestart("muffleMessage")
+    }
+  )
+  expect_identical(pb_snapshot(fx), before, label = paste(cmd_name, class))
+  expect_length(said, 0L)
+  if (header) {
+    expect_identical(as.character(conditionCall(err)[[1]]), cmd_name,
+                     label = paste(cmd_name, "header"))
+  }
+  invisible(err)
+}
+
+test_that("the direct callers refuse on another branch, changing nothing and printing nothing (AC3)", {
+  for (nm in names(pb_direct)) {
+    err <- pb_expect_direct_refusal(nm, pb_new_branch, "datom_not_publish_branch")
+    expect_identical(err$current_branch, "feature")
+  }
+})
+
+test_that("the direct callers refuse in a repo that records no publish branch, on any branch (AC4)", {
+  for (nm in names(pb_direct)) {
+    for (branch in c("publish", "other")) {
+      pb_expect_direct_refusal(nm, function(fx) {
+        pb_record(fx, NULL)
+        if (branch == "other") pb_new_branch(fx)
+      }, "datom_no_publish_branch")
+    }
+  }
+})
+
+test_that("the direct callers stop on a detached HEAD and on a branch with no commits", {
+  for (nm in names(pb_direct)) {
+    pb_expect_direct_refusal(nm, pb_detach, "datom_detached_head")
+    # The two repo commands check for uncommitted files before the branch
+    # (decision 20); against a branch with no commits every tracked file looks
+    # uncommitted, so that check is the one that refuses. Nothing changes either
+    # way, which is all decision 33 asks of state made with git directly.
+    own <- nm == "datom_validate"
+    pb_expect_direct_refusal(nm, pb_unborn,
+                             if (own) "datom_branch_no_commits" else "datom_unfinished_work",
+                             header = own)
+  }
+})
+
+test_that("datom_validate() without fix still reports on another branch and in an old repo", {
+  fx <- pb_project()
+  pb_record(fx, NULL)
+  pb_new_branch(fx)
+  expect_no_error(suppressMessages(datom_validate(fx$conn)))
+})
+
+test_that("off the publish branch, the direct callers meet the writer floor first (AC20)", {
+  for (nm in names(pb_direct)) {
+    cmd <- pb_direct[[nm]]
+    fx <- pb_project()
+    if (!is.null(cmd$prepare)) fx <- cmd$prepare(fx)
+    pb_new_branch(fx)
+    write_writer_floor(fx$repo, "999.0.0")
+    git_commit_files(fx$repo, ".datom/project.yaml", "floor", push = FALSE)
+    expect_error(suppressMessages(cmd$run(fx)), class = "datom_writer_floor",
+                 inherit = FALSE, label = nm)
+  }
+})
+
+test_that("a conflicted project.yaml gets the merge message in the two repo commands (AC20)", {
+  # Two clones change project.yaml differently; the second's pull stops with
+  # the conflict, leaving the merge in progress. The merge check comes first, so
+  # the floor check never reads the conflict markers.
+  for (nm in c("datom_repo_set_data_store", "datom_repo_attach_governance")) {
+    cmd <- pb_direct[[nm]]
+    fx <- pb_project()
+    if (!is.null(cmd$prepare)) fx <- cmd$prepare(fx)
+    b <- local_second_clone(fx)
+    edit <- function(repo, text) {
+      path <- file.path(repo, ".datom", "project.yaml")
+      cfg <- yaml::read_yaml(path)
+      cfg$project_description <- text
+      yaml::write_yaml(cfg, path)
+    }
+    edit(fx$repo, "one")
+    git_commit_files(fx$repo, ".datom/project.yaml", "one")
+    edit(b$repo, "two")
+    git_commit_files(b$repo, ".datom/project.yaml", "two", push = FALSE)
+    expect_error(suppressMessages(datom_pull(b$conn)))
+    expect_true(fs::file_exists(file.path(b$repo, ".git", "MERGE_HEAD")))
+    fx_b <- fx
+    fx_b$conn <- b$conn
+    expect_error(suppressMessages(cmd$run(fx_b)), class = "datom_merge_conflict",
+                 inherit = FALSE, label = nm)
+  }
+})
+
+test_that("publish_branch survives a writer floor raise and datom_repo_set_data_store() (AC21)", {
+  fx <- pb_project()
+  write_writer_floor(fx$repo, "0.2.0")
+  git_commit_files(fx$repo, ".datom/project.yaml", "older floor")
+  pb_write(fx$conn, "dm", 5L, "b")
+  cfg <- yaml::read_yaml(file.path(fx$repo, ".datom", "project.yaml"))
+  expect_identical(cfg$min_writer_version, .datom_min_writer_version)
+  expect_identical(cfg$publish_branch, "main")
+  suppressMessages(pb_direct$datom_repo_set_data_store$run(
+    pb_direct$datom_repo_set_data_store$prepare(fx)
+  ))
+  cfg <- yaml::read_yaml(file.path(fx$repo, ".datom", "project.yaml"))
+  expect_identical(cfg$publish_branch, "main")
+})
+
+test_that("git-only commands and the storage tools work off the publish branch and in an old repo (AC5)", {
+  for (state in c("other", "old")) {
+    fx <- pb_project()
+    if (state == "old") pb_record(fx, NULL) else pb_new_branch(fx)
+    writeLines("x <- 1", file.path(fx$repo, "analysis.R"))
+    expect_no_error(suppressMessages(
+      datom_repo_commit(fx$conn, "my code", paths = "analysis.R", push = FALSE)
+    ))
+    expect_no_error(suppressMessages(datom_repo_push(fx$conn)))
+    to <- suppressMessages(datom_get_conn(
+      store = datom_store(data = datom_store_local(file.path(fx$root, "copy"))),
+      project_name = fx$conn$project_name
+    ))
+    expect_no_error(suppressMessages(datom_storage_copy(fx$conn, to)))
+    expect_no_error(suppressMessages(datom_storage_delete_prefix(to, "dm")))
+  }
 })

@@ -108,6 +108,12 @@ datom_repo_set_data_store <- function(conn, new_store, message = NULL) {
   # fail on the conflict markers with a parser error instead of the merge
   # message.
   .datom_check_before_commit(conn, ".datom/project.yaml")
+  # It writes storage, so only from the publish branch (#156). After the merge
+  # check above, so a conflicted project.yaml gets the merge message; the floor
+  # first, without a pull, so a repo needing a newer datom is told to upgrade;
+  # both before the gate below, which pulls.
+  .datom_check_writer_floor(conn)
+  .datom_check_publish_branch(conn)
 
   # The writer floor (R3.8): pull, then check, before anything changes. After
   # the checks above, which change nothing, and before the read below, so the
@@ -439,6 +445,11 @@ datom_repo_attach_governance <- function(conn, gov_repo_url, gov_store,
 
   # Before governance.json is written, so either stop changes nothing.
   .datom_check_before_commit(conn, ".datom/governance.json")
+  # It uploads governance.json to storage, so only from the publish branch
+  # (#156). After the merge check above; the floor first, without a pull; both
+  # before the gate below, which pulls.
+  .datom_check_writer_floor(conn)
+  .datom_check_publish_branch(conn)
 
   # The writer floor (R3.8): pull, then check, before anything changes. This
   # command never raises the floor: it writes no data (decision 19).

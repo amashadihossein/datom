@@ -448,8 +448,9 @@
   if (is.null(head_ref) && !git2r::is_detached(repo)) stop_no_commits()
 
   if (!git2r::is_branch(head_ref)) {
+    # encodeString(), so a name holding a quote (git allows `a"b`) gives valid R.
     target <- if (is.null(switch_to)) "<branch>" else switch_to
-    advice <- paste0("datom_repo_switch(conn, \"", target, "\")")
+    advice <- paste0("datom_repo_switch(conn, ", encodeString(target, quote = "\""), ")")
     cli::cli_abort(
       c(
         "HEAD is detached: datom works on a branch.",

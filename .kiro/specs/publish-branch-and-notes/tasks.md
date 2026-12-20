@@ -21,12 +21,12 @@ wait for the owner's go-ahead.
 **Test baseline**: 7685 expectations, 0 failed, 0 skipped (`dev` at `1b2d89b`); re-measured on
 this branch at the start of task 1 (2026-12-18), the same.
 
-**Test count**: 8004 expectations, 0 failed, 0 skipped, after task 4.
+**Test count**: 8091 expectations, 0 failed, 0 skipped, after task 5.
 
 **Status**: task list drafted 2026-12-17; reviewed by Claude Code at `00ed147`, its points applied
-2026-12-18 (`reviews.md`); **approved by the owner on 2026-12-18.** Tasks 1-3 done 2026-12-18, task 4 on 2026-12-19;
+2026-12-18 (`reviews.md`); **approved by the owner on 2026-12-18.** Tasks 1-3 done 2026-12-18, tasks 4-5 on 2026-12-19;
 decision 33 folded into tasks 4 and 6. Draft PR [#167](https://github.com/amashadihossein/datom/pull/167) into `dev`
-open from task 2 on. **Next task:** 5, after the owner's go-ahead.
+open from task 2 on. **Next:** the purity audit flagged after task 5, then task 6, after the owner's go-ahead.
 
 **Open with the owner:** none.
 
@@ -259,7 +259,7 @@ A finding names its scenario.
     - The first full run hung in a `test-read-write.R` test and was killed at 15 minutes; the file
       alone and two later full runs passed in about 4 minutes each. Not reproduced.
 
-- [ ] **5. The direct calls, and the key surviving rewrites** (R3.3, R3.4, R6.4; decisions 19, 20,
+- [x] **5. The direct calls, and the key surviving rewrites** (R3.3, R3.4, R6.4; decisions 19, 20,
   23; design section 3.5)
   - `datom_repo_set_data_store()` and `datom_repo_attach_governance()`: the merge and uncommitted
     check, then the floor without a pull, then the branch check, then the floor gate.
@@ -272,6 +272,35 @@ A finding names its scenario.
   - Probes: each direct call alone; the order in each repo command.
   - Acceptance: AC3, AC4 and AC5 complete across all six commands; AC20, AC21. **Then the purity
     audit (escalation flag).**
+  - **Done 2026-12-19.** 8004 -> 8091 expectations, 0 failed, 0 skipped.
+    - `datom_repo_set_data_store()` and `datom_repo_attach_governance()`: the existing merge and
+      uncommitted-files check, then `.datom_check_writer_floor()` (no pull), then
+      `.datom_check_publish_branch()`, then the floor gate as before. `datom_validate()` with
+      `fix = TRUE` runs the floor and the branch check before its read-only checks; without `fix`
+      it reports on any branch.
+    - The task 4 review's two nits, folded in here (owner): the "Split in two" paragraph moved
+      above the `@param` tags of `.datom_check_write_entry()`; both advice strings quote the
+      branch with `encodeString(x, quote = "\"")`, so `a"b` gives `datom_repo_switch(conn,
+      "a\"b")`. Test: a project whose publish branch is `a"b`, its advice parsed as R.
+    - The 3 `test-validate.R` plain-folder tests use `local_on_publish_branch()`.
+    - Tests (`test-publish-branch.R`): each of the three refuses on another branch, with no
+      `publish_branch` on either branch, and on a detached HEAD, with clone, refs, remote and
+      storage unchanged, its name in the header, and **nothing printed**, so
+      `datom_validate(fix = TRUE)` refuses before any report; the floor first off the publish
+      branch (AC20); a conflicted `project.yaml` gets `datom_merge_conflict` in the two repo
+      commands (AC20); the key survives a floor raise from 0.2.0 and a repoint (AC21);
+      `datom_repo_commit()`, `datom_repo_push()`, `datom_storage_copy()` and
+      `datom_storage_delete_prefix()` work on another branch and in an old repo (AC5).
+    - **One difference from the plan:** on a branch with no commits yet, the two repo commands
+      stop at the uncommitted-files check (every tracked file looks uncommitted against an empty
+      branch), with `datom_unfinished_work`, before reaching the branch check. Nothing changes,
+      which is all decision 33 asks of state made with git directly; `datom_validate(fix = TRUE)`
+      gets `datom_branch_no_commits`. The test pins both.
+    - Probes (`test-publish-branch.R`; failed + errored), all red, control green: the branch call
+      removed from each repo command (3, 3) and from `datom_validate(fix = TRUE)` (3: the repair's
+      own check still refuses, but after a report, which the nothing-printed check catches); the
+      floor not before the branch in each repo command (1, 1); floor and branch moved above the
+      merge check in each (2, 2); each nit-2 quoting reverted (1, 1).
 
 - [ ] **6. `datom_repo_switch()`** (R14; decisions 11-17, 25, 29, 32, 33; design section 6)
   - New `R/repo-switch.R` (repo admin): the export and its steps in design 6.1's order; HEAD read
