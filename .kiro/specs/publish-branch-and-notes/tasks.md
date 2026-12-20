@@ -21,12 +21,12 @@ wait for the owner's go-ahead.
 **Test baseline**: 7685 expectations, 0 failed, 0 skipped (`dev` at `1b2d89b`); re-measured on
 this branch at the start of task 1 (2026-12-18), the same.
 
-**Test count**: 9143 expectations, 0 failed, 0 skipped, after task 7.
+**Test count**: 9951 expectations, 0 failed, 0 skipped, after task 8.
 
 **Status**: task list drafted 2026-12-17; reviewed by Claude Code at `00ed147`, its points applied
-2026-12-18 (`reviews.md`); **approved by the owner on 2026-12-18.** Tasks 1-3 done 2026-12-18, tasks 4-5 on 2026-12-19, tasks 6-7 on 2026-12-20;
+2026-12-18 (`reviews.md`); **approved by the owner on 2026-12-18.** Tasks 1-3 done 2026-12-18, tasks 4-8 on 2026-12-19;
 decision 33 folded into tasks 4 and 6. Draft PR [#167](https://github.com/amashadihossein/datom/pull/167) into `dev`
-open from task 2 on. **Next task:** 8, after the owner's go-ahead.
+open from task 2 on. **Next task:** 9, after the owner's go-ahead.
 
 **Open with the owner:** none.
 
@@ -308,7 +308,7 @@ A finding names its scenario.
       test calls the two stops directly; init's invalid-name test gains `a"b`; the name table
       gains the four. Probe: the four characters removed from the rule, 2 red (the name table, the
       init test), control green.
-  - **Purity audit (escalation flag): done 2026-12-20** by Claude Code at the owner's request, at
+  - **Purity audit (escalation flag): done 2026-12-19** by Claude Code at the owner's request, at
     `f218029` (`reviews.md`; script in `research/purity-audit.R`). R3.4 and R3.5 hold in the code.
     One finding, decision 36: the two repo commands may finish a pull's manifest-only merge
     before refusing; recorded as an exception and pinned by a test in task 6's commit. Four
@@ -334,7 +334,7 @@ A finding names its scenario.
   - Probes: each refusal alone, the unborn-HEAD one included; each row of the files-at-risk rule;
     each direction of the prefix rule; the worktree check from each side.
   - Acceptance: AC17, AC18, AC19, AC23, AC24, AC25 (second half); P6; I7.
-  - **Done 2026-12-20.** 8096 -> 8200 expectations, 0 failed, 0 skipped.
+  - **Done 2026-12-19.** 8096 -> 8200 expectations, 0 failed, 0 skipped.
     - New `R/repo-switch.R` (repo admin): `datom_repo_switch()`, exported, with
       `.datom_switch_files_at_risk()` (one rule: the HEAD and target blobs differ at the path, or
       the target has it as a parent file or a folder), `.datom_tree_blobs()`,
@@ -383,7 +383,7 @@ A finding names its scenario.
   - Probes: each cleaning step; each cap; the array and object checks; the duplicate comparison;
     the call in `datom_read()`.
   - Acceptance: AC9, AC10, AC11, AC12; P5, P7; I5.
-  - **Done 2026-12-20.** 8200 -> 9143 expectations, 0 failed, 0 skipped (P7's generated values
+  - **Done 2026-12-19.** 8200 -> 9143 expectations, 0 failed, 0 skipped (P7's generated values
     are 800 of them).
     - New `R/version-notes.R` (documents): `.datom_version_note_lines()`,
       `.datom_clean_note_text()` (the `\u` pattern), `.datom_show_version_notes()`, the two caps
@@ -415,7 +415,7 @@ A finding names its scenario.
       applied to tracked files), each red. Recorded in `reviews.md`; the review's scripts in
       `research/task6-review/`.
 
-- [ ] **8. Shared reader cases for notes** (R11; decision 9; design section 7.3)
+- [x] **8. Shared reader cases for notes** (R11; decision 9; design section 7.3)
   - `dev/reader-cases/generate.R`: `notes-shown` and `notes-malformed`, as design 7.3 lists them,
     both edited cases. Generated once, with the datom of task 7 installed; never edited after.
   - `tests/testthat/helper-reader-cases.R` and `test-reader-cases.R`: compare the captured
@@ -423,6 +423,33 @@ A finding names its scenario.
   - The cases README: `expect.notes`, and a "Notes" section with the R and Python classes and
     the rule and steps written out.
   - Acceptance: AC13; I6. A comment on datom-py#10 names the commit to pin.
+  - **Done 2026-12-19.** 9143 -> 9951 expectations, 0 failed, 0 skipped (+800 from P7's added
+    loop, +2 the NUL test, +6 the two cases).
+    - Two new cases, `notes-shown` (dm, current version: nine notes on it, seven on the entry
+      before on the same data file, one on the oldest; ten shown, `  ... and 3 more`) and
+      `notes-malformed`. `rc_observe()` records the lines of a `datom_version_note` message as
+      `notes`, so `expect.notes` is compared with the rest of the result. The cases README gains
+      `expect.notes` and a "Notes" section with the rule and steps written out.
+    - Folded in from the review of task 7: **decision 38** (a text ends at its first U+0000; R9.3,
+      R9.5, R11.1, design 7.1 and 7.3, the README; no code step, a roxygen paragraph; a test
+      through `datom_read()` with the escape written into the stored history), and P7 now runs
+      `.datom_show_version_notes()`.
+    - **Not in the design:** `notes-malformed` reads a new table `nt` written for it (three
+      versions on one data file), because the two entry-level shapes and the note-level ones need
+      three entries a read gathers, and `dm` has two. P7's random histories never hold a shown
+      note (0 of 400), so the review's line alone would not reach the message; the loop also builds
+      a well-formed history from generated texts and shows it with a generated version (274 of 400
+      build a message, 220 of them with a version that is not text). The generator's zip step
+      failed silently on its first run (a relative path after `setwd()`), leaving `case.json`
+      without `storage.zip`; the path is now absolute and a failed zip stops and removes the case.
+    - Probes (failed plus errored, against each test file): control 0. `test-version-notes.R`: a
+      JSON reader turning U+0000 into U+0001 reddens the NUL test; the message builder failing on
+      a non-text version reddens P7 and the header test. `test-reader-cases.R`: the helper not
+      recording notes, removing duplicates before cutting, U+0000 turned into U+0001, an object
+      accepted as `notes`, a non-string `text` accepted, Unicode spaces trimmed, and 11 notes
+      shown each redden their case (`notes-shown` or `notes-malformed`). A first trim probe with
+      `trimws(x)` changed nothing (R's default does not trim a no-break space either) and was
+      re-run with `[\h\v]`.
 
 - [ ] **9. Documentation** (R13)
   - `NEWS.md`, the breaking change first (design section 9).

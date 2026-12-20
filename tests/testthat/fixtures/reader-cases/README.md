@@ -45,6 +45,42 @@ A successful table read expects `version` (the full recorded id), `data_sha` (wh
 
 A refusal expects `{"ok": false, "error": "<name>"}`, using a name from the table below.
 
+A successful read that shows notes also expects `notes`: the lines of the notes message, header first, as an array (see "Notes" below). A case without `notes` expects none to be shown.
+
+## Notes
+
+An entry of an artifact's `version_history.json` may carry `notes`: an array of objects, each with a `text` string. A later feature writes them, to say for example that rows were erased from a data file without changing its version id. A table read shows them (`read_table`, and `fetch_member`, which reads a member's table); reading a set (`read_set`) shows none. Cases: `notes-shown` and `notes-malformed`.
+
+**Which notes.** Every history entry whose `data_sha` is the data file read, in the order the entries appear in the file, and the notes within each entry in their order. A metadata-only change records a new entry on the same data file, so a read can gather notes from several entries.
+
+**Skipped, never an error or a warning:** `notes` that is not an array; a note that is not an object (a string, an array); a note whose `text` is missing or is not one string; a text that is empty after cleaning.
+
+**How each text is shown**, in this order:
+
+1. The text ends at its first U+0000. R strings cannot hold that character, and R's JSON reader ends the string there when it reads `\u0000`, so the rest is not shown. Python: `s.split("\x00", 1)[0]`.
+2. Every control character becomes a space: Unicode category `Cc` (newline, tab, ESC and U+0080-U+009F included) and the bidi controls U+202A-U+202E and U+2066-U+2069. R: `gsub("[\\p{Cc}\u202A-\u202E\u2066-\u2069]", " ", x, perl = TRUE)`. Python: `unicodedata.category(c) == "Cc"` and the same bidi list. There is no other ANSI step: what is left of an escape sequence (`[31m`) shows as text.
+3. Runs of U+0020 collapse to one, and both ends are trimmed of U+0020. Only U+0020: a no-break space or another Unicode space is kept. R: `gsub(" +", " ", x)`, `trimws(x, whitespace = " ")`. Python: `re.sub(" +", " ", s)`, `s.strip(" ")` (not `\s` or a bare `strip()`).
+4. A text now empty is skipped.
+5. A text longer than 500 code points is cut to its first 500, followed by ` ... [truncated]`. Code points: R `nchar(x, type = "chars")`, Python `len(s)`.
+6. Repeated lines are removed, keeping the first. Two notes repeat when their lines from step 5 are equal, the marker included: a text of exactly 500 code points and a longer one with the same first 500 both show.
+7. At most 10 are shown, counted after step 6; then a line `  ... and N more` gives how many were left out.
+
+**The message**, one per read:
+
+```
+Notes on dm, version 4e5101f4:
+  - Rows for 2 people erased on 2027-03-01 under request 123.
+  - <a text cut at 500 code points> ... [truncated]
+  ... and 3 more
+```
+
+The header names the table as the call passed it and the first 8 characters of the version read. Each note follows `  - `. `expect.notes` holds these lines without line breaks. The text is never used as a template: `{` and `}` print as themselves.
+
+| Reader | How the notes arrive |
+|---|---|
+| R | One message condition of class `datom_version_note`, with the note lines in its `notes` field. `suppressMessages()` silences it. |
+| Python | A warning; its class is chosen in [datom-py#10](https://github.com/amashadihossein/datom-py/issues/10). |
+
 ## Never edited once committed
 
 A committed case is never regenerated or edited. New behaviour gets a new case. This keeps every future version of both readers honest about every old store, and is the rule for every fixture here (`../README.md`).

@@ -1,0 +1,19 @@
+{
+  "description": "Read a table whose history carries `notes` values a reader must skip without an error or a warning: notes as a string, notes as an object, and notes that are a string, an array, an object without `text`, a number as `text`, and a `text` of only control characters. No notes are shown.",
+  "generated_with": "datom 0.3.0",
+  "call": {
+    "op": "read_table",
+    "name": "nt",
+    "version": null
+  },
+  "expect": {
+    "ok": true,
+    "version": "ac90b4003d26e124d02792a03f9e543cebde5515d20c5d0df8b4083901880578",
+    "data_sha": "ec33875f29fbf5a5b27fb8702c6010fb97f0fcf311a6502e2769a7178abe8035",
+    "nrow": 2,
+    "ncol": 1,
+    "colnames": ["i"],
+    "arrow_types": ["int32"]
+  },
+  "edited": "Added `notes` to the three entries of nt's version_history.json, all on one data file: an array of malformed notes on the current version, an object on the one before, a string on the oldest."
+}

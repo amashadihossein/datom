@@ -105,6 +105,20 @@ test_that("text with braces and escapes prints literally, every control characte
   expect_false(grepl("[\001-\037\177]", line, perl = TRUE))
 })
 
+test_that("a note ends at its first U+0000, as every reader shows it (decision 38)", {
+  # R strings cannot hold U+0000, so the escape is written into the stored JSON
+  # text itself, the way another tool could write it.
+  fx <- vn_project()
+  vn_set_notes(fx, stats::setNames(list(list(vn_note("Rows erased@NUL@ -- do not use v2"),
+                                             vn_note("@NUL@hidden"))), fx$v3))
+  path <- .datom_local_path(fx$conn, .datom_artifact_meta_key("dm", "version_history"))
+  text <- readLines(path, warn = FALSE)
+  writeLines(gsub("@NUL@", "\\u0000", text, fixed = TRUE), path)
+  expect_true(any(grepl("\\u0000", readLines(path, warn = FALSE), fixed = TRUE)))
+  # The first note shows up to the escape; the second is empty, so skipped.
+  expect_identical(vn_lines(vn_read(fx)$note)[-1], "  - Rows erased")
+})
+
 test_that("the note condition carries its lines and can be silenced (R9.1)", {
   fx <- vn_project()
   vn_set_notes(fx, stats::setNames(list(list(vn_note("a"), vn_note("b"))), fx$v3))
@@ -232,6 +246,13 @@ test_that("the notes code never errors, whatever the history holds (P7)", {
     h <- gen(4L)
     sha <- if (stats::runif(1) < 0.5) "d" else pick()
     expect_no_error(.datom_version_note_lines(h, sha))
+    # The random histories above almost never hold a note that is shown, so a
+    # well-formed one, with generated texts and a generated version, runs the
+    # code that builds the message (review of task 7, nit).
+    h <- list(list(data_sha = "d",
+                   notes = lapply(seq_len(sample(0:12, 1L)), function(j) list(text = pick()))))
+    expect_no_error(lines <- .datom_version_note_lines(h, "d"))
+    expect_no_error(suppressMessages(.datom_show_version_notes("dm", pick(), lines)))
     expect_no_error(.datom_clean_note_text(as.character(unlist(pick()))))
   }
 })

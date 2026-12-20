@@ -17,9 +17,9 @@ that writers must obey. Spec-driven workflow, a stop after every chunk.
 decisions 20-28 from those reviews taken on 2026-12-17 (`reviews.md`). Nothing open.
 **Amended** on 2026-12-17 by decisions 29-32, from the two reviews of the design (`91b8a41`,
 `393b524`; owner), on 2026-12-18 by decision 33, from the review of task 1 (owner), and on
-2026-12-19 by decision 34, from CI (owner), and on 2026-12-20 by decisions 35-36 and AC25's
-wording, from the review of task 5 and the purity audit, and by decision 37, from the review of
-task 6 (owner).
+2026-12-19 by decision 34, from CI, by decisions 35-36 and AC25's wording, from the review of
+task 5 and the purity audit, by decision 37, from the review of task 6, and by decision 38, from
+the review of task 7 (owner).
 
 
 **Test baseline**: 7685 expectations, 0 failed, 0 skipped (`dev` at `1b2d89b`, recorded by the
@@ -115,7 +115,7 @@ init's argument. After init, only the recorded name counts.
    `datom_repo_set_data_store()` and `datom_repo_attach_governance()` may stop earlier there, at
    their uncommitted-files check (`datom_unfinished_work`: against a branch with no commits every
    tracked file looks uncommitted), with nothing changed; its way out leads to the stop above
-   (amended 2026-12-20, review of task 5).
+   (amended 2026-12-19, review of task 5).
 
 ### R3. Where the check runs
 
@@ -240,7 +240,10 @@ init's argument. After init, only the recorded name counts.
    there are no notes.
 2. **The text is data, never a template.** It is never passed through cli or glue formatting, so
    `{` and `}` print as themselves.
-3. **Cleaning: one rule, the same in every reader** (decisions 6 and 21). Every control character
+3. **Cleaning: one rule, the same in every reader** (decisions 6, 21 and 38). First, a text ends at
+   its first U+0000 (decision 38): R strings cannot hold that character, and jsonlite ends the
+   string there when it reads an escaped `\u0000`, so the rest of the text is not shown. Python
+   does the same with `s.split("\x00", 1)[0]` before the rest of the rule. Then every control character
    becomes a space: Unicode category `Cc` (which includes newline, tab, ESC and the C1 range
    U+0080-U+009F), matched in R with `perl = TRUE`, and the bidi controls U+202A-U+202E and
    U+2066-U+2069. Then runs of spaces collapse to one and both ends are trimmed, where "space" means
@@ -267,7 +270,7 @@ init's argument. After init, only the recorded name counts.
    Each note is on its own line after `  - `, so a note cannot print a line that looks like datom's
    own output. The markers are plain ASCII: ` ... [truncated]` after a cut note, and
    `  ... and N more` after the tenth.
-5. **Steps, in this order** (decision 21): clean (R9.3); skip a text empty after cleaning; cut each
+5. **Steps, in this order** (decisions 21, 38): end each text at its first U+0000, then clean (R9.3); skip a text empty after cleaning; cut each
    to 500 code points (R `nchar(type = "chars")`, Python `len()`); remove duplicates, keeping the
    first; show at most 10. Duplicates are removed after cutting, so two notes that would print the
    same show once; the 10 counts notes left after duplicates are removed. Two notes are duplicates
@@ -297,7 +300,7 @@ init's argument. After init, only the recorded name counts.
      `{`, `}`, an ANSI colour code, a terminal hyperlink, U+009B, a bidi control, a newline and a
      tab, a no-break space at one end of a note, plus enough to exercise both caps, duplicates
      that differ only after character 500, and a note of exactly 500 code points beside a longer
-     one with the same first 500;
+     one with the same first 500, and a note with an escaped U+0000 inside it (decision 38);
    - one with malformed `notes` values that the read skips.
 2. Both are "edited" cases: written by datom, then `notes` added to `version_history.json`, with the
    edit recorded in `case.json`.
@@ -510,7 +513,7 @@ From the review of task 1, at `8aa2f08` (owner, 2026-12-18 local; handoff
 
 | # | Decision | Why |
 |---|---|---|
-| 33 | **A general principle: state made by using git directly is not supported. datom refuses cleanly, before changing anything, so nothing is lost, and it does not offer a way out.** This case: a branch with no commits yet (an unborn HEAD, from `git checkout --orphan` or editing HEAD by hand; no datom command makes it). Every command that reads the branch stops saying the current branch has no commits yet, not "detached", with no `datom_detached_head` class and no advice to switch (R2.6; the two repo commands may stop earlier, at their uncommitted-files check, with nothing changed, amended 2026-12-20); `datom_repo_switch()` refuses from it at once (R14.6, AC25). | Owner: "users shouldn't be directly working with git. Of course if someone does I don't want that to corrupt a project irreversibly, but don't want to support folks using git directly." Recorded once so later cases of the same kind need no decision each. Supporting this one would need an empty HEAD tree in the switch's check and a no-commit path for `create = TRUE`, for a state git itself handles. |
+| 33 | **A general principle: state made by using git directly is not supported. datom refuses cleanly, before changing anything, so nothing is lost, and it does not offer a way out.** This case: a branch with no commits yet (an unborn HEAD, from `git checkout --orphan` or editing HEAD by hand; no datom command makes it). Every command that reads the branch stops saying the current branch has no commits yet, not "detached", with no `datom_detached_head` class and no advice to switch (R2.6; the two repo commands may stop earlier, at their uncommitted-files check, with nothing changed, amended 2026-12-19); `datom_repo_switch()` refuses from it at once (R14.6, AC25). | Owner: "users shouldn't be directly working with git. Of course if someone does I don't want that to corrupt a project irreversibly, but don't want to support folks using git directly." Recorded once so later cases of the same kind need no decision each. Supporting this one would need an empty HEAD tree in the switch's check and a no-commit path for `create = TRUE`, for a state git itself handles. |
 
 Also settled in the same discussion: under #166, the repair, `datom_repo_set_data_store()`,
 `datom_repo_attach_governance()` and releases stay publish-branch only, so their refusal is
@@ -522,18 +525,24 @@ From the Windows CI leg of task 5's commit (owner, 2026-12-19):
 |---|---|---|
 | 34 | The branch-name rule (R1.2, used by init, the switch and the branch check) also refuses `"`, `<`, `>` and `|`, which git on Linux and macOS accepts. Windows' reserved device names (`CON`, `NUL`, ...) are not checked. | libgit2 on Windows refuses such a branch (init failed at its first commit for `a"b` on CI), because a branch is stored as a file and Windows forbids those characters in file names. A publish branch is shared by everyone on a project, so it must work on every machine. |
 
-From the review of task 5 and the purity audit after it (owner, 2026-12-20; `reviews.md`):
+From the review of task 5 and the purity audit after it (owner, 2026-12-19; `reviews.md`):
 
 | # | Decision | Why |
 |---|---|---|
 | 35 | The branch-name rule also refuses a `/`-separated part that ends in `.`, such as `v1./x` (git refuses only a trailing `.` on the whole name). | Same reason as decision 34: a publish branch must work on every machine, and Windows strips trailing dots from file and folder names, so such a branch may not round-trip there. |
 | 36 | The two repo commands may finish a pull's manifest-only merge before refusing (R4.1's exception, P1): a local commit, no push, nothing in storage. Recorded and pinned by a test; no code change. | It is the commit `datom_pull()` makes on any branch, local only. Making the refusal fully pure would mean splitting the merge check and reopening decision 20's order, for a case that only completes a pull. |
 
-From the review of task 6 (owner, 2026-12-20; `reviews.md`):
+From the review of task 6 (owner, 2026-12-19; `reviews.md`):
 
 | # | Decision | Why |
 |---|---|---|
 | 37 | For untracked and ignored files, the switch's check also compares paths ignoring case: such a file is at risk when its lowercased path, or the prefix rules on lowercased paths, hit a target path; the folder pruning uses the same. Tracked files keep the exact comparison (R14.3). | macOS and Windows disks ignore case by default, so a target's `input_files/mine.csv` would land on the user's ignored `input_files/Mine.csv`, which libgit2 overwrites silently. On a case-sensitive disk it can only add a refusal for a case-only clash. |
+
+From the review of task 7 (owner, 2026-12-19; `reviews.md`):
+
+| # | Decision | Why |
+|---|---|---|
+| 38 | A note's text ends at its first U+0000; the shared case `notes-shown` holds one such note, and an R test through `datom_read()` pins it (R9.3, R9.5, R11.1). | R cannot hold the character, and jsonlite ends the string at an escaped `\u0000`; Python keeps it, and the rule as first written made it a space, so the two readers printed different lines. Only Python can follow the other. A test through the read catches a later jsonlite that keeps or replaces the character. Rejected: leaving NUL outside the rule, which would let the readers differ on one control character. |
 
 ## Open with the owner
 

@@ -22,6 +22,12 @@ U+009B are gone nothing can act on the terminal, and what is left of an
 escape sequence shows as text.
 }
 \details{
+Before all that, a text ends at its first U+0000 (decision 38). There is no
+code step for it: an R string cannot hold the character, and jsonlite ends
+the string when it reads an escaped \verb{\\u0000}. Other readers cut there
+themselves. A test reads a stored history holding the escape, so a jsonlite
+that kept or replaced the character would fail it.
+
 The bidi range is written with R's \verb{\\u} escapes, never PCRE's \verb{\\x\{...\}}: when
 the pattern and the text are both plain ASCII, R compiles the pattern byte by
 byte and \verb{\\x\{202A\}} above 255 fails to compile (review of the design at

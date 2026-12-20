@@ -287,3 +287,18 @@ Scripts copied to `research/task6-review/`.
 | 1 | The files-at-risk check is files x tracked paths, slow with a large ignored folder (`renv/library/`) | Owner: the drop-in, same rule, folders pruned, set lookups; existing tests unchanged; a probe disabling the pruning reddens the four tests with an ignored folder the target touches (in task 7's commit) | No |
 | 2 | Optional: case-insensitive disks, an ignored `input_files/Mine.csv` against a target `input_files/mine.csv` | Owner: **decision 37**, compare untracked and ignored paths ignoring case, the pruning too; tracked exactly. Two tests (a file, and a folder) refuse on any disk. Probes: case rule off for files, off in the pruning, and applied to tracked files, each red | No. Found writing the folder test: on macOS, when a folder of that name already exists, git records a new file under the existing folder's case, so the first fixture held `input_files/a.csv` and could not fail; the test now uses a folder no fixture creates and asserts the recorded case |
 | Looked at | A rebase or cherry-pick in progress is not refused by the switch | Nothing is lost (`git rebase --abort` still restores); state made with git directly (decision 33); no action | No |
+## Review of `3481304` (task 7)
+**Reviewer**: Claude Code, handoff `claudecode_office/inbox-kiro/2026-12-20-review-publish-branch-task-7/`
+(2026-12-20). **Verdict: right.** It checked the notes code against R8-R9 step by step, that the
+notes call sits once in `datom_read()` before the only call of `.datom_read_parquet()` (so set
+members are covered through the member link), edge inputs in a UTF-8 and a C locale, a history
+with invalid UTF-8 bytes (refused at the metadata parse, as for every field), the switch's
+drop-in plus decision 37 (0 mismatches in 300 cases; 24.7 s to 0.1 s), and CI 11 of 11 green on
+`3481304`.
+**Re-run here**: `probe-nul.R` (jsonlite 2.0.0 here, 1.8.8 in the review; both read
+`"Rows erased"`), `probe-nul.py` (Python keeps the whole text), and `probe-notes-edges.R` against
+`R/version-notes.R` (output matches the review). Scripts copied to `research/task7-review/`.
+| # | Point | Outcome | Differs from the review |
+|---|---|---|---|
+| 1 | A note holding an escaped U+0000 reads differently: R (jsonlite) ends the string there, Python keeps it and the rule as written makes it a space | Owner: **decision 38**, option (a), pin it. R9.3 and R9.5 gain a first step, "a text ends at its first U+0000" (Python: `s.split("\x00", 1)[0]`); no code step in R, which cannot hold the character; a test through `datom_read()` writes the escape into the stored history; `notes-shown` holds one such note (in task 8's commit) | No |
+| Nit | P7's loop did not call `.datom_show_version_notes()` | Fixed in task 8's commit: the loop builds the message for each generated history, with the generated value as the version | No |

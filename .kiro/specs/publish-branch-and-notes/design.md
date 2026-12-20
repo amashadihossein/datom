@@ -450,7 +450,10 @@ nothing. Each test checks its class with `inherit = FALSE`.
      is a JSON object (`is.list(note) && !is.null(names(note))`) whose `text` is a single non-`NA`
      string; anything else skipped (R8.4). Python's `isinstance(x, list)` / `isinstance(note,
      dict)` make the same split;
-  3. clean each text (7.2); drop empties;
+  3. clean each text (7.2); drop empties. A text already ends at its first U+0000 (decision 38):
+     an R string cannot hold the character, and jsonlite ends the string at an escaped `\u0000`, so
+     there is no code step for it in R; a test through `datom_read()` with the escape in the stored
+     history is what holds it;
   4. cut to 500 code points: `if (nchar(x, type = "chars") > 500L) paste0(substr(x, 1L, 500L), " ... [truncated]")`;
   5. `unique()` on the printed lines, first kept;
   6. keep the first 10; if more, a last line `"  ... and N more"`.
@@ -507,7 +510,9 @@ Two `make_case()` calls in `dev/reader-cases/generate.R`, both edited cases:
   with `{`, `}`, an ANSI colour code, an OSC 8 hyperlink, U+009B, U+202E, a newline, a tab and a
   leading no-break space; a 600-code-point text; a text of exactly 500 code points beside a
   longer one with the same first 500; at least one note that is plain ASCII from start to end
-  (review of `91b8a41`, point 1); enough notes to pass 10.
+  (review of `91b8a41`, point 1); enough notes to pass 10; a note with `\u0000` inside it, which
+  shows only up to that point (decision 38). R cannot hold the character, so the edit writes the
+  escape into the JSON text of the stored history after writing the rest.
 - `notes-malformed`: `notes` as a string; as an object holding a note-shaped value, exactly
   `{"k": {"text": "a"}}` (review of `91b8a41`, point 2); a note written as an array (`["a"]`); a
   note without `text`; a `text` that is a number; a `text` of only control characters. Expect no
