@@ -24,7 +24,7 @@ take a branch name agree on which names are valid.
 Refused: anything but one non-empty string; \code{HEAD} and \code{@}; an ASCII control
 character, a space or any of \verb{~ ^ : ? * [ \\}; any of \verb{" < > |}; \code{..}, \verb{@\{} or
 \verb{//}; a leading \code{-} or \code{/}; a trailing \code{/} or \code{.}; a \code{/}-separated part that
-starts with \code{.} or ends with \code{.lock}. git itself accepts \code{@} (it expands it
+starts with \code{.}, or ends with \code{.lock} or \code{.}. git itself accepts \code{@} (it expands it
 to the current branch) and libgit2 accepts \verb{a//b} (it collapses the slashes);
 refusing both is stricter than either, which is safe, since neither is a name
 anyone means.
@@ -35,5 +35,9 @@ and libgit2 on Windows refuses such a branch (found on CI: init failed at its
 first commit for \verb{a"b}). A publish branch is shared by everyone on a project,
 so it must work on every machine (owner, 2026-12-19, decision 34). Windows'
 reserved device names (\code{CON}, \code{NUL}, ...) are not checked.
+
+\strong{A part ending in \code{.} (\code{v1./x}) is refused} although git refuses only a
+trailing \code{.} on the whole name: Windows strips trailing dots from file and
+folder names, so such a branch may not round-trip there (decision 35).
 }
 \keyword{internal}

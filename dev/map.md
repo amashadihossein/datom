@@ -7,7 +7,7 @@ datom's code is a stack of blocks. A function may call its own block and the blo
 never one above: `tests/testthat/test-layering.R` fails otherwise. So each block can be read
 knowing only what the blocks below it do.
 
-459 functions in 42 files; 1007 calls between datom functions, 499 of them between blocks;
+465 functions in 43 files; 1023 calls between datom functions, 509 of them between blocks;
 0 block pairs call the wrong way.
 
 ## The blocks
@@ -50,8 +50,8 @@ flowchart TD
 
 Creating, cloning, moving and deleting a project, and committing or pushing the user's own files in it.
 
-- **Files** (12 functions): `R/repo.R`
-- **Exported**: `datom_clone()`, `datom_init_repo()`, `datom_repo_attach_governance()`, `datom_repo_commit()`, `datom_repo_delete()`, `datom_repo_push()`, `datom_repo_set_data_store()`
+- **Files** (17 functions): `R/repo.R`, `R/repo-switch.R`
+- **Exported**: `datom_clone()`, `datom_init_repo()`, `datom_repo_attach_governance()`, `datom_repo_commit()`, `datom_repo_delete()`, `datom_repo_push()`, `datom_repo_set_data_store()`, `datom_repo_switch()`
 - **Uses**: foundation, storage, git, documents, governance, write protocol, connection
 - **Used by**: no other block
 - **Notes**: `dev/notes/repo-admin.md`
@@ -150,7 +150,7 @@ datom's own files and what they mean: version ids, metadata.json, version histor
 
 The plain git steps datom needs (commit, fetch, branch, identity, remote address), with no idea what a datom write is.
 
-- **Files** (27 functions): `R/utils-git.R`
+- **Files** (28 functions): `R/utils-git.R`
 - **Exported**: none
 - **Uses**: foundation
 - **Used by**: documents, governance, write protocol, connection, sets, sync, inspect, repo admin
@@ -178,22 +178,27 @@ Small rules everything else relies on: checking names and inputs, building stora
 
 ## Every function, by block
 
-<details><summary>12 repo admin: 12 functions</summary>
+<details><summary>12 repo admin: 17 functions</summary>
 
 | Function | File | Calls (another block's in brackets) |
 |---|---|---|
+| `.datom_branches_in_other_worktrees` | `repo-switch.R` |  |
 | `.datom_check_git_remote` | `repo.R` |  |
 | `.datom_check_git_verb_conn` | `repo.R` |  |
 | `.datom_check_init_folder_free` | `repo.R` | .datom_init_connect_cmd |
 | `.datom_init_connect_cmd` | `repo.R` |  |
 | `.datom_render_readme` | `repo.R` | .datom_git_address_kind [foundation], .datom_store_constructor_snippet [storage] |
+| `.datom_stop_switch_would_overwrite` | `repo-switch.R` |  |
+| `.datom_switch_files_at_risk` | `repo-switch.R` | .datom_tree_blobs |
+| `.datom_tree_blobs` | `repo-switch.R` |  |
 | `datom_clone` | `repo.R` | .datom_check_git2r [git], .datom_folder_remote_path [git], .datom_git_address_kind [foundation], .datom_git_credentials [git], .datom_git_ensure_local_config [git], .datom_gov_clone_exists [governance], .datom_gov_clone_init [governance], .datom_resolve_or_default_gov_path [storage], datom_get_conn [connection], is_datom_store [storage] |
 | `datom_init_repo` | `repo.R` | .datom_build_init_conn [connection], .datom_check_branch_name [foundation], .datom_check_git2r [git], .datom_check_init_folder_free, .datom_check_namespace_free [documents], .datom_create_github_repo [storage], .datom_git_address_kind [foundation], .datom_git_commit [git], .datom_git_ensure_local_config [git], .datom_git_push [write protocol], .datom_init_connect_cmd, .datom_init_folder_remote [git], .datom_is_text_scalar [foundation], .datom_location_record [governance], .datom_manifest_skeleton [documents], .datom_pass_credentials [storage], .datom_point_bare_head [git], .datom_render_readme, .datom_storage_write_json [storage], .datom_store_backend [storage], .datom_store_region [storage], .datom_store_root [storage], .datom_undo_folder_remote [git], .datom_validate_name [foundation], is_datom_store [storage] |
-| `datom_repo_attach_governance` | `repo.R` | .datom_check_before_commit [write protocol], .datom_check_git2r [git], .datom_create_governance_json [governance], .datom_git_commit [git], .datom_pass_credentials [storage], .datom_push_naming_unpublished [write protocol], .datom_storage_write_governance_json [governance], .datom_write_governance_json_local [governance], .datom_writer_floor_gate [write protocol], .is_datom_store_component [storage] |
+| `datom_repo_attach_governance` | `repo.R` | .datom_check_before_commit [write protocol], .datom_check_git2r [git], .datom_check_publish_branch [write protocol], .datom_check_writer_floor [documents], .datom_create_governance_json [governance], .datom_git_commit [git], .datom_pass_credentials [storage], .datom_push_naming_unpublished [write protocol], .datom_storage_write_governance_json [governance], .datom_write_governance_json_local [governance], .datom_writer_floor_gate [write protocol], .is_datom_store_component [storage] |
 | `datom_repo_commit` | `repo.R` | .datom_check_before_commit [write protocol], .datom_check_git_remote, .datom_check_git_verb_conn, .datom_check_git2r [git], .datom_git_ahead [git], .datom_git_branch [git], .datom_git_commit [git], .datom_push_naming_unpublished [write protocol], .datom_writer_floor_gate [write protocol] |
 | `datom_repo_delete` | `repo.R` | .datom_delete_github_repo [storage] |
 | `datom_repo_push` | `repo.R` | .datom_check_git_remote, .datom_check_git_verb_conn, .datom_check_git2r [git], .datom_git_ahead [git], .datom_git_branch [git], .datom_push_naming_unpublished [write protocol], .datom_writer_floor_gate [write protocol] |
-| `datom_repo_set_data_store` | `repo.R` | .datom_check_before_commit [write protocol], .datom_check_git2r [git], .datom_check_project_schema [foundation], .datom_floor_raised [documents], .datom_git_commit [git], .datom_location_record [governance], .datom_push_naming_unpublished [write protocol], .datom_writer_floor_gate [write protocol], .is_datom_store_component [storage] |
+| `datom_repo_set_data_store` | `repo.R` | .datom_check_before_commit [write protocol], .datom_check_git2r [git], .datom_check_project_schema [foundation], .datom_check_publish_branch [write protocol], .datom_check_writer_floor [documents], .datom_floor_raised [documents], .datom_git_commit [git], .datom_location_record [governance], .datom_push_naming_unpublished [write protocol], .datom_writer_floor_gate [write protocol], .is_datom_store_component [storage] |
+| `datom_repo_switch` | `repo-switch.R` | .datom_branches_in_other_worktrees, .datom_check_branch_name [foundation], .datom_check_git_verb_conn, .datom_check_git2r [git], .datom_git_has_no_refs [git], .datom_stop_branch_no_commits [git], .datom_stop_switch_would_overwrite, .datom_switch_files_at_risk |
 
 </details>
 
@@ -220,7 +225,7 @@ Small rules everything else relies on: checking names and inputs, building stora
 | `datom_repository_check` | `validate.R` |  |
 | `datom_status` | `query.R` | .datom_artifacts_of_kind [documents], .datom_backend_label [storage], .datom_read_manifest [documents], .datom_status_git, .datom_status_input_files |
 | `datom_summary` | `summary.R` | .datom_artifacts_of_kind [documents], .datom_read_manifest [documents], .datom_summary_remote_url |
-| `datom_validate` | `validate.R` | .datom_sync_data_metadata [write protocol], .datom_validate_mismatched, .datom_validate_project_name, .datom_validate_repo_files, .datom_validate_tables, .datom_validate_unfixable_tables |
+| `datom_validate` | `validate.R` | .datom_check_publish_branch [write protocol], .datom_check_writer_floor [documents], .datom_sync_data_metadata [write protocol], .datom_validate_mismatched, .datom_validate_project_name, .datom_validate_repo_files, .datom_validate_tables, .datom_validate_unfixable_tables |
 | `is_valid_datom_repo` | `validate.R` | datom_repository_check |
 | `print.datom_summary` | `summary.R` | .datom_backend_label [storage] |
 
@@ -557,7 +562,7 @@ Small rules everything else relies on: checking names and inputs, building stora
 
 </details>
 
-<details><summary>2 git: 27 functions</summary>
+<details><summary>2 git: 28 functions</summary>
 
 | Function | File | Calls (another block's in brackets) |
 |---|---|---|
@@ -570,7 +575,7 @@ Small rules everything else relies on: checking names and inputs, building stora
 | `.datom_folder_writable` | `utils-git.R` |  |
 | `.datom_git_ahead` | `utils-git.R` |  |
 | `.datom_git_author` | `utils-git.R` | .datom_check_git2r, .datom_git_signature |
-| `.datom_git_branch` | `utils-git.R` | .datom_check_git2r, .datom_git_has_no_refs |
+| `.datom_git_branch` | `utils-git.R` | .datom_check_git2r, .datom_git_has_no_refs, .datom_stop_branch_no_commits |
 | `.datom_git_commit` | `utils-git.R` | .datom_check_git2r, .datom_git_signature |
 | `.datom_git_contains` | `utils-git.R` |  |
 | `.datom_git_credentials` | `utils-git.R` |  |
@@ -585,6 +590,7 @@ Small rules everything else relies on: checking names and inputs, building stora
 | `.datom_init_folder_remote` | `utils-git.R` | .datom_folder_remote_path, .datom_folder_remote_state, .datom_folder_writable |
 | `.datom_notify_identity_fallback` | `utils-git.R` |  |
 | `.datom_point_bare_head` | `utils-git.R` |  |
+| `.datom_stop_branch_no_commits` | `utils-git.R` |  |
 | `.datom_stop_fetch_failed` | `utils-git.R` |  |
 | `.datom_stop_push_rejected` | `utils-git.R` |  |
 | `.datom_undo_folder_remote` | `utils-git.R` | .datom_folder_remote_state |

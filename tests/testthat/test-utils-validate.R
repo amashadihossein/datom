@@ -635,7 +635,10 @@ test_that(".datom_is_branch_name() follows git's branch-name rules (P4)", {
                # Refused although git on Linux and macOS accepts them: Windows
                # forbids them in file names, and libgit2 there refuses such a
                # branch (decision 34).
-               "a\"b", "a<b", "a>b", "a|b")
+               "a\"b", "a<b", "a>b", "a|b",
+               # A part ending in "." (decision 35): git refuses it only at the
+               # end of the whole name; Windows strips trailing dots.
+               "v1./x", "a./b./c")
   for (x in accepted) expect_true(.datom_is_branch_name(x), info = x)
   for (x in refused) expect_false(.datom_is_branch_name(x), info = encodeString(x))
 })

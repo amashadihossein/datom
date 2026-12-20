@@ -173,7 +173,7 @@
 #' Refused: anything but one non-empty string; `HEAD` and `@`; an ASCII control
 #' character, a space or any of `~ ^ : ? * [ \`; any of `" < > |`; `..`, `@{` or
 #' `//`; a leading `-` or `/`; a trailing `/` or `.`; a `/`-separated part that
-#' starts with `.` or ends with `.lock`. git itself accepts `@` (it expands it
+#' starts with `.`, or ends with `.lock` or `.`. git itself accepts `@` (it expands it
 #' to the current branch) and libgit2 accepts `a//b` (it collapses the slashes);
 #' refusing both is stricter than either, which is safe, since neither is a name
 #' anyone means.
@@ -184,6 +184,10 @@
 #' first commit for `a"b`). A publish branch is shared by everyone on a project,
 #' so it must work on every machine (owner, 2026-12-19, decision 34). Windows'
 #' reserved device names (`CON`, `NUL`, ...) are not checked.
+#'
+#' **A part ending in `.` (`v1./x`) is refused** although git refuses only a
+#' trailing `.` on the whole name: Windows strips trailing dots from file and
+#' folder names, so such a branch may not round-trip there (decision 35).
 #'
 #' @param x Value to check.
 #' @return `TRUE` or `FALSE`, never an error.
@@ -200,7 +204,7 @@
     return(FALSE)
   }
   parts <- strsplit(x, "/", fixed = TRUE)[[1L]]
-  !any(startsWith(parts, ".") | endsWith(parts, ".lock"))
+  !any(startsWith(parts, ".") | endsWith(parts, ".lock") | endsWith(parts, "."))
 }
 
 #' Stop Unless a Value Is a Valid Branch Name
@@ -222,7 +226,7 @@
       "{.arg {arg}} must be a valid git branch name.",
       "x" = "Got: {got}.",
       "i" = "For example {.val main}. A name has no spaces, no {.val ..}, and none of \\
-             {.code ~ ^ : ? * [ \\ \" < > |}, and does not start with {.val -} or end with {.val /}."
+             {.code ~ ^ : ? * [ \\ \" < > |}, and does not start with {.val -}, end with {.val /}, or have a part ending in {.val .}."
     ),
     class = "datom_invalid_branch_name"
   )

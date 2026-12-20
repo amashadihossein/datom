@@ -231,3 +231,40 @@ CI on `5bd3f20` 11 of 11 green; no new test skips; the local hang did not occur 
 |---|---|---|---|
 | Nit 1 | The "Split in two" paragraph sat after `@param artifact`, so roxygen put it in that parameter (and `.datom_check_write_documents()` inherits it) | Owner: fixed in task 5's commit; the paragraph moved above the tags | No |
 | Nit 2 | git and `.datom_is_branch_name()` accept `a"b`, and both advice strings put the name in hand-placed quotes, giving `datom_repo_switch(conn, "a"b")` | Owner: fixed in task 5's commit with `encodeString(x, quote = "\"")` in both stops, and a test with `a"b` | No |
+
+## Review of `bdbafc4` and `f218029` (task 5, and decision 34)
+
+**Reviewer**: Claude Code, handoff `claudecode_office/inbox-kiro/2026-12-20-review-publish-branch-task-5/`
+(2026-12-20). **Verdict: both right.** It checked the order in the two repo commands against
+design 3.5, the nothing-printed check in `datom_validate(fix = TRUE)`, AC21, both task 4 nits,
+and decision 34 (CI 11 of 11 green on `f218029`). It noted its own task 4 nit 2 had assumed `a"b`
+works everywhere.
+
+| # | Point | Outcome | Differs from the review |
+|---|---|---|---|
+| 1 | AC25 and decision 33 / R2.6 still claimed the no-commits stop for every covered command, though the two repo commands stop first at their uncommitted-files check | Owner: amend. AC25, R2.6 and decision 33's text now say the two repo commands may stop earlier there, with nothing changed (in task 6's commit) | No |
+| 2 | Optional: a name part ending in `.` (`v1./x`), which git accepts and Windows may not round-trip | Owner: **decision 35**, refuse it, without first probing Windows; name table and refusal message updated (in task 6's commit) | No (the review's preferred option) |
+
+## Purity audit after task 5, at `f218029` (escalation flag)
+
+**Auditor**: Claude Code, at the owner's request, handoff
+`claudecode_office/inbox-kiro/2026-12-20-purity-audit-after-task-5/` (2026-12-20). Method: a static
+call graph from `R/` and `NAMESPACE` (`purity-audit.R`, copied to `research/purity-audit.R`),
+listing each export that can reach a storage write, whether it can reach
+`.datom_check_publish_branch()`, and the order of statements in each that can; every flagged body
+read by hand; no calls by string (`do.call`, `match.fun`, `get`) found. It did not run the suite;
+the mutation half is the probes of tasks 4 and 5. **Discharges the flag set at planning.**
+
+**What holds**: exactly six exports reach the branch check, R3.4's list; none of R3.5's do. Every
+export that can write storage is covered or uncovered by design (`datom_init_repo`, the two storage
+tools). Only `datom_init_repo`, `datom_repo_commit` and `datom_repo_push` push without the check.
+In each covered command the check precedes the first statement that can change anything.
+
+| # | Point | Outcome | Differs from the audit |
+|---|---|---|---|
+| Finding | The two repo commands' merge check can finish an in-progress manifest-only merge (a local commit) before the branch check refuses, so R4/P1's "refs unchanged" does not hold in that state | Owner: **decision 36**, option (a): an exception recorded in R4.1, I1 and P1; a test pins it (a pull's merge left in progress on a non-publish branch; each command refuses, the merge is committed locally, remote and storage unchanged). No code change | No |
+| Note | Four storage writers no command calls (`.datom_storage_upload()`, `.datom_write_metadata()`, `.datom_sync_governance_json()`, `.datom_storage_delete_governance_json()`); a future caller would bypass the rule unless it goes through the shared write check | Owner: no action in this spec; recorded here | No |
+| Looked at | A hand-edited `publish_branch` on a feature branch lets that branch write | A hand edit, outside what datom supports (decision 33's principle); no action | No |
+
+The audit is to be re-run after task 6 (`datom_repo_switch()` should reach neither the check nor a
+storage write) and at task 10.

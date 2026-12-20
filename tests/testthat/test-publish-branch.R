@@ -479,3 +479,32 @@ test_that("git-only commands and the storage tools work off the publish branch a
     expect_no_error(suppressMessages(datom_storage_delete_prefix(to, "dm")))
   }
 })
+
+test_that("the two repo commands may finish a pull's manifest-only merge before refusing (decision 36)", {
+  # A pull interrupted after its merge began, with only the manifest in
+  # conflict, on a branch that is not the publish branch. The commands' merge
+  # check finishes that merge, as datom_pull() would on any branch, and then the
+  # branch check refuses: a local merge commit, nothing pushed, nothing stored.
+  for (nm in c("datom_repo_set_data_store", "datom_repo_attach_governance")) {
+    s <- pb_diverged()
+    cmd <- pb_direct[[nm]]
+    fx_b <- s$fx
+    if (!is.null(cmd$prepare)) fx_b <- cmd$prepare(fx_b)
+    fx_b$conn <- s$b$conn
+    repo_b <- git2r::repository(s$b$repo)
+    git2r::branch_rename(git2r::repository_head(repo_b), "feature")
+    git2r::fetch(repo_b, "origin")
+    suppressWarnings(git2r::merge(repo_b, "origin/main", merger = .datom_git_signature(repo_b)))
+    expect_true(fs::file_exists(file.path(s$b$repo, ".git", "MERGE_HEAD")), label = nm)
+    head_before <- git2r::sha(git2r::last_commit(repo_b))
+    remote_before <- snapshot_remote(s$fx)
+    storage_before <- snapshot_storage(s$fx)
+    expect_error(suppressMessages(cmd$run(fx_b)), class = "datom_not_publish_branch",
+                 inherit = FALSE, label = nm)
+    expect_false(fs::file_exists(file.path(s$b$repo, ".git", "MERGE_HEAD")), label = nm)
+    expect_false(identical(git2r::sha(git2r::last_commit(repo_b)), head_before), label = nm)
+    expect_identical(length(git2r::parents(git2r::last_commit(repo_b))), 2L, label = nm)
+    expect_identical(snapshot_remote(s$fx), remote_before, label = nm)
+    expect_identical(snapshot_storage(s$fx), storage_before, label = nm)
+  }
+})

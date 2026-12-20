@@ -393,6 +393,24 @@
 }
 
 
+#' Stop: the Current Branch Has No Commits Yet
+#'
+#' A repo with no references, or a HEAD naming a branch with no commits while
+#' other branches have them (what `git checkout --orphan`, or a HEAD edited by
+#' hand, leaves). No datom command makes either state; state made with git
+#' directly is not supported, so the stop offers no way out (decision 33). Shared
+#' by [.datom_git_branch()] and `datom_repo_switch()`, so the two say the same.
+#'
+#' @param call The frame the stop reports as its caller.
+#' @keywords internal
+.datom_stop_branch_no_commits <- function(call = rlang::caller_env()) {
+  cli::cli_abort(
+    "Cannot determine the branch: the current branch has no commits yet.",
+    class = "datom_branch_no_commits",
+    call = call
+  )
+}
+
 #' Get Current Branch
 #'
 #' Returns the name of the currently checked-out branch. Stops when there is
@@ -425,14 +443,7 @@
     }
   )
 
-  stop_no_commits <- function() {
-    cli::cli_abort(
-      "Cannot determine the branch: the current branch has no commits yet.",
-      class = "datom_branch_no_commits",
-      call = call
-    )
-  }
-  if (.datom_git_has_no_refs(repo)) stop_no_commits()
+  if (.datom_git_has_no_refs(repo)) .datom_stop_branch_no_commits(call)
 
   head_ref <- tryCatch(
     git2r::repository_head(repo),
@@ -445,7 +456,7 @@
   )
   # An unborn branch: HEAD names a branch with no commits, so there is no head
   # reference, yet git2r does not call it detached.
-  if (is.null(head_ref) && !git2r::is_detached(repo)) stop_no_commits()
+  if (is.null(head_ref) && !git2r::is_detached(repo)) .datom_stop_branch_no_commits(call)
 
   if (!git2r::is_branch(head_ref)) {
     # encodeString(), so a name holding a quote (git allows `a"b`) gives valid R.

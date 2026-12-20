@@ -57,7 +57,7 @@ stays empty. The three new files get lines in `tests/testthat/layering/blocks.tx
 
 | ID | Invariant |
 |---|---|
-| I1 | A command refused by the branch check, the name check or the switch's refusals changes nothing: no clone file, commit, push, pull, merge, or storage object. |
+| I1 | A command refused by the branch check, the name check or the switch's refusals changes nothing: no clone file, commit, push, pull, merge, or storage object. Exception (decision 36): the two repo commands may first finish a pull's manifest-only merge (local commit only). |
 | I2 | Nothing publishes from the clone to storage unless HEAD is on the recorded publish branch. |
 | I3 | The writer floor check runs before the branch check, wherever both run. |
 | I4 | `datom_pull()` (its manifest-conflict step included), the reads, `datom_repo_commit()`, `datom_repo_push()`, `datom_repo_switch()` and the two storage tools never run the branch check. |
@@ -71,7 +71,7 @@ stays empty. The three new files get lines in `tests/testthat/layering/blocks.tx
 
 | ID | Property |
 |---|---|
-| P1 | For each covered command and each refusal (other branch, no usable value, detached HEAD), the clone's files, its git refs, the remote's refs and storage are byte-identical before and after. |
+| P1 | For each covered command and each refusal (other branch, no usable value, detached HEAD), the clone's files, its git refs, the remote's refs and storage are byte-identical before and after. Exception (decision 36): the two repo commands may first finish a pull's manifest-only merge, a local commit with no push and nothing in storage. |
 | P2 | On the publish branch, the existing suite passes unchanged (apart from fixtures that now record it). |
 | P3 | After `datom_init_repo(publish_branch = b)` on any folder remote, a fresh `datom_clone()` has HEAD on `b` with the init commit checked out, for `b` equal to and different from the machine's git default. |
 | P4 | For any name, `.datom_is_branch_name()` agrees with `git check-ref-format --branch` on the probe's table, except `@` and `a//b`, where it is stricter (section 2). |
@@ -89,7 +89,7 @@ that git accepts as a branch name. It follows `git check-ref-format`'s rules for
 - none of `" < > |` (decision 34: Windows forbids them in file names, and libgit2 there
   refuses such a branch, though git elsewhere accepts them);
 - no `..`, no `@{`, no `//`;
-- no component (between `/`) that starts with `.` or ends with `.lock`;
+- no component (between `/`) that starts with `.` or ends with `.lock` or `.` (decision 35);
 - does not start with `-` or `/`, does not end with `/` or `.`.
 
 `git check-ref-format --branch` accepts `@` (it expands it to the current branch) and libgit2

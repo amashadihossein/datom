@@ -21,12 +21,12 @@ wait for the owner's go-ahead.
 **Test baseline**: 7685 expectations, 0 failed, 0 skipped (`dev` at `1b2d89b`); re-measured on
 this branch at the start of task 1 (2026-12-18), the same.
 
-**Test count**: 8096 expectations, 0 failed, 0 skipped, after task 5 and its Windows follow-up.
+**Test count**: 8200 expectations, 0 failed, 0 skipped, after task 6.
 
 **Status**: task list drafted 2026-12-17; reviewed by Claude Code at `00ed147`, its points applied
-2026-12-18 (`reviews.md`); **approved by the owner on 2026-12-18.** Tasks 1-3 done 2026-12-18, tasks 4-5 on 2026-12-19;
+2026-12-18 (`reviews.md`); **approved by the owner on 2026-12-18.** Tasks 1-3 done 2026-12-18, tasks 4-5 on 2026-12-19, task 6 on 2026-12-20;
 decision 33 folded into tasks 4 and 6. Draft PR [#167](https://github.com/amashadihossein/datom/pull/167) into `dev`
-open from task 2 on. **Next:** the purity audit flagged after task 5, then task 6, after the owner's go-ahead.
+open from task 2 on. **Next task:** 7, after the owner's go-ahead.
 
 **Open with the owner:** none.
 
@@ -308,8 +308,15 @@ A finding names its scenario.
       test calls the two stops directly; init's invalid-name test gains `a"b`; the name table
       gains the four. Probe: the four characters removed from the rule, 2 red (the name table, the
       init test), control green.
+  - **Purity audit (escalation flag): done 2026-12-20** by Claude Code at the owner's request, at
+    `f218029` (`reviews.md`; script in `research/purity-audit.R`). R3.4 and R3.5 hold in the code.
+    One finding, decision 36: the two repo commands may finish a pull's manifest-only merge
+    before refusing; recorded as an exception and pinned by a test in task 6's commit. Four
+    unused storage writers noted, no action in this spec. To re-run after task 6 and at task 10.
+  - The task 5 review's two points also land in task 6's commit: AC25 / R2.6 / decision 33
+    amended for the two repo commands' earlier stop; decision 35 (a name part ending in `.`).
 
-- [ ] **6. `datom_repo_switch()`** (R14; decisions 11-17, 25, 29, 32, 33; design section 6)
+- [x] **6. `datom_repo_switch()`** (R14; decisions 11-17, 25, 29, 32, 33; design section 6)
   - New `R/repo-switch.R` (repo admin): the export and its steps in design 6.1's order; HEAD read
     with `git2r::is_detached()`, never `.datom_git_branch()`, refusing at step 4 on a branch with
     no commits yet (decision 33); `.datom_switch_files_at_risk()` with
@@ -327,6 +334,42 @@ A finding names its scenario.
   - Probes: each refusal alone, the unborn-HEAD one included; each row of the files-at-risk rule;
     each direction of the prefix rule; the worktree check from each side.
   - Acceptance: AC17, AC18, AC19, AC23, AC24, AC25 (second half); P6; I7.
+  - **Done 2026-12-20.** 8096 -> 8200 expectations, 0 failed, 0 skipped.
+    - New `R/repo-switch.R` (repo admin): `datom_repo_switch()`, exported, with
+      `.datom_switch_files_at_risk()` (one rule: the HEAD and target blobs differ at the path, or
+      the target has it as a parent file or a folder), `.datom_tree_blobs()`,
+      `.datom_branches_in_other_worktrees()` and `.datom_stop_switch_would_overwrite()` (names at
+      most ten files, with a `files` field). The no-commits stop is now shared,
+      `.datom_stop_branch_no_commits()` in `R/utils-git.R`. Classes: `datom_invalid_branch_name`,
+      `datom_merge_in_progress`, `datom_branch_no_commits`, `datom_branch_exists`,
+      `datom_branch_not_found`, `datom_branch_in_worktree`, `datom_switch_would_overwrite`.
+    - **Not in the design:** `create = TRUE` makes the branch with `git2r::branch_create()` from
+      the HEAD commit, then checks it out; git2r's own `checkout(create = TRUE)` fails from a
+      detached HEAD (it looks up the current branch). The advice in `datom_branch_exists` names
+      the call to switch to the branch, quoted with `encodeString()`.
+    - `_pkgdown.yml` lists it beside `datom_repo_push`; `blocks.txt`, the repo-admin notes rule
+      and `dev/map.md` (0 wrong-way calls) list the file.
+    - Tests: new `test-repo-switch.R`, every R14.6 refusal with HEAD, refs and every file
+      (ignored ones included) unchanged; create, local and remote-only switches; no fetch or
+      pull; a non-clashing change carried; a detached HEAD switched from, by name and with
+      `create = TRUE`; already on the branch; AC19 with the same `conn`; an old repo; I7; the
+      files-at-risk rows with AC23 and both AC24 shapes; the ten-file cap; worktrees from both
+      sides (skipped without command-line git).
+    - Folded in (owner): the task 5 review (AC25, R2.6 and decision 33 amended; decision 35,
+      a name part ending in `.`, refused, with the name table and refusal message updated), and
+      the purity audit (decision 36 recorded in R4.1, I1 and P1 and pinned by a test in
+      `test-publish-branch.R`; the four unused storage writers noted). Both recorded in
+      `reviews.md`.
+    - Probes (`test-repo-switch.R`; failed + errored), all red, control green: name check (1);
+      merge refusal (1); unborn refusal (1); create on an existing name (1); remote-only not
+      counted (2); already-on return (1); not-found refusal (1); worktree refusal (1); worktree
+      `commondir` ignored (1); files at risk skipped (5); its blob rule (4), parent-file rule (1),
+      child-path rule (1); ignored files not reported (2); folders not expanded (2); message cap
+      (1); `branch_create()` removed (10).
+    - **Purity audit re-run** (`research/purity-audit.R`; output in
+      `research/purity-audit-after-task-6.txt`): identical to the run at `f218029` but for one
+      more export; `datom_repo_switch` reaches neither the branch check nor a storage write, and
+      does not push.
 
 - [ ] **7. Notes in `datom_read()`** (R8-R10; decisions 6, 21, 22, 26; design sections 7.1-7.2)
   - New `R/version-notes.R` (documents): `.datom_version_note_lines()`, `.datom_clean_note_text()`

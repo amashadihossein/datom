@@ -1,6 +1,6 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: ['**/R/repo.R']
+fileMatchPattern: ['**/R/repo.R', '**/R/repo-switch.R']
 ---
 
 # datom -- engineering notes: repo admin block (on demand)

@@ -17,7 +17,8 @@ that writers must obey. Spec-driven workflow, a stop after every chunk.
 decisions 20-28 from those reviews taken on 2026-12-17 (`reviews.md`). Nothing open.
 **Amended** on 2026-12-17 by decisions 29-32, from the two reviews of the design (`91b8a41`,
 `393b524`; owner), on 2026-12-18 by decision 33, from the review of task 1 (owner), and on
-2026-12-19 by decision 34, from CI (owner).
+2026-12-19 by decision 34, from CI (owner), and on 2026-12-20 by decisions 35-36 and AC25's
+wording, from the review of task 5 and the purity audit (owner).
 
 
 **Test baseline**: 7685 expectations, 0 failed, 0 skipped (`dev` at `1b2d89b`, recorded by the
@@ -110,6 +111,10 @@ init's argument. After init, only the recorded name counts.
    `repository_head()`, and today's stop calls it "detached". It stops instead saying the current
    branch has no commits yet, with no `datom_detached_head` class and no advice: `datom_repo_switch()`
    refuses from that state too, and state made with git directly is not supported.
+   `datom_repo_set_data_store()` and `datom_repo_attach_governance()` may stop earlier there, at
+   their uncommitted-files check (`datom_unfinished_work`: against a branch with no commits every
+   tracked file looks uncommitted), with nothing changed; its way out leads to the stop above
+   (amended 2026-12-20, review of task 5).
 
 ### R3. Where the check runs
 
@@ -166,7 +171,11 @@ init's argument. After init, only the recorded name counts.
 ### R4. A refusal changes nothing
 
 1. A covered command refused by the branch check leaves no change anywhere: no clone file, no
-   commit, no push, no pull, nothing in storage.
+   commit, no push, no pull, nothing in storage. **One exception** (decision 36):
+   `datom_repo_set_data_store()` and `datom_repo_attach_governance()` start with the merge check,
+   which finishes a pull's merge when only `.datom/manifest.json` conflicts, as `datom_pull()` does
+   on any branch. So when such a merge is in progress, they may make that local merge commit before
+   refusing: no push, nothing in storage.
 2. So the check runs before every pull, heal, the first hash and the first local file write, in
    every covered command, always after the writer floor check (R3.1, R3.3). Where a read-only merge
    check already comes first (the two repo commands, R3.3), it stays first.
@@ -499,7 +508,7 @@ From the review of task 1, at `8aa2f08` (owner, 2026-12-18 local; handoff
 
 | # | Decision | Why |
 |---|---|---|
-| 33 | **A general principle: state made by using git directly is not supported. datom refuses cleanly, before changing anything, so nothing is lost, and it does not offer a way out.** This case: a branch with no commits yet (an unborn HEAD, from `git checkout --orphan` or editing HEAD by hand; no datom command makes it). Every command that reads the branch stops saying the current branch has no commits yet, not "detached", with no `datom_detached_head` class and no advice to switch (R2.6); `datom_repo_switch()` refuses from it at once (R14.6, AC25). | Owner: "users shouldn't be directly working with git. Of course if someone does I don't want that to corrupt a project irreversibly, but don't want to support folks using git directly." Recorded once so later cases of the same kind need no decision each. Supporting this one would need an empty HEAD tree in the switch's check and a no-commit path for `create = TRUE`, for a state git itself handles. |
+| 33 | **A general principle: state made by using git directly is not supported. datom refuses cleanly, before changing anything, so nothing is lost, and it does not offer a way out.** This case: a branch with no commits yet (an unborn HEAD, from `git checkout --orphan` or editing HEAD by hand; no datom command makes it). Every command that reads the branch stops saying the current branch has no commits yet, not "detached", with no `datom_detached_head` class and no advice to switch (R2.6; the two repo commands may stop earlier, at their uncommitted-files check, with nothing changed, amended 2026-12-20); `datom_repo_switch()` refuses from it at once (R14.6, AC25). | Owner: "users shouldn't be directly working with git. Of course if someone does I don't want that to corrupt a project irreversibly, but don't want to support folks using git directly." Recorded once so later cases of the same kind need no decision each. Supporting this one would need an empty HEAD tree in the switch's check and a no-commit path for `create = TRUE`, for a state git itself handles. |
 
 Also settled in the same discussion: under #166, the repair, `datom_repo_set_data_store()`,
 `datom_repo_attach_governance()` and releases stay publish-branch only, so their refusal is
@@ -510,6 +519,13 @@ From the Windows CI leg of task 5's commit (owner, 2026-12-19):
 | # | Decision | Why |
 |---|---|---|
 | 34 | The branch-name rule (R1.2, used by init, the switch and the branch check) also refuses `"`, `<`, `>` and `|`, which git on Linux and macOS accepts. Windows' reserved device names (`CON`, `NUL`, ...) are not checked. | libgit2 on Windows refuses such a branch (init failed at its first commit for `a"b` on CI), because a branch is stored as a file and Windows forbids those characters in file names. A publish branch is shared by everyone on a project, so it must work on every machine. |
+
+From the review of task 5 and the purity audit after it (owner, 2026-12-20; `reviews.md`):
+
+| # | Decision | Why |
+|---|---|---|
+| 35 | The branch-name rule also refuses a `/`-separated part that ends in `.`, such as `v1./x` (git refuses only a trailing `.` on the whole name). | Same reason as decision 34: a publish branch must work on every machine, and Windows strips trailing dots from file and folder names, so such a branch may not round-trip there. |
+| 36 | The two repo commands may finish a pull's manifest-only merge before refusing (R4.1's exception, P1): a local commit, no push, nothing in storage. Recorded and pinned by a test; no code change. | It is the commit `datom_pull()` makes on any branch, local only. Making the refusal fully pure would mean splitting the merge check and reopening decision 20's order, for a case that only completes a pull. |
 
 ## Open with the owner
 
@@ -543,4 +559,4 @@ None. Points A, B and C, raised with the first draft, are settled as decisions 1
 | AC22 | On a detached HEAD, a covered command stops with `datom_detached_head`, its header naming the command and its advice `datom_repo_switch(conn, "<publish branch>")`, and no git command | R2.6 |
 | AC23 | `datom_repo_switch()` refuses, naming the file and changing nothing, when the other branch tracks a file that is ignored here (for example under `input_files/`) | R14.3 |
 | AC24 | `datom_repo_switch()` refuses, naming the files and changing nothing, when an ignored folder here (for example `input_files/`) is a tracked file on the other branch, and when an ignored file here is a folder there | R14.3 |
-| AC25 | On a branch with no commits yet, while other branches have commits, a covered command stops saying the current branch has no commits yet, without the `datom_detached_head` class or advice to switch; `datom_repo_switch()` refuses the same way with nothing changed | R2.6, R14.6 |
+| AC25 | On a branch with no commits yet, while other branches have commits, a covered command stops saying the current branch has no commits yet, without the `datom_detached_head` class or advice to switch, with nothing changed; `datom_repo_set_data_store()` and `datom_repo_attach_governance()` may stop earlier, at their uncommitted-files check, also with nothing changed; `datom_repo_switch()` refuses with the no-commits stop | R2.6, R14.6 |
