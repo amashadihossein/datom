@@ -18,8 +18,8 @@ decisions 20-28 from those reviews taken on 2026-12-17 (`reviews.md`). Nothing o
 **Amended** on 2026-12-17 by decisions 29-32, from the two reviews of the design (`91b8a41`,
 `393b524`; owner), on 2026-12-18 by decision 33, from the review of task 1 (owner), and on
 2026-12-19 by decision 34, from CI, by decisions 35-36 and AC25's wording, from the review of
-task 5 and the purity audit, by decision 37, from the review of task 6, and by decision 38, from
-the review of task 7 (owner).
+task 5 and the purity audit, by decision 37, from the review of task 6, by decision 38, from
+the review of task 7, and by decision 39, from the review of tasks 8 and 9 (owner).
 
 
 **Test baseline**: 7685 expectations, 0 failed, 0 skipped (`dev` at `1b2d89b`, recorded by the
@@ -230,8 +230,8 @@ init's argument. After init, only the recorded name counts.
    through `datom_read()`, and `.datom_read_parquet()` has no other caller, so every table read is
    covered. `datom_get_set()` reads no member data, so it shows no notes.
 4. **Reads limp.** A malformed `notes` value (not an array, a note that is not an object, a note
-   whose `text` is missing or not a single string, a text empty after cleaning) is skipped, never an
-   error and never a warning.
+   whose `text` is missing or not a single string, a text that is not valid UTF-8 once read
+   (decision 39), a text empty after cleaning) is skipped, never an error and never a warning.
 
 ### R9. Notes: how they are shown
 
@@ -543,6 +543,12 @@ From the review of task 7 (owner, 2026-12-19; `reviews.md`):
 | # | Decision | Why |
 |---|---|---|
 | 38 | A note's text ends at its first U+0000; the shared case `notes-shown` holds one such note, and an R test through `datom_read()` pins it (R9.3, R9.5, R11.1). | R cannot hold the character, and jsonlite ends the string at an escaped `\u0000`; Python keeps it, and the rule as first written made it a space, so the two readers printed different lines. Only Python can follow the other. A test through the read catches a later jsonlite that keeps or replaces the character. Rejected: leaving NUL outside the rule, which would let the readers differ on one control character. |
+
+From the review of tasks 8 and 9 (owner, 2026-12-19; `reviews.md`):
+
+| # | Decision | Why |
+|---|---|---|
+| 39 | A note text holding an unpaired UTF-16 surrogate escape is outside the shared rule. R skips a text that is not valid UTF-8 once read (which covers an unpaired low surrogate); the cases README says Python skips a text holding any code point in U+D800-U+DFFF. No shared case (R8.4). | JSON leaves an unpaired surrogate undefined (RFC 8259, 8.2), and jsonlite decodes them inconsistently: a lone low one gives bytes that are not UTF-8, which made `datom_read()` fail, while a lone high one before `\u0041` becomes U+10041 and loses the `A`. R cannot mirror that for Python, so only the low half could be pinned. Python's rule also keeps it from failing when it writes the warning to a strict UTF-8 stream. |
 
 ## Open with the owner
 

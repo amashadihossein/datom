@@ -459,6 +459,9 @@ nothing. Each test checks its class with `inherit = FALSE`.
   6. keep the first 10; if more, a last line `"  ... and N more"`.
 - `.datom_clean_note_text(x)`:
   ```r
+  x <- enc2utf8(x)
+  x[!validUTF8(x)] <- ""   # decision 39: an unpaired surrogate escape can give such bytes,
+                           # and the regex below would stop on them; empty is then skipped
   x <- gsub("[\\p{Cc}\u202A-\u202E\u2066-\u2069]", " ", x, perl = TRUE)
   x <- gsub(" +", " ", x)
   trimws(x, whitespace = " ")

@@ -160,9 +160,12 @@ git2r::push(repo, "origin", refspec = "refs/heads/master", set_upstream = TRUE)
 # production code reads it -- the product gate and the config-format check both
 # do -- so the fields below are exercised, not merely present.
 fs::dir_create(fs::path(repo_dir, ".datom"))
+# The publish branch is the one this repo is on: datom writes to storage only
+# from it, and a project.yaml without one takes no writes (#156).
 yaml::write_yaml(
   list(project_name = "SETS_E2E", mode = "product", set = "trial_product",
-       schema_version = 1L),
+       schema_version = 1L,
+       publish_branch = git2r::repository_head(repo)$name),
   fs::path(repo_dir, ".datom", "project.yaml")
 )
 
@@ -432,7 +435,8 @@ git2r::push(src_repo, "origin",
 
 fs::dir_create(fs::path(src_dir, ".datom"))
 yaml::write_yaml(
-  list(project_name = "SRC_E2E", schema_version = 1L),
+  list(project_name = "SRC_E2E", schema_version = 1L,
+       publish_branch = git2r::repository_head(src_repo)$name),
   fs::path(src_dir, ".datom", "project.yaml")
 )
 

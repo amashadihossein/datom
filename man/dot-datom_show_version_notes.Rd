@@ -9,7 +9,8 @@
 \arguments{
 \item{name}{The table name, as the caller passed it.}
 
-\item{version}{The version read, or \code{NULL} when it cannot be worked out.}
+\item{version}{The version read, or \code{NULL} when it cannot be worked out;
+the header leaves out a version that is not text or not valid UTF-8.}
 
 \item{lines}{The value of \code{\link[=.datom_version_note_lines]{.datom_version_note_lines()}}.}
 }

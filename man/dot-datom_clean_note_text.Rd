@@ -10,7 +10,7 @@
 \item{x}{Character vector.}
 }
 \value{
-\code{x}, cleaned.
+\code{x}, cleaned; \code{""} for a text that is not valid UTF-8.
 }
 \description{
 One rule, the same in every reader (decisions 21, 26): every Unicode \code{Cc}

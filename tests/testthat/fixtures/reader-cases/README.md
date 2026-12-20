@@ -55,6 +55,8 @@ An entry of an artifact's `version_history.json` may carry `notes`: an array of 
 
 **Skipped, never an error or a warning:** `notes` that is not an array; a note that is not an object (a string, an array); a note whose `text` is missing or is not one string; a text that is empty after cleaning.
 
+**Outside the shared rule: a text holding an unpaired UTF-16 surrogate escape** (such as `\udc00` alone). JSON leaves its meaning undefined, and R's JSON reader decodes these inconsistently, so no case pins them. R skips a text that is not valid UTF-8 once read, which covers an unpaired low surrogate. Python should skip a text holding any code point in U+D800-U+DFFF, which also keeps the warning from failing on a strict UTF-8 stream.
+
 **How each text is shown**, in this order:
 
 1. The text ends at its first U+0000. R strings cannot hold that character, and R's JSON reader ends the string there when it reads `\u0000`, so the rest is not shown. Python: `s.split("\x00", 1)[0]`.

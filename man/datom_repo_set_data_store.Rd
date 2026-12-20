@@ -52,8 +52,8 @@ expect it, this function approves it once: give it a store for the location
 \code{ref.json} names. It replaces the location fields of \code{storage.data} (bucket
 or folder, prefix, region and \code{endpoint}) as a set, keeping any other field.
 
-It pulls first, stops when the installed datom is older than the repo's
-writer floor, and raises the floor to 0.3.0 in its own commit; see
+It pulls first and stops when the installed datom is older than the repo's
+writer floor; see
 "Which datom may write to a repo" in \code{\link[=datom_write]{datom_write()}}. It runs only on the
 project's publish branch; see "Which branch writes to storage" there.
 }

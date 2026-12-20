@@ -119,6 +119,28 @@ test_that("a note ends at its first U+0000, as every reader shows it (decision 3
   expect_identical(vn_lines(vn_read(fx)$note)[-1], "  - Rows erased")
 })
 
+test_that("a note that is not valid UTF-8 once read is skipped, and the read goes on (decision 39)", {
+  # JSON allows a lone low surrogate escape; jsonlite reads it as bytes that are
+  # not UTF-8. Written into the stored JSON text, as for U+0000 above.
+  fx <- vn_project()
+  vn_set_notes(fx, stats::setNames(list(list(vn_note("before"), vn_note("a@LOW@b"),
+                                             vn_note("after"))), fx$v3))
+  path <- .datom_local_path(fx$conn, .datom_artifact_meta_key("dm", "version_history"))
+  text <- readLines(path, warn = FALSE)
+  writeLines(gsub("@LOW@", "\\udc00", text, fixed = TRUE), path)
+  expect_true(any(grepl("\\udc00", readLines(path, warn = FALSE), fixed = TRUE)))
+  expect_no_warning(r <- vn_read(fx))
+  expect_identical(vn_lines(r$note)[-1], c("  - before", "  - after"))
+  expect_identical(nrow(r$data), 5L)
+})
+
+test_that("a latin1 text is still shown once converted (decision 39)", {
+  x <- "caf\xe9"
+  Encoding(x) <- "latin1"
+  h <- list(list(data_sha = "d", notes = list(vn_note(x))))
+  expect_identical(.datom_version_note_lines(h, "d")$notes, "caf\u00e9")
+})
+
 test_that("the note condition carries its lines and can be silenced (R9.1)", {
   fx <- vn_project()
   vn_set_notes(fx, stats::setNames(list(list(vn_note("a"), vn_note("b"))), fx$v3))
@@ -231,7 +253,9 @@ test_that("the notes code never errors, whatever the history holds (P7)", {
   set.seed(165)
   atoms <- list(NULL, NA, NA_character_, TRUE, 1L, 2.5, "", "d", "text",
                 paste0("\u00e9\u202e", intToUtf8(27)),
-                character(0), c("a", "b"), list(), letters)
+                character(0), c("a", "b"), list(), letters,
+                # Not valid UTF-8, as jsonlite reads a lone low surrogate escape.
+                `Encoding<-`(rawToChar(as.raw(c(0x61, 0xed, 0xb0, 0x80))), "UTF-8"))
   pick <- function() atoms[[sample.int(length(atoms), 1L)]]
   gen <- function(depth) {
     if (depth == 0L || stats::runif(1) < 0.3) return(pick())

@@ -93,8 +93,8 @@ same preview.
 On a product repo (\code{mode: product}) it applies a preview of the repo's set
 instead -- see "On a product repo" below.
 
-Each table's write raises the repo's writer floor in its own commit, and the
-sync stops when the installed datom is older than the floor; see
+The sync stops when the installed datom is older than the repo's writer
+floor; see
 "Which datom may write to a repo" in \code{\link[=datom_write]{datom_write()}}. It writes only from the
 project's publish branch; see "Which branch writes to storage" there.
 }

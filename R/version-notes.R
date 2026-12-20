@@ -28,9 +28,9 @@
 #'
 #' Pure: no I/O. Steps, in this order (R9.5): gather the notes of every entry
 #' whose `data_sha` matches; keep a note only when it is a JSON object whose
-#' `text` is one string; clean the text; skip it when empty; cut it to 500 code
-#' points; remove duplicate printed lines, keeping the first; show at most 10,
-#' then a line saying how many more.
+#' `text` is one string; clean the text (a text not valid UTF-8 becomes empty);
+#' skip it when empty; cut it to 500 code points; remove duplicate printed lines,
+#' keeping the first; show at most 10, then a line saying how many more.
 #'
 #' In R a JSON array and a JSON object both arrive as lists (datom reads JSON
 #' with `simplifyVector = FALSE`); only the names tell them apart. So `notes`
@@ -92,10 +92,16 @@
 #' `91b8a41`, point 1). With `\u` the pattern is UTF-8 whatever the text is.
 #'
 #' @param x Character vector.
-#' @return `x`, cleaned.
+#' @return `x`, cleaned; `""` for a text that is not valid UTF-8.
 #' @keywords internal
 .datom_clean_note_text <- function(x) {
+  # A text that is not valid UTF-8 once converted becomes empty, so the caller
+  # skips it (decision 39): JSON allows an unpaired surrogate escape such as
+  # `\udc00`, which jsonlite reads as bytes that are not UTF-8, and the regex
+  # below would stop the read on them. Converted first, since validUTF8()
+  # checks bytes and a text marked latin1 is fine once converted.
   x <- enc2utf8(x)
+  x[!validUTF8(x)] <- ""
   x <- gsub("[\\p{Cc}\u202A-\u202E\u2066-\u2069]", " ", x, perl = TRUE)
   x <- gsub(" +", " ", x)
   trimws(x, whitespace = " ")
@@ -110,13 +116,18 @@
 #' `suppressMessages()` or catch it by class.
 #'
 #' @param name The table name, as the caller passed it.
-#' @param version The version read, or `NULL` when it cannot be worked out.
+#' @param version The version read, or `NULL` when it cannot be worked out;
+#'   the header leaves out a version that is not text or not valid UTF-8.
 #' @param lines The value of [.datom_version_note_lines()].
 #' @return Invisibly `NULL`.
 #' @keywords internal
 .datom_show_version_notes <- function(name, version, lines) {
   if (length(lines$notes) == 0L) return(invisible(NULL))
-  header <- if (.datom_is_text_scalar(version)) {
+  # A version that is not valid UTF-8 cannot be cut to 8 characters, so it
+  # gets the header of a version that cannot be worked out. datom_read() never
+  # passes one (it passes a resolved version id); P7 does, and the function must
+  # not fail on any input (decision 39).
+  header <- if (.datom_is_text_scalar(version) && validUTF8(version)) {
     sprintf("Notes on %s, version %s:", name, substr(version, 1L, 8L))
   } else {
     sprintf("Notes on %s:", name)

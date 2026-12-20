@@ -21,12 +21,12 @@ wait for the owner's go-ahead.
 **Test baseline**: 7685 expectations, 0 failed, 0 skipped (`dev` at `1b2d89b`); re-measured on
 this branch at the start of task 1 (2026-12-18), the same.
 
-**Test count**: 9951 expectations, 0 failed, 0 skipped, after task 9.
+**Test count**: 9956 expectations, 0 failed, 0 skipped, after task 10.
 
 **Status**: task list drafted 2026-12-17; reviewed by Claude Code at `00ed147`, its points applied
-2026-12-18 (`reviews.md`); **approved by the owner on 2026-12-18.** Tasks 1-3 done 2026-12-18, tasks 4-9 on 2026-12-19;
+2026-12-18 (`reviews.md`); **approved by the owner on 2026-12-18.** Tasks 1-3 done 2026-12-18, tasks 4-10 on 2026-12-19 (spec complete);
 decision 33 folded into tasks 4 and 6. Draft PR [#167](https://github.com/amashadihossein/datom/pull/167) into `dev`
-open from task 2 on. **Next task:** 10, after the owner's go-ahead.
+open from task 2 on. **Next task:** none; the owner merges PR #167 (a merge commit).
 
 **Open with the owner:** none.
 
@@ -488,7 +488,7 @@ A finding names its scenario.
     - **The #166 comment was blocked** (Kiro does not post to GitHub from this session); its text
       is ready for the owner to post.
 
-- [ ] **10. End to end, and spec completion** (conventions items 5 and 7)
+- [x] **10. End to end, and spec completion** (conventions items 5 and 7)
   - **The test coverage review first (escalation flag).**
   - End to end: `dev/e2e-solo-local.R` (needs a GitHub token; the agent runs it, checks for
     `SOLO_E2E_RESULT: SUCCESS`, the repo deleted at teardown and no token in the log),
@@ -503,3 +503,40 @@ A finding names its scenario.
     ready for review (a merge commit, since task commits are cited here). **Stop: the owner
     merges.**
   - Acceptance: AC14, AC15; every task above ticked.
+  - **Done 2026-12-19.** 9951 -> 9956 expectations, 0 failed, 0 skipped (+5, the two decision 39
+    tests).
+    - Folded in from the review of tasks 8 and 9: **decision 39** (a note not valid UTF-8 once
+      read is skipped: `.datom_clean_note_text()` empties it, so a lone low surrogate escape no
+      longer fails `datom_read()`; R8.4; the cases README puts unpaired surrogates outside the
+      shared rule and says Python skips U+D800-U+DFFF; no shared case). Tests: a read through
+      `datom_read()` with `\udc00` in the stored JSON, a latin1 text still shown, an
+      invalid-UTF-8 atom in P7. The message header leaves out a version that is not valid UTF-8,
+      which only P7 can pass. And the nit: "stop before writing to storage or pushing" in NEWS
+      and `?datom_write` (decision 36's exception).
+    - Also in this commit, the owner's default from the task 9 checkpoint: the writer-floor text
+      no longer says a 0.3.0 write or `datom_repo_set_data_store()` raises an old repo's floor
+      (a repo made before 0.3.0 has no publish branch, so 0.3.0 never writes to it); NEWS,
+      `?datom_write`, `?datom_write_set`, `?datom_sync`, `?datom_repo_set_data_store`. Code
+      unchanged.
+    - Probes: control 0; the UTF-8 check removed reddens the surrogate test and P7; the check
+      moved before the conversion reddens the latin1 test.
+    - **Test coverage review** (escalation flag), done in this session on a more capable model:
+      every AC has a named test among the 87 added or renamed on this branch, except AC14-AC16
+      (probes recorded in each task's commit, the layering test, the docs) and AC8 and AC12,
+      whose tests are the `project.yaml` key-set tests and the renamed AC34 forward-compatibility
+      test. P1, P3, P4, P6, P7 and I7 are named in tests; P2 is the whole suite, P5 and I6 the
+      reader cases. No gap found.
+    - **Purity audit** rerun (`research/purity-audit-task-10.txt`): identical to the run after
+      task 6.
+    - End to end: `dev/e2e-solo-local.R` `SOLO_E2E_RESULT: SUCCESS`, its GitHub repo deleted, no
+      token in the log. `dev/e2e-sets.R` and `dev/e2e-cv1-identity.R` first stopped with
+      `datom_no_publish_branch`: they write `project.yaml` by hand (cv1 wrote none), so they
+      looked like a repo made before 0.3.0. Both now record the branch they are on; "All claims
+      held". `dev/e2e-solo-s3.R`, both credential modes: with the owner.
+    - `devtools::check()`: 0 errors, 0 warnings, 0 notes.
+    - Harvest: `dev/datom_specification.md` (init's argument, the publish branch,
+      `datom_repo_switch()`, notes, `project.yaml`'s key, the `notes` field); `dev/history.md`;
+      Active Specs. Pathways and notes were done in task 9. No backlog entry: #166 (a branch's own
+      store) and #164 (the feature that writes notes) are issues.
+    - **Blocked from this session, with the owner:** the comments on #143, #166 and
+      datom-py#10, and marking PR #167 ready.

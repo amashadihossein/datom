@@ -302,3 +302,17 @@ drop-in plus decision 37 (0 mismatches in 300 cases; 24.7 s to 0.1 s), and CI 11
 |---|---|---|---|
 | 1 | A note holding an escaped U+0000 reads differently: R (jsonlite) ends the string there, Python keeps it and the rule as written makes it a space | Owner: **decision 38**, option (a), pin it. R9.3 and R9.5 gain a first step, "a text ends at its first U+0000" (Python: `s.split("\x00", 1)[0]`); no code step in R, which cannot hold the character; a test through `datom_read()` writes the escape into the stored history; `notes-shown` holds one such note (in task 8's commit) | No |
 | Nit | P7's loop did not call `.datom_show_version_notes()` | Fixed in task 8's commit: the loop builds the message for each generated history, with the generated value as the version | No |
+## Review of `605780c` and `46a5808` (tasks 8 and 9)
+**Reviewer**: Claude Code, handoff `claudecode_office/inbox-kiro/2026-12-20-review-publish-branch-tasks-8-9/`
+(2026-12-20). **Verdict: right, with one bug to fix.** It wrote a Python notes reader from the cases
+README alone and ran it on both cases (it matches `expect.notes`), checked `notes-shown` line by
+line, decision 38 and the P7 nit, the generator's zip fix, task 9's docs against the code and its
+purity audit, and `dev/notes/`. CI 11 of 11 green on both commits.
+**Re-run here**: `probe-surrogate.R` (jsonlite 2.0.0 here, 1.8.8 in the review; the same six
+results, and the notes code stops with "input string 2 is invalid UTF-8"), and
+`py-reader-from-readme.py` on both cases (both match). Scripts copied to `research/tasks8-9-review/`.
+| # | Point | Outcome | Differs from the review |
+|---|---|---|---|
+| 1 | A note holding an unpaired low surrogate escape (`\udc00`, or a reversed pair) is read by jsonlite as invalid UTF-8, and the cleaning step's `gsub(perl = TRUE)` then fails, so `datom_read()` fails on every read of that data file (breaks R8.4) | Fixed in task 10's commit: `.datom_version_note_lines()` converts the texts to UTF-8 and drops any that is not valid; R8.4 gains the case; a test through `datom_read()` and an invalid-UTF-8 atom in P7. Owner, on the other reader: **decision 39**, the recommendation. A text holding an unpaired surrogate is outside the shared rule, since JSON leaves it undefined; the cases README says R skips a text that is not valid UTF-8 once read and Python should skip one holding any code point in U+D800-U+DFFF; no shared case | No |
+| 2 | Nit: NEWS and `?datom_write` say the six commands "stop before changing anything" off the publish branch, but decision 36 lets the two repo commands first finish a pull's manifest-only merge | Fixed in task 10's commit: "stop before writing to storage or pushing" | No |
+| For task 10 | Re-run the purity audit; the #166 and datom-py#10 comments are with the owner | Done in task 10 | No |

@@ -520,20 +520,18 @@ datom_read <- function(conn,
 #'
 #' @section Which datom may write to a repo:
 #' A repo records the oldest datom that may write to it, as `min_writer_version`
-#' in `.datom/project.yaml`. From 0.3.0, [datom_init_repo()] sets it to 0.3.0;
-#' the first write by datom 0.3.0 or later, or [datom_repo_set_data_store()],
-#' raises it to 0.3.0 in its own commit, and nothing lowers a higher one. Every
-#' command that commits or pushes first pulls, then stops, changing nothing,
-#' when the installed datom is older. Ask everyone who writes to a repo to
-#' upgrade together.
+#' in `.datom/project.yaml`. From 0.3.0, [datom_init_repo()] sets it to 0.3.0,
+#' and nothing lowers a higher one. Every command that commits or pushes first
+#' pulls, then stops, changing nothing, when the installed datom is older. Ask
+#' everyone who writes to a repo to upgrade together.
 #'
 #' Older releases are not all stopped. datom 0.2.0 checks the floor only in its
 #' writes, and only as it was when [datom_get_conn()] connected, so a session
 #' already connected keeps writing until R is restarted; its `datom_repo_*`
 #' commands are never stopped. Releases before 0.2.0 never read it. A write
 #' already running when a teammate raises the floor still lands; the next
-#' command stops. A repo made by 0.2.0 that no 0.3.0 build has written to or
-#' repointed has no floor yet.
+#' command stops. A repo made before 0.3.0 has no floor, and datom 0.3.0 does
+#' not write to it (see "Which branch writes to storage" below).
 #'
 #' @section Which branch writes to storage:
 #' A project has one publish branch, recorded as `publish_branch` in
@@ -541,7 +539,8 @@ datom_read <- function(conn,
 #' another), and only work on it reaches storage. On any other branch, or a
 #' detached HEAD, `datom_write()`, [datom_write_set()], [datom_sync()],
 #' [datom_validate()] with `fix = TRUE`, [datom_repo_set_data_store()] and
-#' [datom_repo_attach_governance()] stop before changing anything and name the
+#' [datom_repo_attach_governance()] stop before writing to storage or pushing,
+#' and name the
 #' branch to go back to with [datom_repo_switch()]. Reads, [datom_pull()],
 #' [datom_repo_commit()], [datom_repo_push()], [datom_repo_switch()],
 #' [datom_storage_copy()] and [datom_storage_delete_prefix()] work on any

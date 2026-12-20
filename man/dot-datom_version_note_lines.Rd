@@ -18,9 +18,9 @@ A list: \code{notes}, the note lines (without their leading \verb{ -}), and
 \description{
 Pure: no I/O. Steps, in this order (R9.5): gather the notes of every entry
 whose \code{data_sha} matches; keep a note only when it is a JSON object whose
-\code{text} is one string; clean the text; skip it when empty; cut it to 500 code
-points; remove duplicate printed lines, keeping the first; show at most 10,
-then a line saying how many more.
+\code{text} is one string; clean the text (a text not valid UTF-8 becomes empty);
+skip it when empty; cut it to 500 code points; remove duplicate printed lines,
+keeping the first; show at most 10, then a line saying how many more.
 }
 \details{
 In R a JSON array and a JSON object both arrive as lists (datom reads JSON

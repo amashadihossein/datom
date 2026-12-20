@@ -603,6 +603,7 @@ Index mapping versions to data with full audit info. **metadata_sha serves as th
 | `timestamp` | ISO timestamp of creation |
 | `author` | Git author (name or email) |
 | `commit_message` | Descriptive message for this version |
+| `notes` | Optional array of objects, each with a `text` string, shown by `datom_read()` for every entry on the data file read (see `datom_read()`). Not part of any identity; nothing in datom writes it yet, and a later write keeps it. |
 | `commit_sha` | The commit that produced this version. **Present in the storage copy only** -- see below. **Derived, never authored**: no public verb accepts one. Nullable, for a version whose producing commit cannot be identified. |
 
 **Note:** A single data_sha may appear with multiple versions if metadata was updated without data changes.
@@ -964,6 +965,9 @@ datom_init_repo(
   repo_name = project_name,
   max_file_size_gb = 1000,
   git_ignore = c(...),
+  mode = NULL,
+  set = NULL,
+  publish_branch = "main",
   .force = FALSE
 )
 ```
@@ -981,6 +985,12 @@ attached). Governance is attached later via `datomanager::gov_attach()` (which c
 - Creates data folder structure, initializes git with remote.
 - Creates `.datom/project.yaml` with the data storage config (no governance coordinates).
 - Creates `.datom/manifest.json` with `project_name` at the top level.
+- `publish_branch` (#156, 0.3.0): the one branch whose work is written to storage. Checked by
+  `.datom_is_branch_name()` before anything is created (git2r checks no name), recorded in
+  `project.yaml`, and used for the clone (`git2r::init(branch = )`) and for a folder remote:
+  one init creates is made on it, and an existing empty one has its HEAD pointed at it, so a
+  fresh `datom_clone()` checks it out. "Empty" means no references, never `git2r::is_empty()`,
+  which depends on HEAD's name.
 - Pushes initial commit to the data git remote, then uploads manifest to data storage.
 - **No gov interaction**: does not bootstrap a gov clone, does not write
   `projects/{name}/*.json`, does not write `.datom/governance.json`, performs no gov
@@ -1105,6 +1115,45 @@ The sanctioned way to put content datom does **not** own -- derivation code, a l
 - With `paths = NULL` this **will** sweep in datom's own files if an earlier write failed after writing local metadata but before committing. Accepted rather than silently filtered: excluding them would make the argument lie, and it moves git ahead of storage, which is the safe direction. `datom_validate(fix = TRUE)` is the repair -- and for a **table** that repair restores both documents while the data gap remains, because git never holds parquet.
 
 Returns: `datom_repo_commit()` invisibly, the commit SHA -- or `NULL` when no commit was created, whether or not a push happened. `datom_repo_push()` invisibly, `TRUE`.
+Both work on any branch: they write no storage, so the publish-branch rule does not apply.
+
+#### The publish branch (#156, 0.3.0) — Data Developers
+
+Only work on the project's publish branch (`publish_branch` in `.datom/project.yaml`) is written
+to storage. The check, `.datom_check_publish_branch()` (`R/publish-branch.R`), is the second step
+of the shared write check (after the writer floor, before the format checks), so `datom_write()`,
+`datom_write_set()` and `datom_sync()` run it at their door; `datom_validate(fix = TRUE)`,
+`datom_repo_set_data_store()` and `datom_repo_attach_governance()` call it directly. Reads,
+`datom_pull()` (its manifest-conflict step calls the floor and the format checks only),
+`datom_repo_commit()`, `datom_repo_push()`, `datom_repo_switch()` and the storage tools never run
+it. Refusals, each before any storage write or push:
+
+| State | Class |
+|---|---|
+| HEAD on another branch | `datom_not_publish_branch` (fields `publish_branch`, `current_branch`), advising `datom_repo_switch(conn, "<publish branch>")` |
+| no usable value (missing, not a valid name, no `project.yaml`): every repo made before 0.3.0 | `datom_no_publish_branch` (field `found`); never read as `"main"`, no migration |
+| detached HEAD | `datom_detached_head`, the same advice |
+| a branch with no commits yet | a plain stop, no advice (state made with git directly is not supported) |
+
+The value is read from the clone on every check, never off the connection. The two repo commands
+may first finish a pull's manifest-only merge (a local commit) before refusing. A later issue
+(#166) lets a write off the publish branch go to that branch's own store; it must tell the
+ordinary writes from the repair at this check.
+
+#### datom_repo_switch() — Data Developers
+```r
+datom_repo_switch(conn, branch, create = FALSE)
+```
+Moves the clone to `branch`: a local one, one known only on the remote (it becomes a local branch
+tracking it), or with `create = TRUE` a new one from the current commit. No fetch, no pull, no
+state of its own. Every refusal comes before the checkout: an invalid name
+(`datom_invalid_branch_name`), a merge in progress, a branch with no commits yet, `create = TRUE`
+on a name that exists (`datom_branch_exists`), no such branch (`datom_branch_not_found`), a branch
+checked out in another worktree (`datom_branch_in_worktree`), and files at risk
+(`datom_switch_would_overwrite`): an uncommitted, untracked or ignored file the other branch would
+replace, compared by path prefix both ways, and ignoring case for untracked and ignored files.
+libgit2 overwrites an ignored file the target tracks without an error, which is why datom checks.
+Already on the branch: a message, nothing else.
 
 ### Core Operations
 
@@ -1127,6 +1176,15 @@ Unified read function with routing via dispatch.json:
 - Additional parameters in `...` forwarded to routed function
 
 **Resolution:** version → lookup in version_history.json → get data_sha (+ the recorded `parquet_sha`) → fetch `{data_sha}.parquet` + `{version}.json`
+
+**Notes** (#165, 0.3.0): after resolving the version and before the data read, it shows the notes
+of every history entry with the read `data_sha` as one message of class `datom_version_note`
+(`R/version-notes.R`). A note is an object with a `text` string in an entry's `notes` array. The
+text is cleaned (it ends at its first U+0000; every `Cc` character and bidi control becomes a
+space; U+0020 collapsed and trimmed), skipped when empty, not one string or not valid UTF-8, cut at
+500 code points, deduplicated by printed line, at most 10 shown. Never a cli or glue template.
+The rule is pinned for every reader by the shared reader cases `notes-shown` and
+`notes-malformed`, whose README writes it out. Nothing in datom writes notes yet.
 
 **Read-time integrity:** after download and **before** `arrow::read_parquet()`, the object's SHA-256 is compared to the resolved `parquet_sha`. A mismatch aborts naming the table, the key, and both hashes — the read never returns data it cannot vouch for. An absent/empty `parquet_sha` (pre-`datom-cv1` metadata) skips the check rather than failing it: a read-time grace, not a data migration.
 
@@ -2059,6 +2117,9 @@ set: q4-efficacy-product
 
 # Optional. The lowest datom this repo accepts writes from
 min_writer_version: 0.1.3
+# The one branch whose work is written to storage (from 0.3.0; set at init).
+# Absent in a repo made before 0.3.0, which then takes no writes from 0.3.0
+publish_branch: main
 
 # Two-component storage configuration
 storage:

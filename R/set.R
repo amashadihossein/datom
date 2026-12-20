@@ -1039,9 +1039,8 @@
 #' finishes every table and set. As for tables (see [datom_write()]), datom's own
 #' files are not edited by hand.
 #'
-#' Like [datom_write()], it raises the repo's writer floor in its own commit, and
-#' stops when the installed datom is older than the floor; see "Which datom may
-#' write to a repo" in [datom_write()]. It writes only from the project's
+#' Like [datom_write()], it stops when the installed datom is older than the
+#' repo's writer floor; see "Which datom may write to a repo" in [datom_write()]. It writes only from the project's
 #' publish branch; see "Which branch writes to storage" there.
 #'
 #' @param conn A `datom_conn` object from [datom_get_conn()], scoped to the
