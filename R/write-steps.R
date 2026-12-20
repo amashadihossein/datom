@@ -1181,17 +1181,25 @@
 #' The one entry sequence for every write route. Ordered, and the order matters:
 #'
 #' 1. **The floor** -- refuse if this repo has declared this build too old.
-#' 2. **The manifest, read through the one shared reader**, which checks the
+#' 2. **The publish branch** ([.datom_check_publish_branch()]) -- refuse unless
+#'    the clone is on the branch the repo records, or when it records none.
+#'    After the floor, which is what refuses a `project.yaml` that will not
+#'    parse or declares a newer format, so a repo needing a newer datom is told
+#'    to upgrade rather than to switch branches.
+#'
+#' Steps 3-5 are [.datom_check_write_documents()]:
+#'
+#' 3. **The manifest, read through the one shared reader**, which checks the
 #'    declared format and then converts an older document in memory. Refusing a
 #'    format from the future has to happen before the conversion, because there
 #'    is no conversion step for a version this build has never heard of.
-#' 3. **The shape the conversion reached.** If the artifact list is still absent
+#' 4. **The shape the conversion reached.** If the artifact list is still absent
 #'    after the chain has run, this document belongs to a lineage this build
 #'    cannot produce -- refuse rather than overwrite it in an older shape.
-#' 4. **The vocabulary**, on the manifest's top level, on each of its artifact
+#' 5. **The vocabulary**, on the manifest's top level, on each of its artifact
 #'    entries, and on each per-artifact metadata document this write will touch.
 #'
-#' **Why step 3 is worded as "still absent after the chain" and not "absent".**
+#' **Why step 4 is worded as "still absent after the chain" and not "absent".**
 #' A current build meeting a pre-rename repo finds no artifact list either, and a
 #' rule that refused on that would deadlock the very upgrade it exists to
 #' protect: no repo could ever move forward. The discriminator is not the key, it
@@ -1213,15 +1221,38 @@
 #' so a collaborator's newer document can arrive in that pull; that route runs
 #' the sequence again afterwards. See `.datom_sync_metadata()`.
 #'
+#' **Split in two so a pull can skip the branch.** The manifest-conflict step of
+#' a pull ([.datom_resolve_manifest_conflict()]) runs the floor and
+#' [.datom_check_write_documents()] on the manifest it rebuilt, never the
+#' branch: `datom_pull()` works on any branch and in a repo that records none.
+#'
 #' @param conn A `datom_conn` object.
 #' @param artifact Names of the artifacts this write touches (one for a table or
 #'   set write; every table in the preview for [datom_sync()], whose one heal may
 #'   publish any of them), or `NULL` to check every artifact present in the
 #'   clone.
+#' @param call The frame a refusal reports as its caller. Each write command's
+#'   first call comes straight from its own frame, so the error names it.
 #' @return Invisibly `NULL`. Aborts on any refusal.
 #' @keywords internal
-.datom_check_write_entry <- function(conn, artifact = NULL) {
+.datom_check_write_entry <- function(conn, artifact = NULL, call = rlang::caller_env()) {
   .datom_check_writer_floor(conn)
+  .datom_check_publish_branch(conn, call = call)
+  .datom_check_write_documents(conn, artifact)
+}
+
+#' The Documents a Write Will Touch Are in a Shape This Build Can Write
+#'
+#' Steps 3-5 of [.datom_check_write_entry()] (see there for each step and why):
+#' the manifest's format and reachable shape, then the vocabulary of the
+#' manifest, its entries and each per-artifact metadata document. Called alone,
+#' after the floor, by a pull's manifest-conflict step, which must not check the
+#' branch.
+#'
+#' @inheritParams .datom_check_write_entry
+#' @return Invisibly `NULL`. Aborts on any refusal.
+#' @keywords internal
+.datom_check_write_documents <- function(conn, artifact = NULL) {
 
   # No clone, nothing to inspect. A reader-role connection lands here and then
   # fails a few lines later with a clearer message about needing the developer

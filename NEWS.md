@@ -1,4 +1,25 @@
 # datom (development version)
+* **Breaking: only the publish branch writes to storage.** A project records
+  one publish branch, `publish_branch` in `.datom/project.yaml`. On any other
+  branch, `datom_write()`, `datom_write_set()`, `datom_sync()`,
+  `datom_validate(fix = TRUE)`, `datom_repo_set_data_store()` and
+  `datom_repo_attach_governance()` stop before writing to storage or
+  pushing (#156, "Which branch writes to storage" in `?datom_write`).
+* **Breaking: a project created before 0.3.0 takes no writes from 0.3.0.** It
+  records no publish branch, so those commands stop on every branch; reads
+  still work. Keep writing it with the release it was made with, or create a
+  new project and write its tables into it; version history is not carried
+  over (#156, `?datom_write`).
+* `datom_repo_switch()` moves a clone to another branch, for example back to
+  the publish branch after one of those stops (#156, `?datom_repo_switch`).
+* `datom_init_repo(publish_branch = "main")` names the publish branch. Init
+  creates the git repo on it, whatever git's own default is, and points an
+  empty folder repo at it, so `datom_clone()` checks it out (#156,
+  `?datom_init_repo`).
+* `datom_read()` shows the notes recorded for the data file it reads, as one
+  message of class `datom_version_note`; `suppressMessages()` silences it
+  (#165, "Notes" in `?datom_read`).
+* datom now needs git2r 0.33.0 or later (#156).
 * **Breaking:** `datom_get_conn()` no longer takes `endpoint`. Give it to the
   store instead, `datom_store_s3(endpoint = )`; data and governance can then
   sit on different services (#134, `?datom_store_s3`).
@@ -11,13 +32,14 @@
   standard AWS and fail there. datom never reads that file and cannot warn;
   give the store `endpoint =` (#134).
 * A project on an S3-compatible service made before 0.3.0 has no `endpoint` in
-  its `.datom/project.yaml`, so connecting with a store that has one stops
-  with "Store/config mismatch". Add `endpoint: <url>` under `storage.data` in
-  that file, then commit and push it (#134).
-* **A repo refuses writes from datom older than 0.3.0** once datom 0.3.0 has
-  created it, written to it or repointed it (`min_writer_version` in
-  `.datom/project.yaml`). Every command that commits or pushes pulls, then
-  checks; `datom_repo_commit()`, `datom_repo_push()`,
+  its `.datom/project.yaml`, so connecting to its clone with a store that has
+  one stops with "Store/config mismatch". Read it through a reader connection
+  (a store with no repo address or token), which does not compare the store
+  with that file. Like every project made before 0.3.0, it takes writes only
+  from the release it was made with (#134, #156, `?datom_get_conn`).
+* **A repo created by datom 0.3.0 refuses writes from older datom**
+  (`min_writer_version` in `.datom/project.yaml`). Every command that commits
+  or pushes pulls, then checks; `datom_repo_commit()`, `datom_repo_push()`,
   `datom_repo_attach_governance()` and `datom_repo_set_data_store()` now pull
   first too. Older releases are not all stopped: datom 0.2.0 is stopped only
   at its first write after reconnecting, so ask teammates to upgrade and

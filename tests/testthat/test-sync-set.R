@@ -55,6 +55,7 @@ ss_project <- function(project_name, set_name = NULL, prefix = "proj",
   } else {
     write_product_config(repo_dir, project_name, set_name)
   }
+  test_record_publish_branch(repo_dir)
 
   list(conn = conn, repo_dir = repo_dir, store_dir = store_dir, repo = repo,
        set_name = set_name, project_name = project_name)

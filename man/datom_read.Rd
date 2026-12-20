@@ -25,6 +25,19 @@ Returns a table as a data frame: the current version by default, or a past
 version when you pass \code{version} (copy it from \code{\link[=datom_history]{datom_history()}}). Works with
 both developer and reader connections. To read a set, use \code{\link[=datom_get_set]{datom_get_set()}}.
 }
+\section{Notes}{
+
+A version's history entry can carry notes, for example to say that rows
+were erased from its data file. \code{datom_read()} shows the notes recorded for
+the data file it reads, on any version that uses that file, as one message
+of class \code{datom_version_note} before the data is read. Silence it with
+\code{\link[=suppressMessages]{suppressMessages()}}, or catch it by class; its \code{notes} field holds the note
+lines. Each note is shown on one line, with control characters turned into
+spaces, cut at 500 characters; repeated notes show once, and after 10 a line
+says how many more there are. A note that is not well formed is skipped. The
+full text stays in the table's \code{version_history.json}.
+}
+
 \examples{
 # Offline, self-contained: a bare git repo stands in for GitHub and a
 # local directory for object storage.

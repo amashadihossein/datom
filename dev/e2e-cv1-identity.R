@@ -161,6 +161,15 @@ git2r::add(repo, "README.md")
 git2r::commit(repo, "Initial commit")
 git2r::remote_add(repo, "origin", as.character(bare_dir))
 git2r::push(repo, "origin", refspec = "refs/heads/master", set_upstream = TRUE)
+# datom writes to storage only from the project's publish branch, read from
+# project.yaml; without one it takes no writes (#156). Record the branch this
+# repo is on, as datom_init_repo() would.
+fs::dir_create(fs::path(repo_dir, ".datom"))
+yaml::write_yaml(
+  list(project_name = "CV1_E2E", schema_version = 1L,
+       publish_branch = git2r::repository_head(repo)$name),
+  fs::path(repo_dir, ".datom", "project.yaml")
+)
 
 # See the CAVEAT in the header: assembled directly so no PAT is needed.
 conn <- structure(

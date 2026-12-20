@@ -28,6 +28,7 @@ local_rebuild_project <- function(env = parent.frame()) {
 
   git2r::init(bare_dir, bare = TRUE)
   repo <- git2r::init(repo_dir)
+  test_record_publish_branch(repo_dir)
   git2r::config(repo, user.name = "Rebuild Test", user.email = "rb@test.com")
   writeLines("init", fs::path(repo_dir, "README.md"))
   git2r::add(repo, "README.md")
@@ -77,6 +78,7 @@ rb_stored_manifest <- function(fx) {
 # `mode` or `set` yet, so the fixture hands the file over.
 rb_write_set <- function(fx, name = "rb-product", member = "dm") {
   write_product_config(fx$repo_dir, fx$conn$project_name, name)
+  test_record_publish_branch(fx$repo_dir)
   version <- datom_history(fx$conn, member, short_hash = FALSE)$version[[1L]]
   suppressMessages(datom_write_set(
     fx$conn,

@@ -8,7 +8,8 @@ commit** (design section 5). Tier 2, lighter process (requirements, decision 9).
 Requirements, design and task list approved by the owner on 2026-12-08. Tasks 1-3 done 2026-12-08 and 2026-12-09 (commit dates), tasks 4-6 on 2026-12-09.
 Reviews are in `reviews.md`, not here (R1.5).
 
-**Next task:** 7, the PR into `dev` (merge commit).
+**Complete.** All seven tasks done. PR [#163](https://github.com/amashadihossein/datom/pull/163)
+merged into `dev` with a merge commit, `1b2d89b`, on 2026-12-13.
 
 **Test count:** 7685 expectations, 0 failed, 0 skipped (7671 on `dev`); `devtools::check()` clean at 7683.
 
@@ -279,7 +280,7 @@ sorting list and the IDE pattern check (task 5), the block purposes and how to r
     `dev/README.md`, "The code's blocks", pointing at the map (option a, over the map alone or a
     list printed by the failing test).
 
-- [ ] **7. Spec completion** (R3.5, R6; requirements AC6, AC8, AC9)
+- [x] **7. Spec completion** (R3.5, R6; requirements AC6, AC8, AC9)
   - Measure again with `research/measure.R` (adjusted to read `blocks.txt`): wrong-way calls, blocks
     in a loop, largest file knot, ripple reach. Record start and end here.
   - `dev/e2e-solo-local.R`, run by the agent (memory of who runs which end-to-end script).
@@ -320,7 +321,8 @@ sorting list and the IDE pattern check (task 5), the block purposes and how to r
       ten stale function-file citations fixed (found by `research/stale-citations.R`), R1.2 and AC1
       reworded, the README line tidied, and a notes-pattern check added to the layering test
       (probed red once, control green). Full suite 7685 expectations, 0 failed, 0 skipped (+2; the commit message of `2bd9d51` says 7686 in error).
-    - **Left**: the PR into `dev`, merged with a merge commit.
+    - **Merged**: PR [#163](https://github.com/amashadihossein/datom/pull/163) into `dev` with a
+      merge commit, `1b2d89b`, on 2026-12-13.
 
 ## Not part of this spec
 

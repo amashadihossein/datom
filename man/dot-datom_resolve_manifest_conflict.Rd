@@ -28,7 +28,8 @@ In order, and the order matters:
 \item \strong{The merged-in side's copy} (\code{MERGE_HEAD}'s, or HEAD's if that one does
 not parse) is written in place of the conflict markers. Its top level,
 \code{project_name} included, is kept as it is.
-\item \strong{The format check} (\code{\link[=.datom_check_write_entry]{.datom_check_write_entry()}}) runs on that copy and
+\item \strong{The format check} (the floor and \code{\link[=.datom_check_write_documents]{.datom_check_write_documents()}}, never the
+publish branch) runs on that copy and
 on every artifact's files in the merged clone, before anything else is
 written. The merge may have brought documents from a newer datom, which
 this build must not rewrite in its own shape, commit and share. A refusal

@@ -103,20 +103,39 @@ clone at the same time are not supported.
 \section{Which datom may write to a repo}{
 
 A repo records the oldest datom that may write to it, as \code{min_writer_version}
-in \code{.datom/project.yaml}. From 0.3.0, \code{\link[=datom_init_repo]{datom_init_repo()}} sets it to 0.3.0;
-the first write by datom 0.3.0 or later, or \code{\link[=datom_repo_set_data_store]{datom_repo_set_data_store()}},
-raises it to 0.3.0 in its own commit, and nothing lowers a higher one. Every
-command that commits or pushes first pulls, then stops, changing nothing,
-when the installed datom is older. Ask everyone who writes to a repo to
-upgrade together.
+in \code{.datom/project.yaml}. From 0.3.0, \code{\link[=datom_init_repo]{datom_init_repo()}} sets it to 0.3.0,
+and nothing lowers a higher one. Every command that commits or pushes first
+pulls, then stops, changing nothing, when the installed datom is older. Ask
+everyone who writes to a repo to upgrade together.
 
 Older releases are not all stopped. datom 0.2.0 checks the floor only in its
 writes, and only as it was when \code{\link[=datom_get_conn]{datom_get_conn()}} connected, so a session
 already connected keeps writing until R is restarted; its \verb{datom_repo_*}
 commands are never stopped. Releases before 0.2.0 never read it. A write
 already running when a teammate raises the floor still lands; the next
-command stops. A repo made by 0.2.0 that no 0.3.0 build has written to or
-repointed has no floor yet.
+command stops. A repo made before 0.3.0 has no floor, and datom 0.3.0 does
+not write to it (see "Which branch writes to storage" below).
+}
+
+\section{Which branch writes to storage}{
+
+A project has one publish branch, recorded as \code{publish_branch} in
+\code{.datom/project.yaml} by \code{\link[=datom_init_repo]{datom_init_repo()}} (\code{"main"} unless you chose
+another), and only work on it reaches storage. On any other branch, or a
+detached HEAD, \code{datom_write()}, \code{\link[=datom_write_set]{datom_write_set()}}, \code{\link[=datom_sync]{datom_sync()}},
+\code{\link[=datom_validate]{datom_validate()}} with \code{fix = TRUE}, \code{\link[=datom_repo_set_data_store]{datom_repo_set_data_store()}} and
+\code{\link[=datom_repo_attach_governance]{datom_repo_attach_governance()}} stop before writing to storage or pushing,
+and name the
+branch to go back to with \code{\link[=datom_repo_switch]{datom_repo_switch()}}. Reads, \code{\link[=datom_pull]{datom_pull()}},
+\code{\link[=datom_repo_commit]{datom_repo_commit()}}, \code{\link[=datom_repo_push]{datom_repo_push()}}, \code{\link[=datom_repo_switch]{datom_repo_switch()}},
+\code{\link[=datom_storage_copy]{datom_storage_copy()}} and \code{\link[=datom_storage_delete_prefix]{datom_storage_delete_prefix()}} work on any
+branch.
+
+A project created before datom 0.3.0 records no publish branch, so those
+commands stop on every branch, saying so; datom does not assume \code{"main"}.
+It still reads as before. To keep writing it, install the datom release it
+was made with, or create a new project with this release and write its
+tables into it; version history is not carried over.
 }
 
 \examples{

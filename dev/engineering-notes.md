@@ -122,6 +122,7 @@ commit with `git log --oneline -1 -- R/ man/ tests/ vignettes/`.
 - libgit2 lists config keys lower-cased
 - What git2r stages, and what a commit-shaped test actually proves; also relevant to `dev/notes/testing.md`
 - Reading a file as one commit left it, and why tree indexing lies
+- Branches: what git2r does, and what datom checks itself
 
 ### `dev/notes/documents.md`
 
@@ -139,6 +140,7 @@ commit with `git log --oneline -1 -- R/ man/ tests/ vignettes/`.
 - Adding a field to a metadata document is not the same size of change on each list
 - A field only storage may carry has to be merged, not appended; also relevant to `dev/notes/write-protocol.md`
 - The writer floor; also relevant to `dev/notes/write-protocol.md`
+- Notes on version-history entries (#165)
 
 ### `dev/notes/governance.md`
 

@@ -156,12 +156,19 @@ rc_run_call <- function(storage, call) {
 }
 
 # Run a call and describe what R datom did: the result, or the refusal's first
-# class and message, plus any warnings that carry a language-neutral name.
+# class and message, plus any warnings that carry a language-neutral name, and
+# the lines of the notes message (`datom_version_note`) when a read shows one:
+# header first, then each note line as printed.
 rc_observe <- function(storage, call) {
   warnings <- character()
+  notes <- character()
+  record_notes <- function(m) {
+    notes <<- c(notes, strsplit(conditionMessage(m), "\n", fixed = TRUE)[[1L]])
+  }
   out <- withCallingHandlers(
     tryCatch(
-      suppressMessages(rc_run_call(storage, call)),
+      suppressMessages(withCallingHandlers(rc_run_call(storage, call),
+                                           datom_version_note = record_notes)),
       error = function(e) list(ok = FALSE, r_class = class(e)[[1L]],
                                r_message = conditionMessage(e))
     ),
@@ -172,6 +179,7 @@ rc_observe <- function(storage, call) {
     }
   )
   if (length(warnings)) out$warnings <- rc_arr(unique(warnings))
+  if (length(notes)) out$notes <- rc_arr(notes)
   out
 }
 

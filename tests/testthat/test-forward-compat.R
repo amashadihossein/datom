@@ -34,6 +34,7 @@ local_fc_project <- function(env = parent.frame()) {
 
   git2r::init(bare_dir, bare = TRUE)
   repo <- git2r::init(repo_dir)
+  test_record_publish_branch(repo_dir)
   git2r::config(repo, user.name = "FC Test", user.email = "fc@test.com")
   writeLines("init", fs::path(repo_dir, "README.md"))
   git2r::add(repo, "README.md")
@@ -277,6 +278,7 @@ test_that("every field written onto a manifest row is in the row vocabulary", {
 
   # A set row, written through the real verb into the same repo.
   write_product_config(fx$repo_dir, "fc-project", "fc-product")
+  test_record_publish_branch(fx$repo_dir)
   version <- datom_history(fx$conn, "dm", short_hash = FALSE)$version[[1L]]
   suppressMessages(datom_write_set(
     fx$conn, list(datom_member(fx$conn, "dm", version))
@@ -498,7 +500,7 @@ test_that("an unplaceable field beside the manifest's artifact list survives a w
 
 # === round trip 4: an entry in the version history ============================
 
-test_that("an unplaceable field on a version-history entry survives a later write (AC34)", {
+test_that("an unplaceable field on a version-history entry survives a later write (AC34), notes included (R10.2)", {
   # The fourth surface, and safe for the same reason as the manifest's top level:
   # the history list is read and the new version is prepended, so an entry
   # already in it is never rebuilt. Pinned rather than argued, because the
@@ -513,6 +515,8 @@ test_that("an unplaceable field on a version-history entry survives a later writ
     fs::path(fx$repo_dir, "dm", "version_history.json"),
     function(history) {
       history[[1]]$future_history_field <- "keep me"
+      # The field #165's readers show, written by a later feature (R10.2).
+      history[[1]]$notes <- list(list(text = "a note"))
       history
     }
   )
@@ -528,6 +532,8 @@ test_that("an unplaceable field on a version-history entry survives a later writ
   expect_identical(
     fc_stored_history(fx, "dm")[[2]]$future_history_field, "keep me"
   )
+  expect_identical(history[[2]]$notes[[1]]$text, "a note")
+  expect_identical(fc_stored_history(fx, "dm")[[2]]$notes[[1]]$text, "a note")
 })
 
 

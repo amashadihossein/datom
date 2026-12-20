@@ -618,3 +618,37 @@ test_that(".datom_project_schema is separate from the repo-wide ceiling", {
   expect_length(.datom_project_schema, 1L)
   expect_gte(.datom_project_schema, 1L)
 })
+
+# --- .datom_is_branch_name() ----------------------------------------------------
+
+test_that(".datom_is_branch_name() follows git's branch-name rules (P4)", {
+  # The table from research/probe-branch-names.R, where every row but the last
+  # two matched `git check-ref-format --branch`. `@` and `a//b` are refused
+  # here although git (`@`) and libgit2 (`a//b`) accept them.
+  accepted <- c("main", "master", "trunk", "feature/x", "release-1.0", "a_b",
+                "v2", "\u00e9t\u00e9")
+  refused <- c("", "HEAD", "@", "bad..name", "-dash", "/lead", "end/", "end.",
+               "a//b", ".hidden", "a/.b", "x.lock", "a.lock/b", "a@{b",
+               "a b", "tab\tname", "line\nbreak", "x\001y", "del\177",
+               "col:on", "q?", "star*", "br[ack", "back\\slash", "tilde~",
+               "caret^",
+               # Refused although git on Linux and macOS accepts them: Windows
+               # forbids them in file names, and libgit2 there refuses such a
+               # branch (decision 34).
+               "a\"b", "a<b", "a>b", "a|b",
+               # A part ending in "." (decision 35): git refuses it only at the
+               # end of the whole name; Windows strips trailing dots.
+               "v1./x", "a./b./c")
+  for (x in accepted) expect_true(.datom_is_branch_name(x), info = x)
+  for (x in refused) expect_false(.datom_is_branch_name(x), info = encodeString(x))
+})
+
+test_that(".datom_is_branch_name() is FALSE, never an error, for anything not one string", {
+  for (x in list(NULL, NA_character_, NA, character(0), c("a", "b"), 1, TRUE,
+                 list("main"), factor("main"))) {
+    expect_false(.datom_is_branch_name(x), info = deparse(x))
+  }
+  bad <- "caf\xe9"
+  Encoding(bad) <- "UTF-8"
+  expect_false(.datom_is_branch_name(bad))
+})

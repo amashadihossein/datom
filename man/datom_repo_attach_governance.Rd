@@ -56,7 +56,8 @@ staged (a write stopped partway), since the commit would take it.
 
 It pulls first and stops, changing nothing, when the installed datom is older
 than the repo's writer floor. It never raises the floor; see
-"Which datom may write to a repo" in \code{\link[=datom_write]{datom_write()}}.
+"Which datom may write to a repo" in \code{\link[=datom_write]{datom_write()}}. It runs only on the
+project's publish branch; see "Which branch writes to storage" there.
 }
 \examples{
 # Offline, self-contained: a bare git repo stands in for GitHub and a

@@ -30,6 +30,64 @@ test_head_refspec <- function(repo) {
   paste0("refs/heads/", test_head_branch(repo))
 }
 
+#' Record a Fixture Repo's Branch as Its Publish Branch
+#'
+#' For a fixture that writes `.datom/project.yaml` by hand and then writes to
+#' storage: `datom_init_repo()` records `publish_branch`, and a write on any
+#' other branch, or in a repo with none, is refused. The branch is read from the
+#' repo's own HEAD file, which works before the first commit, and never
+#' hard-coded: git2r names a new repo's first branch from git's
+#' `init.defaultBranch`, so it is `master` on one CI leg and `main` on another
+#' (#106). Other fields of the file are kept.
+#'
+#' @param repo_dir The fixture repo's root (a working tree with `.git/`).
+#' @return Invisibly, the branch recorded.
+test_record_publish_branch <- function(repo_dir) {
+  head <- readLines(file.path(repo_dir, ".git", "HEAD"), warn = FALSE)[[1]]
+  if (!startsWith(head, "ref: refs/heads/")) {
+    stop("test_record_publish_branch(): HEAD is detached in ", repo_dir, call. = FALSE)
+  }
+  branch <- sub("^ref: refs/heads/", "", head)
+  path <- file.path(repo_dir, ".datom", "project.yaml")
+  dir.create(dirname(path), showWarnings = FALSE, recursive = TRUE)
+  cfg <- if (file.exists(path)) yaml::read_yaml(path) else list()
+  cfg$publish_branch <- branch
+  yaml::write_yaml(cfg, path)
+  invisible(branch)
+}
+
+#' Let a Test on a Plain Folder Past the Publish-Branch Check
+#'
+#' For a test that runs a write command on a folder that is not a git repo, with
+#' git and storage steps mocked, to check something else (argument checks, the
+#' format check, what a sync records). The branch check would refuse such a
+#' folder, which has no branch and usually no `project.yaml`. A test of the
+#' branch rule itself uses a real project instead.
+#'
+#' @param env Frame the mock lasts for.
+local_on_publish_branch <- function(env = parent.frame()) {
+  testthat::local_mocked_bindings(
+    .datom_check_publish_branch = function(conn, call = NULL) invisible("main"),
+    .env = env
+  )
+}
+
+#' Remove the Publish Branch from a Fixture Repo's Config
+#'
+#' Makes a fixture look like a repo created before datom 0.3.0, which records no
+#' `publish_branch`, for the tests of the refusal such a repo gets. Other fields
+#' of the file are kept; the edit is not committed.
+#'
+#' @param repo_dir The fixture repo's root.
+#' @return Invisibly, the path of the file.
+drop_publish_branch <- function(repo_dir) {
+  path <- file.path(repo_dir, ".datom", "project.yaml")
+  cfg <- yaml::read_yaml(path)
+  cfg$publish_branch <- NULL
+  yaml::write_yaml(cfg, path)
+  invisible(path)
+}
+
 #' Skip a Test When git2r Is Not Installed
 #'
 #' git2r is a suggested package. A test that calls `git2r::` itself skips on

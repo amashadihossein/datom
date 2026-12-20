@@ -363,7 +363,7 @@ test_that("every refusal of the format check names the installed datom version",
 
   jsonlite::write_json(list(schema_version = .datom_supported_schema, items = list()),
                        file.path(repo, ".datom", "manifest.json"), auto_unbox = TRUE)
-  err <- expect_error(.datom_check_write_entry(list(path = repo), NULL),
+  err <- expect_error(.datom_check_write_documents(list(path = repo), NULL),
                       class = "datom_shape_unreachable")
   expect_match(mc_msg(err), paste0("Installed datom is ", installed), fixed = TRUE)
 

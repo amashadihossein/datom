@@ -178,3 +178,24 @@ s3-credential-function (2026-12-01).
   and releases before 0.2.0 never read the field. Describe the floor with that split (the help's
   "Which datom may write to a repo" in `?datom_write`).
 
+
+### Notes on version-history entries (#165)
+
+`datom_read()` shows the `notes` of every history entry on the data file it reads
+(`R/version-notes.R`). The full rule and steps are in the shared reader cases' README
+(`tests/testthat/fixtures/reader-cases/README.md`, "Notes"), which datom-py follows. Traps met
+building it:
+
+- **A JSON array and a JSON object both arrive as R lists** (datom reads JSON with
+  `simplifyVector = FALSE`); only the names tell them apart. `notes` must be an unnamed list and
+  each note a named one.
+- **Write a character range above U+00FF with R's `\u` escapes, not PCRE's `\x{...}`.** When both
+  the pattern and the text are plain ASCII, R compiles the pattern byte by byte, and `\x{202A}`
+  fails to compile, so every plain-ASCII note would error. With `\u` the pattern is UTF-8.
+- **jsonlite ends a string at an escaped `\u0000`**, because an R string cannot hold the character.
+  Python keeps it. The rule pins R's behaviour (a text ends at its first U+0000), and a test writes
+  the escape into the stored JSON text, since no R value can carry it.
+- **A note is data**: never a cli or glue template. The message is built in base R
+  (`message(structure(class = c("datom_version_note", "message", "condition"), ...))`).
+- **A note added to storage's copy of the history alone does not survive the next write**, which
+  uploads the clone's history. Whatever later writes notes must commit them to git.

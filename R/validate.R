@@ -111,7 +111,9 @@ datom_repository_check <- function(path) {
 #'
 #' With `fix = TRUE` it stops, as a write does, when the installed datom is older
 #' than the repo's writer floor; see "Which datom may write to a repo" in
-#' [datom_write()].
+#' [datom_write()]. It also stops, before checking anything, when the clone is
+#' not on the project's publish branch; see "Which branch writes to storage"
+#' there.
 #'
 #' @param conn A `datom_conn` object from [datom_get_conn()].
 #' @param fix If `TRUE`, runs the repair after the checks, whether or not they
@@ -198,6 +200,14 @@ datom_validate <- function(conn, fix = FALSE) {
       "Validation requires a local git repo path.",
       "i" = "Use {.fn datom_get_conn} with a datom-initialized repo."
     ))
+  }
+  # The repair writes storage, so only from the publish branch (#156). Checked
+  # here, before the read-only checks below, so a refusal comes before a report
+  # that seems to promise a repair; the repair's own path checks again.
+  # `datom_validate(conn)` without `fix` reports on any branch.
+  if (isTRUE(fix)) {
+    .datom_check_writer_floor(conn)
+    .datom_check_publish_branch(conn)
   }
 
   # --- Repo-level file checks ---

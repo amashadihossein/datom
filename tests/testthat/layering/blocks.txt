@@ -45,6 +45,7 @@ forward-compat.R
 manifest-rebuild.R
 manifest.R
 conn-class.R
+version-notes.R
 
 [governance]
 > Reading the governance side: where a project's data lives (ref.json), the governance pointer,
@@ -60,6 +61,7 @@ projects.R
 heal.R
 write-steps.R
 pull-push.R
+publish-branch.R
 
 [connection]
 > Opening a connection: working out the role (developer or reader), where the data is, and that
@@ -97,3 +99,4 @@ summary.R
 > Creating, cloning, moving and deleting a project, and committing or pushing the user's own
 > files in it.
 repo.R
+repo-switch.R

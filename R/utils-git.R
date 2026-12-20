@@ -5,16 +5,27 @@
 
 # --- Runtime check -----------------------------------------------------------
 
+# The oldest git2r datom's git code is known to work on: `git2r::init(branch =)`
+# was probed on 0.33.0 and 0.36.2. git2r's own NEWS says the argument arrived in
+# 0.29.0, but nobody has run datom there. Kept equal to the floor in DESCRIPTION
+# by a test.
+.datom_git2r_min_version <- "0.33.0"
+
 #' Check git2r Availability
 #'
-#' Aborts with a helpful message if git2r is not installed.
+#' Aborts with a helpful message if git2r is not installed, or is older than
+#' `.datom_git2r_min_version`. git2r is in Suggests, where R enforces no
+#' minimum version, so the floor in `DESCRIPTION` is checked here; without it an
+#' older git2r fails deep inside init with "unused argument".
 #'
 #' @return Invisible TRUE if available.
 #' @keywords internal
 .datom_check_git2r <- function() {
-  if (!requireNamespace("git2r", quietly = TRUE)) {
+  ok <- requireNamespace("git2r", quietly = TRUE) &&
+    utils::packageVersion("git2r") >= .datom_git2r_min_version
+  if (!ok) {
     cli::cli_abort(c(
-      "Package {.pkg git2r} is required for git operations.",
+      "Package {.pkg git2r} (>= {(.datom_git2r_min_version)}) is required for git operations.",
       "i" = "Install with {.code install.packages(\"git2r\")}"
     ))
   }
@@ -382,30 +393,57 @@
 }
 
 
+#' Stop: the Current Branch Has No Commits Yet
+#'
+#' A repo with no references, or a HEAD naming a branch with no commits while
+#' other branches have them (what `git checkout --orphan`, or a HEAD edited by
+#' hand, leaves). No datom command makes either state; state made with git
+#' directly is not supported, so the stop offers no way out (decision 33). Shared
+#' by [.datom_git_branch()] and `datom_repo_switch()`, so the two say the same.
+#'
+#' @param call The frame the stop reports as its caller.
+#' @keywords internal
+.datom_stop_branch_no_commits <- function(call = rlang::caller_env()) {
+  cli::cli_abort(
+    "Cannot determine the branch: the current branch has no commits yet.",
+    class = "datom_branch_no_commits",
+    call = call
+  )
+}
+
 #' Get Current Branch
 #'
-#' Returns the name of the currently checked-out branch.
-#' Aborts on detached HEAD (datom requires a branch).
+#' Returns the name of the currently checked-out branch. Stops when there is
+#' none to name, in two ways:
+#'
+#' * **A branch with no commits yet** (class `datom_branch_no_commits`): a repo
+#'   with no references, or one whose HEAD names a branch with no commits while
+#'   other branches have them -- what `git checkout --orphan`, or a HEAD edited
+#'   by hand, leaves. git2r reports the second as not detached and with no
+#'   `repository_head()`. No datom command makes either state, and state made
+#'   with git directly is not supported, so the stop offers no way out
+#'   (decision 33). `datom_repo_switch()` refuses from it too.
+#' * **A detached HEAD** (class `datom_detached_head`): the stop names
+#'   `datom_repo_switch()`, which works from a detached HEAD, and no git
+#'   command.
 #'
 #' @param path Repository path.
+#' @param call The frame the stops report as their caller, so a command that
+#'   checks the branch is named in the error header rather than this helper.
+#' @param switch_to Branch to name in the detached-HEAD advice, when the caller
+#'   knows which one the command needs (the publish branch); `NULL` names none.
 #' @return Branch name as a string.
 #' @keywords internal
-.datom_git_branch <- function(path) {
+.datom_git_branch <- function(path, call = rlang::caller_env(), switch_to = NULL) {
   .datom_check_git2r()
-
   repo <- tryCatch(
     git2r::repository(path),
     error = function(e) {
-      cli::cli_abort("Not a git repository: {.path {path}}")
+      cli::cli_abort("Not a git repository: {.path {path}}", call = call)
     }
   )
 
-  if (git2r::is_empty(repo)) {
-    cli::cli_abort(c(
-      "Cannot determine branch \u2014 repository has no commits.",
-      "i" = "Create an initial commit first."
-    ))
-  }
+  if (.datom_git_has_no_refs(repo)) .datom_stop_branch_no_commits(call)
 
   head_ref <- tryCatch(
     git2r::repository_head(repo),
@@ -413,15 +451,25 @@
       cli::cli_abort(c(
         "Cannot determine branch.",
         "x" = e$message
-      ))
+      ), call = call)
     }
   )
+  # An unborn branch: HEAD names a branch with no commits, so there is no head
+  # reference, yet git2r does not call it detached.
+  if (is.null(head_ref) && !git2r::is_detached(repo)) .datom_stop_branch_no_commits(call)
 
   if (!git2r::is_branch(head_ref)) {
-    cli::cli_abort(c(
-      "HEAD is detached \u2014 datom requires a branch.",
-      "i" = "Check out a branch with {.code git checkout <branch>}"
-    ))
+    # encodeString(), so a name holding a quote (git allows `a"b`) gives valid R.
+    target <- if (is.null(switch_to)) "<branch>" else switch_to
+    advice <- paste0("datom_repo_switch(conn, ", encodeString(target, quote = "\""), ")")
+    cli::cli_abort(
+      c(
+        "HEAD is detached: datom works on a branch.",
+        "i" = "Switch to one with {.code {advice}}."
+      ),
+      class = "datom_detached_head",
+      call = call
+    )
   }
 
   head_ref$name
@@ -694,7 +742,51 @@
   }
 
   if (!git2r::is_bare(repo)) return("not_bare")
-  if (git2r::is_empty(repo)) "empty_bare" else "bare_with_history"
+  if (.datom_git_has_no_refs(repo)) "empty_bare" else "bare_with_history"
+}
+
+#' Does a Repo Hold No Branches or Tags?
+#'
+#' The test for "nothing has been committed or pushed here yet". Not
+#' `git2r::is_empty()`: that is libgit2's `git_repository_is_empty()`, which is
+#' `TRUE` only when HEAD names git's default initial branch (`master`, or
+#' `init.defaultBranch`) and that branch is unborn. A repo with no commits whose
+#' HEAD names any other branch -- one made with `git2r::init(branch = "main")`
+#' on a machine whose default is `master`, or one whose HEAD datom has pointed
+#' at a project's publish branch -- reports `FALSE`, so it would read as having
+#' history. The answer here depends only on what the repo holds, not on HEAD's
+#' name or the machine's git settings. HEAD itself is not a reference here.
+#'
+#' @param repo A `git2r::repository` handle.
+#' @return `TRUE` when the repo has no references.
+#' @keywords internal
+.datom_git_has_no_refs <- function(repo) {
+  length(git2r::references(repo)) == 0L
+}
+
+#' Point an Empty Bare Repo's HEAD at a Branch
+#'
+#' What GitHub does for the first branch pushed to an empty repo, done by hand
+#' for a folder remote: a bare repo made with `git2r::init(bare = TRUE)` names
+#' git's default branch in HEAD (`master` on a machine with no setting), and a
+#' fresh clone of it after a different branch is pushed reports success and
+#' checks out nothing. git2r has no call to set a bare repo's HEAD, so the file
+#' is written directly.
+#'
+#' Written as raw bytes with a plain `\n`: a text connection writes `\r\n` on
+#' Windows. Called only for a remote that [.datom_init_folder_remote()] has
+#' found empty and bare, so there is nothing in it to lose; it still reads as
+#' empty afterwards ([.datom_git_has_no_refs()]), so a failed push leaves it
+#' usable by a re-run.
+#'
+#' @param path Path to the bare repo.
+#' @param branch Branch name, already checked by [.datom_is_branch_name()].
+#' @return Invisibly, `path`.
+#' @keywords internal
+.datom_point_bare_head <- function(path, branch) {
+  bytes <- charToRaw(enc2utf8(paste0("ref: refs/heads/", branch, "\n")))
+  writeBin(bytes, fs::path(path, "HEAD"))
+  invisible(path)
 }
 
 

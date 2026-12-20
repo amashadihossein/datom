@@ -35,6 +35,7 @@ local_identity_project <- function(env = parent.frame()) {
 
   git2r::init(bare_dir, bare = TRUE)
   repo <- git2r::init(repo_dir)
+  test_record_publish_branch(repo_dir)
   git2r::config(repo, user.name = "Identity Test", user.email = "id@test.com")
   writeLines("init", fs::path(repo_dir, "README.md"))
   git2r::add(repo, "README.md")

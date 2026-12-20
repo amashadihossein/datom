@@ -134,6 +134,15 @@ for (i in seq_len(17L)) {
 }
 vt_shared <- firsts[duplicated(firsts)][[1L]]
 
+# nt: three versions on one data file (two metadata-only changes), so the
+# notes-malformed case has three entries a read gathers notes from.
+nt <- data.frame(i = 1:2)
+quiet(datom_write(conn, data = nt, name = "nt", message = "Notes table"))
+quiet(datom_write(conn, data = nt, name = "nt", metadata = list(description = "a"),
+                  message = "Describe it"))
+quiet(datom_write(conn, data = nt, name = "nt", metadata = list(description = "b"),
+                  message = "Describe it again"))
+
 meta_dir <- function(s, name) file.path(s, "datom", name, ".metadata")
 current_meta <- function(name) {
   jsonlite::read_json(file.path(meta_dir(storage, name), "metadata.json"))
@@ -229,11 +238,17 @@ make_case <- function(id, description, artifacts, call, error = NULL,
   dir.create(dest, recursive = TRUE)
   # Paths inside the zip are relative to the storage root (`datom/...`). -X
   # leaves out file attributes that vary by machine.
-  zipfile <- normalizePath(file.path(dest, "storage.zip"), mustWork = FALSE)
+  # The zip path is made absolute from the folder, which exists: R does not
+  # make a path to a missing file absolute, and zip runs from another folder.
+  zipfile <- file.path(normalizePath(dest), "storage.zip")
   owd <- setwd(file.path(tmp, "storage"))
-  utils::zip(zipfile, list.files(".", recursive = TRUE, all.files = TRUE),
-             flags = "-q -X")
+  status <- utils::zip(zipfile, list.files(".", recursive = TRUE, all.files = TRUE),
+                       flags = "-q -X")
   setwd(owd)
+  if (!identical(as.integer(status), 0L) || !file.exists(zipfile)) {
+    unlink(dest, recursive = TRUE)
+    stop(sprintf("case %s: zip failed (status %s)", id, status))
+  }
   jsonlite::write_json(case, file.path(dest, "case.json"), auto_unbox = TRUE,
                        pretty = TRUE, null = "null", digits = NA)
   new_cases <<- new_cases + 1L
@@ -455,6 +470,82 @@ edited = "data_sha set to \"../x\" in dm's metadata.json.",
 edit = function(s) edit_text(file.path(meta_dir(s, "dm"), "metadata.json"),
                              sprintf("\"data_sha\": \"%s\"", dm_current_sha),
                              "\"data_sha\": \"../x\""))
+
+# Notes on version-history entries (#165). Notes are added to storage's copy of
+# the history after the writes, as a later feature will write them: each entry
+# of `version_history.json` (newest first) may carry `notes`, an array of
+# objects with a `text` string.
+set_notes <- function(s, name, by_entry) {
+  path <- file.path(meta_dir(s, name), "version_history.json")
+  h <- jsonlite::read_json(path, simplifyVector = FALSE)
+  stopifnot(length(h) == length(by_entry))
+  for (i in seq_along(h)) if (!is.null(by_entry[[i]])) h[[i]]["notes"] <- list(by_entry[[i]])
+  jsonlite::write_json(h, path, auto_unbox = TRUE, pretty = TRUE, digits = NA)
+  path
+}
+note <- function(text) list(text = text)
+ESC <- intToUtf8(27L)
+
+make_case("notes-shown", paste(
+  "Read a table whose history carries notes. The read gathers the notes of",
+  "every entry on the data file read (here the current version and the one",
+  "before it, a metadata-only change), in file order, cleans each, skips one",
+  "left empty, cuts at 500 code points, drops repeated lines and shows ten,",
+  "then counts the rest. The oldest entry is another data file: not shown."
+), "dm", list(op = "read_table", name = "dm", version = NULL),
+edited = paste(
+  "Added `notes` to the three entries of dm's version_history.json (newest",
+  "first): nine notes on the current version, seven on the one before, one on the",
+  "oldest. One note's text then had `\\u0000` written into the JSON by hand,",
+  "since R cannot hold that character."
+),
+edit = function(s) {
+  path <- set_notes(s, "dm", list(
+    list(
+      note("Rows for 2 people erased on 2027-03-01 under request 123."),
+      note(paste0("Braces {x} and {.val y}; colour ", ESC, "[31mred", ESC, "[0m.")),
+      note(paste0("A ", ESC, "]8;;https://example.com", ESC, "\\link", ESC, "]8;;",
+                  ESC, "\\, a CSI \u009b31m, and \u202Ereversed\u202C text.")),
+      note("\u00a0Leading no-break space,\nthen a newline\tand a tab."),
+      note("Rows erased@NUL@ -- do not use v2"),
+      note(strrep("\u00e9", 600L)),
+      note(strrep("x", 500L)),
+      note(paste0(strrep("x", 500L), "yyy")),
+      note("Same text on two entries.")
+    ),
+    list(
+      note("Same text on two entries."),
+      note("\a\t"),
+      note(paste0(strrep("z", 500L), "a")),
+      note(paste0(strrep("z", 500L), "b")),
+      note("Extra note 1."),
+      note("Extra note 2."),
+      note("Extra note 3.")
+    ),
+    list(note("Not shown: this entry is on another data file."))
+  ))
+  edit_text(path, "@NUL@", "\\u0000")
+})
+
+make_case("notes-malformed", paste(
+  "Read a table whose history carries `notes` values a reader must skip",
+  "without an error or a warning: notes as a string, notes as an object, and",
+  "notes that are a string, an array, an object without `text`, a number as",
+  "`text`, and a `text` of only control characters. No notes are shown."
+), "nt", list(op = "read_table", name = "nt", version = NULL),
+edited = paste(
+  "Added `notes` to the three entries of nt's version_history.json, all on one",
+  "data file: an array of malformed notes on the current version, an object",
+  "on the one before, a string on the oldest."
+),
+edit = function(s) {
+  set_notes(s, "nt", list(
+    list("a bare string", list("a"), list(txt = "no text"), list(text = 1L),
+         note(paste0(ESC, "\001\t\n"))),
+    list(k = note("a")),
+    "a string"
+  ))
+})
 
 cat(sprintf("\n%d new case(s) in %s\n", new_cases, out_dir))
 unlink(root, recursive = TRUE)

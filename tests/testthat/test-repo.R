@@ -68,6 +68,11 @@ write_project_yaml <- function(path, extra_storage = NULL, schema_version = NULL
   if (!is.null(schema_version)) cfg$schema_version <- schema_version
   fs::dir_create(fs::path(path, ".datom"))
   yaml::write_yaml(cfg, fs::path(path, ".datom", "project.yaml"))
+  # The repo commands refuse off the publish branch, after their check for
+  # uncommitted files, so the branch is recorded here, before any caller
+  # commits the file. Only where the folder is a git repo already: some callers
+  # make it one later, or never.
+  if (file.exists(fs::path(path, ".git", "HEAD"))) test_record_publish_branch(path)
 }
 
 
@@ -225,6 +230,7 @@ test_that("datom_repo_set_data_store() storage.governance is untouched", {
     )
     fs::dir_create(fs::path(repo_path, ".datom"))
     yaml::write_yaml(cfg, fs::path(repo_path, ".datom", "project.yaml"))
+    test_record_publish_branch(repo_path)  # before the commit, so git status stays clean
 
     repo <- git2r::repository(repo_path)
     git2r::add(repo, ".datom/project.yaml")
@@ -324,6 +330,7 @@ repoint_from <- function(data_block, new_store) {
   )
   fs::dir_create(fs::path(repo_path, ".datom"))
   yaml::write_yaml(cfg, fs::path(repo_path, ".datom", "project.yaml"))
+  test_record_publish_branch(repo_path)  # before the commit, so git status stays clean
   repo <- git2r::repository(repo_path)
   git2r::add(repo, ".datom/project.yaml")
   git2r::commit(repo, message = "init")

@@ -1,0 +1,68 @@
+== 1. Exported commands that can reach a storage write ( 53 exports )
+  datom_init_repo                check reachable: FALSE writes via: s3_write_json local_write_json
+  datom_repo_attach_governance   check reachable: TRUE  writes via: s3_write_json local_write_json
+  datom_storage_copy             check reachable: FALSE writes via: put_object / file_copy in its own body
+  datom_storage_delete_prefix    check reachable: FALSE writes via: s3_delete_prefix local_delete_prefix
+  datom_sync                     check reachable: TRUE  writes via: s3_upload_absent local_upload_absent s3_write_json local_write_json
+  datom_validate                 check reachable: TRUE  writes via: s3_upload_absent local_upload_absent s3_write_json local_write_json
+  datom_write                    check reachable: TRUE  writes via: s3_upload_absent local_upload_absent s3_write_json local_write_json
+  datom_write_set                check reachable: TRUE  writes via: s3_upload_absent local_upload_absent s3_write_json local_write_json
+
+== 2. Exported commands that reach the branch check
+  datom_repo_attach_governance, datom_repo_set_data_store, datom_sync, datom_validate, datom_write, datom_write_set 
+
+== 3. Exported commands that push to the git remote without the check
+  datom_init_repo, datom_repo_commit, datom_repo_push 
+
+== 4. Functions that can write storage but that no exported command reaches
+  .datom_storage_delete_governance_json, .datom_sync_governance_json, .datom_write_metadata, .datom_storage_upload 
+
+== 5. Statement order in each command that reaches the check
+   CHECK = reaches the branch check; WRITE = a storage write; GIT = commit, pull or push;
+   ret = can return or stop. Untagged statements are not shown.
+
+  datom_repo_attach_governance
+    [GIT                ] .datom_check_before_commit(conn, ".datom/governance.json")
+    [CHECK              ] .datom_check_publish_branch(conn)
+    [GIT                ] .datom_writer_floor_gate(conn)
+    [GIT                ] sha <- .datom_git_commit(conn$path, files = ".datom/governance.json", message = 
+    [GIT                ] .datom_push_naming_unpublished(conn)
+    [WRITE              ] tryCatch(.datom_storage_write_governance_json(conn, gov_json), error = function(
+
+  datom_repo_set_data_store
+    [GIT                ] .datom_check_before_commit(conn, ".datom/project.yaml")
+    [CHECK              ] .datom_check_publish_branch(conn)
+    [GIT                ] .datom_writer_floor_gate(conn)
+    [GIT                ] sha <- .datom_git_commit(conn$path, files = ".datom/project.yaml", message = com
+    [GIT                ] .datom_push_naming_unpublished(conn)
+
+  datom_sync
+    [ret                ] if (isTRUE(context$product)) {
+    [CHECK              ] .datom_check_write_entry(conn, own)
+    [GIT                ] .datom_heal(conn, artifact = own, rewrite = rewrite)
+    [CHECK,GIT          ] .datom_pull_before_write(conn)
+    [WRITE,GIT          ] published <- names(.datom_heal_publish(conn, artifact = own)$published)
+    [ret                ] if (n_todo == 0L) {
+    [CHECK,WRITE,GIT    ] for (i in todo_idx) {
+
+  datom_validate
+    [CHECK              ] if (isTRUE(fix)) {
+    [CHECK,WRITE,GIT    ] if (isTRUE(fix)) {
+
+  datom_write
+    [CHECK              ] .datom_check_write_entry(conn, name)
+    [CHECK,WRITE,GIT,ret] if (is.null(data) && is.null(name)) {
+    [CHECK,WRITE,GIT,ret] if (is.null(data) && !is.null(name)) {
+    [CHECK,WRITE,GIT    ] if (!isTRUE(.healed)) {
+    [ret                ] if (change_type == "none") {
+    [WRITE              ] parquet_decision <- .datom_resolve_parquet_sha(conn, name, data_sha, tmp, change
+    [WRITE,GIT          ] commit_sha <- .datom_commit_and_publish(conn, name, git_paths = c(write_result$g
+
+  datom_write_set
+    [CHECK              ] .datom_check_write_entry(conn, name)
+    [GIT                ] .datom_heal(conn, artifact = name)
+    [CHECK,GIT          ] .datom_pull_before_write(conn)
+    [WRITE,GIT          ] .datom_heal_publish(conn, artifact = name)
+    [ret                ] if (change_type == "none") {
+    [WRITE              ] document_decision <- .datom_resolve_document_sha(conn, name, data_sha, payload_t
+    [WRITE,GIT          ] commit_sha <- .datom_commit_and_publish(conn, name, git_paths = c(write_result$g

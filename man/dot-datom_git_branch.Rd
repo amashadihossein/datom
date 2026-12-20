@@ -4,16 +4,36 @@
 \alias{.datom_git_branch}
 \title{Get Current Branch}
 \usage{
-.datom_git_branch(path)
+.datom_git_branch(path, call = rlang::caller_env(), switch_to = NULL)
 }
 \arguments{
 \item{path}{Repository path.}
+
+\item{call}{The frame the stops report as their caller, so a command that
+checks the branch is named in the error header rather than this helper.}
+
+\item{switch_to}{Branch to name in the detached-HEAD advice, when the caller
+knows which one the command needs (the publish branch); \code{NULL} names none.}
 }
 \value{
 Branch name as a string.
 }
 \description{
-Returns the name of the currently checked-out branch.
-Aborts on detached HEAD (datom requires a branch).
+Returns the name of the currently checked-out branch. Stops when there is
+none to name, in two ways:
+}
+\details{
+\itemize{
+\item \strong{A branch with no commits yet} (class \code{datom_branch_no_commits}): a repo
+with no references, or one whose HEAD names a branch with no commits while
+other branches have them -- what \verb{git checkout --orphan}, or a HEAD edited
+by hand, leaves. git2r reports the second as not detached and with no
+\code{repository_head()}. No datom command makes either state, and state made
+with git directly is not supported, so the stop offers no way out
+(decision 33). \code{datom_repo_switch()} refuses from it too.
+\item \strong{A detached HEAD} (class \code{datom_detached_head}): the stop names
+\code{datom_repo_switch()}, which works from a detached HEAD, and no git
+command.
+}
 }
 \keyword{internal}

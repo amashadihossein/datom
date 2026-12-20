@@ -354,6 +354,7 @@ test_that("Feature: datom-cv1, Property 15: a multi-offender table aborts once n
 test_that("Feature: datom-cv1, Property 15: a refused table leaves no git, storage, or manifest state", {
   withr::with_tempdir({
     repo <- git2r::init(".")
+    test_record_publish_branch(".")
     git2r::config(repo, user.name = "Writer", user.email = "w@test.com")
     writeLines("init", "README.md")
     git2r::add(repo, "README.md")

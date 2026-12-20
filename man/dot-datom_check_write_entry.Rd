@@ -4,7 +4,7 @@
 \alias{.datom_check_write_entry}
 \title{Everything a Write Must Clear Before It Starts}
 \usage{
-.datom_check_write_entry(conn, artifact = NULL)
+.datom_check_write_entry(conn, artifact = NULL, call = rlang::caller_env())
 }
 \arguments{
 \item{conn}{A \code{datom_conn} object.}
@@ -13,6 +13,9 @@
 set write; every table in the preview for \code{\link[=datom_sync]{datom_sync()}}, whose one heal may
 publish any of them), or \code{NULL} to check every artifact present in the
 clone.}
+
+\item{call}{The frame a refusal reports as its caller. Each write command's
+first call comes straight from its own frame, so the error names it.}
 }
 \value{
 Invisibly \code{NULL}. Aborts on any refusal.
@@ -23,6 +26,15 @@ The one entry sequence for every write route. Ordered, and the order matters:
 \details{
 \enumerate{
 \item \strong{The floor} -- refuse if this repo has declared this build too old.
+\item \strong{The publish branch} (\code{\link[=.datom_check_publish_branch]{.datom_check_publish_branch()}}) -- refuse unless
+the clone is on the branch the repo records, or when it records none.
+After the floor, which is what refuses a \code{project.yaml} that will not
+parse or declares a newer format, so a repo needing a newer datom is told
+to upgrade rather than to switch branches.
+}
+
+Steps 3-5 are \code{\link[=.datom_check_write_documents]{.datom_check_write_documents()}}:
+\enumerate{
 \item \strong{The manifest, read through the one shared reader}, which checks the
 declared format and then converts an older document in memory. Refusing a
 format from the future has to happen before the conversion, because there
@@ -34,7 +46,7 @@ cannot produce -- refuse rather than overwrite it in an older shape.
 entries, and on each per-artifact metadata document this write will touch.
 }
 
-\strong{Why step 3 is worded as "still absent after the chain" and not "absent".}
+\strong{Why step 4 is worded as "still absent after the chain" and not "absent".}
 A current build meeting a pre-rename repo finds no artifact list either, and a
 rule that refused on that would deadlock the very upgrade it exists to
 protect: no repo could ever move forward. The discriminator is not the key, it
@@ -55,5 +67,10 @@ mutates anything, so re-running it is free. The metadata-only route pulls from
 the remote as its first act -- after this check has already read the clone --
 so a collaborator's newer document can arrive in that pull; that route runs
 the sequence again afterwards. See \code{.datom_sync_metadata()}.
+
+\strong{Split in two so a pull can skip the branch.} The manifest-conflict step of
+a pull (\code{\link[=.datom_resolve_manifest_conflict]{.datom_resolve_manifest_conflict()}}) runs the floor and
+\code{\link[=.datom_check_write_documents]{.datom_check_write_documents()}} on the manifest it rebuilt, never the
+branch: \code{datom_pull()} works on any branch and in a repo that records none.
 }
 \keyword{internal}

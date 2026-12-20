@@ -127,7 +127,7 @@ Units of work are **Kiro specs** under `.kiro/specs/{feature}/` (see Workflow mo
 
 | Spec | Branch | Status |
 |---|---|---|
-| `modular-cleanup` | `spec/modular-cleanup` | Requirements, design and task list approved 2026-12-08. Tasks 1-6 done (62 functions moved in 13 commits; no wrong-way call left). Task 7: measured, e2e and check clean, #162 filed, review applied; the PR is next. Previously: `s3-credential-function` completed 2026-12-07 (in `dev/history.md`), merged into `dev` 2026-12-08 ([#161](https://github.com/amashadihossein/datom/pull/161)). |
+| `publish-branch-and-notes` | `spec/publish-branch-and-notes` | #156 (only the publish branch writes to storage) and #165 (`datom_read()` shows notes), for 0.3.0. **Completed 2026-12-19** (in `dev/history.md`): all 10 tasks done, 9956 tests, e2e and check clean; draft PR [#167](https://github.com/amashadihossein/datom/pull/167) into `dev`, to merge with a merge commit (the owner merges). Still with the owner: `dev/e2e-solo-s3.R` in both credential modes, and marking the PR ready. Previously: `modular-cleanup` completed 2026-12-13 (in `dev/history.md`), merged into `dev` 2026-12-13 with a merge commit ([#163](https://github.com/amashadihossein/datom/pull/163), `1b2d89b`). |
 
 In the sibling repo `datom-py` (the Python reader, #129 part 2): 0.1.0 is on PyPI (released
 2026-10-20), with S3 as a preview. Its spec `s3-reader` still has three hardening tasks open
