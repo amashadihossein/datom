@@ -6,10 +6,8 @@ how jsonlite formats text; option 2, a hash over values with no JSON writer in t
 rounded to four places, in the file and in the version id) and
 [#169](https://github.com/amashadihossein/datom/issues/169) (text that is not UTF-8, or written
 from a non-UTF-8 session, is stored damaged or leaves a version nobody can read). Filed from this
-spec and not part of it: [#170](https://github.com/amashadihossein/datom/issues/170) (text in
-braces run as code by messages) and
-[#171](https://github.com/amashadihossein/datom/issues/171) (accepting `integer64` in custom
-metadata).
+spec and not part of it: [#171](https://github.com/amashadihossein/datom/issues/171) (accepting
+`integer64` in custom metadata).
 
 **Branch**: `spec/version-id`, cut from `dev` at `4932cd9` on 2026-12-23. One PR into `dev`.
 Ships in 0.3.0, before its release.
@@ -18,8 +16,8 @@ Ships in 0.3.0, before its release.
 what text a write accepts. Spec-driven workflow, a stop after every chunk.
 
 **Status**: **approved by the owner on 2026-12-24**, with the changes of the review of the design at
-`db27820`, folded in that day (`reviews.md`). Open with the owner: point E, found while folding
-them in.
+`db27820`, folded in that day. Point E settled by the owner the same day (decision 11), and R12.9
+widened by the review of the task list (`reviews.md`). Nothing open.
 
 **Test baseline**: 9956 expectations, 0 failed, 0 skipped (recorded by `publish-branch-and-notes` at
 `1f6a79a`; `dev` at `4932cd9` changes no code since).
@@ -93,7 +91,7 @@ From the review of the design (`research/design-review/`):
 | `parents` in another order, or with one listed twice; `parents = list()` after none; an empty named list as `metadata` after none | A new version, although nothing changed. `metadata = list()` is refused |
 | a column named `NA` | Written. It reads back as the text `"NA"`, and an identical write is never seen as unchanged |
 | a parent record or lineage entry holding `NA` | Written |
-| a column name holding `{...}`, in a column datom cannot hold | Runs as R code, in `datom_write()`, `datom_check_hashable()` and `datom_sync()`. Released 0.2.0 too |
+| a name, a path or another error's text that holds `{...}` | The message shows something else, or gives way to an error about the braces |
 | a git name or email that is not UTF-8 | Stops partway in a UTF-8 session; in a `C` session even a UTF-8 one is stored damaged in the history |
 
 ## Requirements
@@ -174,8 +172,7 @@ From the review of the design (`research/design-review/`):
      `as.numeric()` turns 5 into 2.47e-323 (#171);
    - a matrix or array, complex or raw values.
 5. Every refused place is listed in one message, which ends "Nothing was written." Places and names
-   are given to the message as data, never pasted into its text, so a name holding `{...}` is shown
-   and not run as code.
+   are shown exactly as written (R12.9).
 6. The check finishes on every input. In particular it never recurses into an object it is about to
    refuse.
 7. It runs while the metadata is built, as today's check does: before the version id is computed,
@@ -269,9 +266,8 @@ From the review of the design (`research/design-review/`):
 10. R12: one test for each place text goes, comparing the stored bytes (a search for `<c3>` misses
     what macOS writes).
 11. R7.3-R7.4: the refusals are matched with `inherit = FALSE`.
-12. A column name and a metadata name holding braces are shown in the refusal and not run,
-    through `datom_sync()` with both values of `continue_on_error` too (a Latin-1 CSV whose column
-    header holds braces).
+12. R12.9: one test for each place a message takes text datom did not write, through
+    `datom_sync()` with both values of `continue_on_error` too.
 13. R12.10: the git identity cases, in a UTF-8 and a `C` session.
 14. R13: each pair of spellings gives one version, and the lineage vignette's recompute still
     equals the record.
@@ -293,8 +289,8 @@ From the review of the design (`research/design-review/`):
    numbers exactly and keeps names; date-times and other classed values are refused, with the way
    out, and `integer64`, which 0.2.0 accepts, is one of them; the order and repeats of parents and
    empty values make no new version; a column named `NA` and an `NA` in a parent or lineage field
-   are refused; a git name or email that is not UTF-8 is replaced by the stand-in; a column name
-   holding braces can no longer run as code, which 0.2.0 allows.
+   are refused; a git name or email that is not UTF-8 is replaced by the stand-in; messages show
+   names and error text that contain braces as written.
 5. `dev/datom_pathways.md`: no pathway impact expected; recorded either way.
 6. The text rule (R12) in `?datom_write`, `?datom_sync`, `?datom_check_hashable` and the vignettes'
    "The datom table contract".
@@ -330,12 +326,12 @@ From the review of the design (`research/design-review/`):
 8. No stored data is tested on a read: tables already stored read as they do now. A tag filter
    argument (`datom_find_member(tags =)` and its relatives) goes through the same check as a
    written tag.
-9. A column name in the refusal of an unhashable table is given to the message as data
-   (`.datom_canonical_hash()` and `datom_check_hashable()` paste it into the text today, so a column
-   named `{...}` runs as R code). The message `datom_sync()` raises from a file's failure passes
-   that failure's text as data too: it pastes it today, so cli would read the braces a second time,
-   and with R12.1 a Latin-1 CSV, which no rule refuses today, would run code in its column header
-   when `continue_on_error = FALSE`.
+9. **Messages show names and error text exactly as written**, braces included. Text datom did not
+   write (a column's name and class, a file name, a path, a name read from a stored document,
+   another error's message) goes into a message as data, or through `.datom_cli_literal()`, which
+   doubles its braces; a line holding several values is formatted with them as data first. Bytes
+   that are not UTF-8 are shown as `<e9>`. This covers every such message, the one `datom_sync()`
+   raises from a file's failure included.
 10. **The git identity is not refused** (decision 8). `.datom_git_signature()`, which every commit
     and history entry takes its identity from, treats a name or email that is not valid UTF-8 as an
     empty one, so it gets the stand-in and the note a missing identity gets today, and marks a
@@ -360,7 +356,7 @@ From the review of the design (`research/design-review/`):
 2. `.datom_validate_parents()` and `.datom_validate_source_lineage()` refuse `NA`, naming the entry
    and field. `nzchar(NA)` is `TRUE`, so both let it through today; the test in `test-member.R` that
    pins this is turned round.
-3. Every field of a lineage entry, the extra ones included, is non-empty text (open point E).
+3. Every field of a lineage entry, the extra ones included, is non-empty text (decision 11).
 
 ## Where the brief and the code differ
 
@@ -395,7 +391,6 @@ From the review of the design (`research/design-review/`):
 - Rescue for projects a released datom wrote: 0.3.0 does not write to them (R6.1).
 - datom-py computing version ids.
 - Accepting `integer64` in custom metadata (#171).
-- Other messages that run text in braces (#170).
 
 ## Decisions
 
@@ -410,19 +405,12 @@ From the review of the design (`research/design-review/`):
 | 7 | No new shared reader case. (Point C) | No read behaviour changes; datom-py 0.1.0 read a project written with the new documents. |
 | 8 | A git name or email that is not valid UTF-8 counts as a missing one (replaces open point D). (Owner, 2026-12-24) | A write with no name set goes through today, so refusing an unreadable one would be stricter. A refusal would also be swallowed: the history writer turns any error reading the author into `"unknown"`. |
 | 9 | One version for one meaning: the order and repeats of parents, and empty parents or metadata, make no new version. (Owner, 2026-12-24) | `datom-mv1` would keep the difference for good, and a laptop and CI that list the same inputs in another order would get different ids. Every id moves once in this release anyway. Replaces an October decision that datom keeps the order given and the caller sorts, which is not recorded in this repo. |
-| 10 | The rest of the review of `db27820`: a column named `NA` and an `NA` in a parent or lineage field are refused; `datom_sync()`'s message passes a failure's text as data; the braces pattern is one issue. (Owner, 2026-12-24) | Each changes what a write accepts, or runs code from a data file. |
+| 10 | The rest of the review of `db27820`: a column named `NA` and an `NA` in a parent or lineage field are refused; messages show names and error text exactly as written. (Owner, 2026-12-24) | Each changes what a write accepts, or what a message says about it. |
+| 11 | Every field of a lineage entry, the extra ones included, is non-empty text (closes point E). (Owner, 2026-12-24) | Under `datom-mv1` a number, a `NULL` or an `NA` there would give one id from memory and another from the file, and nothing datom writes puts one there. |
 
 ## Open with the owner
 
-- **E. Extra fields in a lineage entry** (R14.3). A hand-built parent record can carry extra fields
-  in its `source_lineage`; datom keeps them, they are part of the version id, and a test pins that
-  they are allowed. Under `datom-mv1` a number there is rounded in the file and not in the id, so
-  the id from memory and the id from the file differ (today both round, so they agree); a `NULL`
-  there differs the same way, and an `NA` would stop a write with an internal error. That breaks
-  R4.4. Default: every field of a lineage entry is non-empty text, like the three required ones;
-  text comes back from the file exactly, and nothing datom writes puts anything else there.
-  Alternative: accept any plain value and give it the check and the exact writer that custom
-  metadata gets, which is more code for a case datom never produces.
+Nothing.
 
 ## Acceptance criteria
 
@@ -442,7 +430,7 @@ From the review of the design (`research/design-review/`):
 | AC12 | A write of text R cannot turn into UTF-8, at any place in R12.1, is refused with `datom_text_not_utf8`, naming the place, with nothing uploaded, committed or changed | R12.1, R12.3, R12.5, R12.6 |
 | AC13 | In a `C` session, text marked UTF-8 or Latin-1 is stored byte for byte as UTF-8, has the same ids as in a UTF-8 session from memory, clone, storage and git, and an identical write reports no change | R12.2, R12.4 |
 | AC14 | A write into a project holding an unknown method, an unknown field or a newer format is refused with that refusal's own class, before anything changes | R7.3, R7.4 |
-| AC15 | A column or metadata name holding braces is shown in a refusal, not run, through `datom_sync()` too | R3.5, R12.9 |
+| AC15 | A name, path or error text holding braces is shown in its message exactly as written, through `datom_sync()` too | R3.5, R12.9 |
 | AC16 | A git name or email that is not valid UTF-8 gives the stand-in and the note, and the write goes through; a UTF-8 one is stored as given in a `C` session | R12.10 |
 | AC17 | Parents in another order or repeated, and empty parents or metadata, make no new version; the lineage recompute still equals the record | R13 |
 | AC18 | A column named `NA`, and `NA` in a parent or lineage field, are refused naming the place | R14.1, R14.2 |

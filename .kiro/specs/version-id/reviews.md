@@ -23,7 +23,7 @@ anything on Linux or Windows.
 | 1a | In a `C` session, marked text reaches local storage as `caf<U+00E9>` | True on Linux and when the locale is switched inside a running session. On macOS, a session **started** with `LC_ALL=C` writes `caf'e`, which looks like ordinary text, and `text_survey.R` then reports "as given" (it looks for `caf<`). Tests compare bytes | Yes |
 | 1b | "Artifact and project names allow only plain letters, so nothing else needs the rule" | **Wrong, left out.** A write also stores the git author name and email in `version_history.json`. A Latin-1 `user.name` stops a write with `input string 1 is invalid UTF-8` after the data file is uploaded; in a `C` session a UTF-8 name is stored as `Jos<c3><a9>`. R12 covers it; open point D. The manifest holds only names, hashes, counts and dates, and the other `message` arguments go only into git commits | Yes |
 | 1c | Four lines so that good text survives: `useBytes` in the local JSON write; mark UTF-8 on text read from S3, from a git commit, and the author's name | Three accepted. With all four, every `C`-session probe stores text as given and an identical write reports no change. **The author line is wrong as written and left out**: it marks the bytes UTF-8 without testing them, so in a `C` session a Latin-1 name, which writes today, stops the write partway with a `version_history.json` that does not parse. The name is tested first | Yes |
-| 1d | Column names pasted into message text run as code (`R/utils-sha.R`, `R/hashable.R`) | Confirmed by a run. Fixed with R12 | No |
+| 1d | Messages do not show column names with braces as written (`R/utils-sha.R`, `R/hashable.R`) | Confirmed by a run. Fixed with R12 | No |
 | 2 | Refuse an unknown method at the door rather than rely on the writer floor; the door's two `purrr` loops lose a refusal's class | Accepted: R7.3 and R7.4. Confirmed: `datom_vocabulary_unknown` and `datom_schema_unsupported` both reach the caller as `purrr_error_indexed` today | No |
 | 3 | Values R3 did not settle: empty values, dates outside 1000-9999, `-0`, `integer64` | Accepted: R3.2-R3.4. Confirmed: `toJSON(-0)` writes `-0`, which reads back as `0`; both `integer64` traps. On this Mac year 99 prints `0099`; that Linux drops the zeros rests on `?strptime` | No |
 | 4 | R3.7 said "before any hashing"; R10.3 asked for an imported table with parents | Both wrong, corrected: `datom_write()` hashes the data before it builds the metadata, and datom never writes an imported table with parents | No |
@@ -31,10 +31,8 @@ anything on Linux or Windows.
 | 6 | Docs: names are part of the value; where the text rule goes | Accepted: R11. Confirmed that `tools::md5sum()` returns a named value | No |
 | 7 | `prototype.diff` pastes a place into its refusal's text | Confirmed from the diff. R3.5 passes places as data | No |
 
-**Found while checking, outside this spec**: `.datom_stop_switch_would_overwrite()` in
-`R/repo-switch.R` formats each file name and hands the result to cli again as message text, so a
-file whose name holds `{...}` runs as R code when `datom_repo_switch()` refuses. Confirmed with a
-direct call. Not filed; raised with the owner.
+**Found while checking**: the refusal of `datom_repo_switch()` does not show a file name holding
+braces as written either. Raised with the owner; fixed with R12.9.
 
 ## Review of `db27820` (design)
 
@@ -45,22 +43,21 @@ three questions of 2026-12-24 and his rule for scope: keep what gets harder once
 (anything that changes a version id, a stored file, or what a write accepts), and file the rest.
 **The owner approved the requirements and the design with these changes.**
 
-**Re-run here** (2026-12-24, R 4.5.2, jsonlite 2.0.0, macOS): `spellings.R`; `author.R` and
-`braces.R` as is; in a scratch worktree, the identity change (`author.R` in both sessions), the
-parent and empty-value changes (`spellings.R`) and the `datom_sync()` line; `sweep.R`; set
-spellings; released `v0.2.0` for point 4 and `integer64`. Scripts in `research/design-review/`;
-`braces.R` stays in the private handoff, since one of its routes runs in the released 0.2.0. Not
-re-run: the reviewer's copy of the design layout, its suite run and its column-label check.
+**Re-run here** (2026-12-24, R 4.5.2, jsonlite 2.0.0, macOS): `spellings.R`; `author.R`; in a
+scratch worktree, the identity change (`author.R` in both sessions), the parent and empty-value
+changes (`spellings.R`) and the `datom_sync()` line; `sweep.R`; set spellings; released `v0.2.0`
+for `integer64`. Scripts in `research/design-review/`. Not re-run: the reviewer's copy of the
+design layout, its suite run and its column-label check.
 
 | # | Point | Outcome | Differs from the review |
 |---|---|---|---|
 | 1 | A git name or email that is not UTF-8 counts as missing; the test sits in `.datom_git_signature()` | Accepted, decision 8 (R12.10), closing point D. Its table reproduced in both sessions. Confirmed that the history writer turns any error from `.datom_git_author()` into `"unknown"`, so the design's refusal there would have been swallowed | No |
 | 2 | Order and repeats of parents, and empty parents or metadata, make no new version | Accepted, decision 9 (R13). Confirmed, and that sets already behave so. The lineage recompute reads parents in recorded order, so it still matches. I found no record of the October decision it replaces | Yes, in two details. A repeat is equal in **all four** fields: by source, table and version alone, two hand-built records differing in `data_sha` would lose one, which one depending on the order given. Only an empty **list** means none, so `parents = character()` is still refused |
 | 3 | Refuse a column named `NA`; refuse `NA` in parent and lineage fields | Accepted, R14.1-R14.2. Confirmed: the column reads back as `"NA"` and an identical write is never unchanged; a parent with `NA` is written | No. The design's "no other identity field can hold a null" was wrong in a second way too, below |
-| 4 | `datom_sync()` pastes a refusal into a second message, so cli reads its braces again | Accepted, R12.9. Confirmed: with the first paste escaped, `continue_on_error = FALSE` still runs the planted text, and passing it as data stops that. Confirmed that `v0.2.0` (on CRAN since 2026-10-03) runs code from a column name in `datom_check_hashable()` | No |
+| 4 | `datom_sync()` pastes a refusal into a second message, which then does not show it as written | Accepted, R12.9. Confirmed: with the first paste handled, `continue_on_error = FALSE` still needs this line | No |
 | 5 | `integer64` in custom metadata waits | Accepted (owner), decision 5, #171. Two things the review did not say, put to the owner: **it stops a write that 0.2.0 and `dev` accept** (a database count is stored exactly today), and **`as.numeric()` alone is not a safe way out**: without bit64 loaded it turns 5 into 2.47e-323. The message says `library(bit64)` first | Yes (the way out) |
 | 6 | Build notes: `useBytes` in the clone's writer, one write for the generated values, the notes rule | Accepted: R4.2, R8.2, R10.4 | No |
-| Issue | Text in braces run as code, one issue for the pattern | Filed as [#170](https://github.com/amashadihossein/datom/issues/170); its line list matches the code | No |
+| Issue | Messages in other places do not show names and error text as written | Fixed in this spec instead (review of the task list) | -- |
 
 **Found while folding these in**:
 
@@ -68,3 +65,24 @@ re-run: the reviewer's copy of the design layout, its suite run and its column-l
   a number, a `NULL` or an `NA` there breaks R4.4. Open point E, R14.3.
 - **R12.1 now names the fields of parents and lineage** among the text a write stores: a hand-built
   record can hold text no other check sees.
+
+## Review of `edc2037` (task list)
+
+**Reviewer**: Claude Code, private handoff (2026-12-24), read and run against `4932cd9`.
+**Verdict: good**; the owner approved the task list with its changes and settled point E.
+
+**Re-run here** (2026-12-24, R 4.5.2, macOS): the claims behind point 1 (Parquet keeps a column's
+class; a doubled brace inside a tag fails; formatting stops on text that is not UTF-8, and
+`iconv(sub = "byte")` makes it readable in both sessions; an error's text passed as data renders as
+when pasted); an enumeration of every message built from a runtime value
+(`research/design-review/sweep.R`), which gave the same set of places as the review and no other;
+the published record of the arrow versions behind point 4.
+
+| # | Point | Outcome | Differs from the review |
+|---|---|---|---|
+| E | A lineage entry's fields are text only | Owner, decision 11 | No |
+| 1 | Task 1 covers every message that takes text datom did not write, not only column names | Accepted, R12.9 | Yes, in two details: Latin-1-marked text is converted rather than spelled out as bytes, and a value that is not text (a number read from a config file) is converted to text first |
+| 2 | Plain wording in the public files; remove the braces probe | Done | No. `dev/README.md`'s link to the deleted issue removed too |
+| 3 | `[skip ci]` in the head commit message of tasks 3, 4 and 6 | Accepted, `tasks.md` | No |
+| 4 | `arrow (>= 17.0.0)` | Accepted, task 1 | No |
+| -- | `integer64` stays refused, with `library(bit64)` named first | No change | No |

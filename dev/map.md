@@ -7,7 +7,7 @@ datom's code is a stack of blocks. A function may call its own block and the blo
 never one above: `tests/testthat/test-layering.R` fails otherwise. So each block can be read
 knowing only what the blocks below it do.
 
-469 functions in 44 files; 1029 calls between datom functions, 513 of them between blocks;
+472 functions in 45 files; 1044 calls between datom functions, 524 of them between blocks;
 0 block pairs call the wrong way.
 
 ## The blocks
@@ -40,7 +40,7 @@ flowchart TD
   b4 -->|4| b3
   b3 -->|2| b2
   b3 -->|16| b1
-  b2 -->|1| b0
+  b2 -->|2| b0
   b1 -->|17| b0
 ```
 
@@ -170,7 +170,7 @@ Where data bytes live: S3 or a local folder behind one set of calls, and the sto
 
 Small rules everything else relies on: checking names and inputs, building storage paths, deciding what may be hashed, and merging lineage lists. Knows nothing about storage, git or a project.
 
-- **Files** (39 functions): `R/utils-validate.R`, `R/utils-path.R`, `R/hashable.R`, `R/hashable-set.R`, `R/manifest-upgrade.R`, `R/lineage.R`, `R/example-data.R`
+- **Files** (42 functions): `R/utils-validate.R`, `R/utf8-text.R`, `R/utils-path.R`, `R/hashable.R`, `R/hashable-set.R`, `R/manifest-upgrade.R`, `R/lineage.R`, `R/example-data.R`
 - **Exported**: `datom_check_hashable()`, `datom_example_cutoffs()`, `datom_example_data()`, `datom_example_file()`, `datom_lineage_union()`
 - **Uses**: no other block
 - **Used by**: storage, git, documents, governance, write protocol, connection, tables, sets, lineage, sync, inspect, repo admin
@@ -189,7 +189,7 @@ Small rules everything else relies on: checking names and inputs, building stora
 | `.datom_init_connect_cmd` | `repo.R` |  |
 | `.datom_path_parents` | `repo-switch.R` |  |
 | `.datom_render_readme` | `repo.R` | .datom_git_address_kind [foundation], .datom_store_constructor_snippet [storage] |
-| `.datom_stop_switch_would_overwrite` | `repo-switch.R` |  |
+| `.datom_stop_switch_would_overwrite` | `repo-switch.R` | .datom_cli_literal [foundation], .datom_readable [foundation] |
 | `.datom_switch_files_at_risk` | `repo-switch.R` | .datom_path_parents, .datom_tree_blobs |
 | `.datom_tree_blobs` | `repo-switch.R` |  |
 | `datom_clone` | `repo.R` | .datom_check_git2r [git], .datom_folder_remote_path [git], .datom_git_address_kind [foundation], .datom_git_credentials [git], .datom_git_ensure_local_config [git], .datom_gov_clone_exists [governance], .datom_gov_clone_init [governance], .datom_resolve_or_default_gov_path [storage], datom_get_conn [connection], is_datom_store [storage] |
@@ -266,8 +266,8 @@ Small rules everything else relies on: checking names and inputs, building stora
 |---|---|---|
 | `.datom_append_edits` | `set-edit.R` | .datom_edit_log_fields |
 | `.datom_assign_leaf` | `set-members.R` |  |
-| `.datom_check_include_paths` | `set.R` | .datom_clone_artifact_names [documents], .datom_git_ignored |
-| `.datom_check_set_parents` | `set.R` | .datom_is_text_scalar [foundation], .datom_member_parents |
+| `.datom_check_include_paths` | `set.R` | .datom_cli_literal [foundation], .datom_clone_artifact_names [documents], .datom_git_ignored |
+| `.datom_check_set_parents` | `set.R` | .datom_cli_literal [foundation], .datom_is_text_scalar [foundation], .datom_member_parents |
 | `.datom_check_set_payload` | `set.R` |  |
 | `.datom_check_set_project` | `set.R` |  |
 | `.datom_check_set_write_gates` | `set.R` | .datom_check_project_schema [foundation], .datom_is_text_scalar [foundation], .datom_validate_name [foundation] |
@@ -428,7 +428,7 @@ Small rules everything else relies on: checking names and inputs, building stora
 | `.datom_recorded_publish_branch` | `publish-branch.R` | .datom_is_branch_name [foundation] |
 | `.datom_repair_restore_payloads` | `write-steps.R` | .datom_pass_credentials [storage], .datom_restore_set_payload, .datom_stop_payload_restore_failed |
 | `.datom_repair_results` | `write-steps.R` | .datom_one_line |
-| `.datom_report_repair` | `write-steps.R` |  |
+| `.datom_report_repair` | `write-steps.R` | .datom_cli_literal [foundation] |
 | `.datom_reset_floor_leftover` | `pull-push.R` | .datom_floor_raised [documents], .datom_git_head_file [git], .datom_restore_files |
 | `.datom_reset_unfinished` | `heal.R` | .datom_restore_files, .datom_stop_unfinished_work, .datom_uncommitted_items, .datom_unfinished_owners |
 | `.datom_resolve_document_sha` | `write-steps.R` | .datom_artifact_payload_key [foundation], .datom_lookup_history_document_sha, .datom_store_data_file |
@@ -445,11 +445,11 @@ Small rules everything else relies on: checking names and inputs, building stora
 | `.datom_stop_not_publish_branch` | `publish-branch.R` |  |
 | `.datom_stop_other_merge` | `heal.R` |  |
 | `.datom_stop_payload_restore_failed` | `write-steps.R` | .datom_one_line |
-| `.datom_stop_publish_failed` | `heal.R` | .datom_one_line |
+| `.datom_stop_publish_failed` | `heal.R` | .datom_cli_literal [foundation], .datom_one_line |
 | `.datom_stop_pull_blocked` | `pull-push.R` | .datom_stop_unfinished_work, .datom_uncommitted_items, .datom_unfinished_files, .datom_unfinished_owners |
 | `.datom_stop_stored_manifest_unreadable` | `heal.R` | .datom_one_line |
-| `.datom_stop_stored_version_unseen` | `heal.R` |  |
-| `.datom_stop_unfinished_work` | `heal.R` |  |
+| `.datom_stop_stored_version_unseen` | `heal.R` | .datom_cli_literal [foundation] |
+| `.datom_stop_unfinished_work` | `heal.R` | .datom_cli_literal [foundation] |
 | `.datom_storage_write_json_at` | `heal.R` | .datom_pass_credentials [storage], .datom_storage_write_json [storage] |
 | `.datom_store_data_file` | `write-steps.R` | .datom_storage_object_sha256 [storage], .datom_storage_upload_absent [storage] |
 | `.datom_stored_manifest` | `heal.R` | .datom_pass_credentials [storage], .datom_read_manifest [documents], .datom_storage_exists [storage] |
@@ -483,7 +483,7 @@ Small rules everything else relies on: checking names and inputs, building stora
 | `.datom_gov_list_projects` | `utils-gov.R` | .datom_gov_clone_exists, .datom_pass_credentials [storage], .datom_storage_list_objects [storage] |
 | `.datom_gov_project_path` | `utils-gov.R` |  |
 | `.datom_gov_validate_remote` | `utils-gov.R` | .datom_check_git2r [git], .datom_gov_clone_open |
-| `.datom_location_diff` | `ref.R` | .datom_location_normalize |
+| `.datom_location_diff` | `ref.R` | .datom_cli_literal [foundation], .datom_location_normalize |
 | `.datom_location_normalize` | `ref.R` | .datom_normalize_prefix |
 | `.datom_location_record` | `ref.R` | .datom_location_normalize, .datom_store_backend [storage], .datom_store_region [storage], .datom_store_root [storage], is_datom_store_s3_creds [storage] |
 | `.datom_location_same` | `ref.R` | .datom_location_normalize |
@@ -514,7 +514,7 @@ Small rules everything else relies on: checking names and inputs, building stora
 |---|---|---|
 | `.datom_abbreviate_sha` | `utils-sha.R` |  |
 | `.datom_artifacts_of_kind` | `manifest.R` |  |
-| `.datom_canonical_hash` | `utils-sha.R` | .datom_class_label [foundation], .datom_col_digest, .datom_hash_recourse [foundation] |
+| `.datom_canonical_hash` | `utils-sha.R` | .datom_class_label [foundation], .datom_col_digest, .datom_column_bullet [foundation], .datom_hash_recourse [foundation] |
 | `.datom_carry_unknown_fields` | `forward-compat.R` |  |
 | `.datom_check_document_vocabulary` | `forward-compat.R` | .datom_upgrade_bullets [foundation] |
 | `.datom_check_namespace_free` | `utils-sha.R` | .datom_backend_label [storage], .datom_pass_credentials [storage], .datom_storage_exists [storage], .datom_storage_read_json [storage] |
@@ -580,7 +580,7 @@ Small rules everything else relies on: checking names and inputs, building stora
 | `.datom_git_ahead` | `utils-git.R` |  |
 | `.datom_git_author` | `utils-git.R` | .datom_check_git2r, .datom_git_signature |
 | `.datom_git_branch` | `utils-git.R` | .datom_check_git2r, .datom_git_has_no_refs, .datom_stop_branch_no_commits |
-| `.datom_git_commit` | `utils-git.R` | .datom_check_git2r, .datom_git_signature |
+| `.datom_git_commit` | `utils-git.R` | .datom_check_git2r, .datom_cli_literal [foundation], .datom_git_signature |
 | `.datom_git_contains` | `utils-git.R` |  |
 | `.datom_git_credentials` | `utils-git.R` |  |
 | `.datom_git_drop_placeholder_identity` | `utils-git.R` | .datom_check_git2r, .datom_git_placeholder_keys |
@@ -692,7 +692,7 @@ Small rules everything else relies on: checking names and inputs, building stora
 
 </details>
 
-<details><summary>0 foundation: 39 functions</summary>
+<details><summary>0 foundation: 42 functions</summary>
 
 | Function | File | Calls (another block's in brackets) |
 |---|---|---|
@@ -707,6 +707,8 @@ Small rules everything else relies on: checking names and inputs, building stora
 | `.datom_check_repo_address` | `utils-validate.R` | .datom_git_address_kind |
 | `.datom_check_schema_version` | `utils-validate.R` | .datom_upgrade_bullets |
 | `.datom_class_label` | `hashable.R` |  |
+| `.datom_cli_literal` | `utf8-text.R` | .datom_readable |
+| `.datom_column_bullet` | `hashable.R` | .datom_cli_literal, .datom_readable |
 | `.datom_column_kind` | `hashable.R` |  |
 | `.datom_drop_empty_tags` | `utils-validate.R` |  |
 | `.datom_git_address_kind` | `utils-validate.R` |  |
@@ -717,6 +719,7 @@ Small rules everything else relies on: checking names and inputs, building stora
 | `.datom_manifest_upgrade` | `manifest-upgrade.R` |  |
 | `.datom_manifest_upgrade_v1_to_v2` | `manifest-upgrade.R` |  |
 | `.datom_parse_s3_uri` | `utils-path.R` |  |
+| `.datom_readable` | `utf8-text.R` |  |
 | `.datom_sv1_as_strings` | `hashable-set.R` |  |
 | `.datom_sv1_h` | `hashable-set.R` |  |
 | `.datom_sv1_hex` | `hashable-set.R` |  |
@@ -730,7 +733,7 @@ Small rules everything else relies on: checking names and inputs, building stora
 | `.datom_validate_rel_key` | `utils-validate.R` |  |
 | `.datom_validate_sha` | `utils-validate.R` |  |
 | `.datom_validate_tag_map` | `utils-validate.R` | .datom_sv1_as_strings |
-| `datom_check_hashable` | `hashable.R` | .datom_class_label, .datom_hash_recourse |
+| `datom_check_hashable` | `hashable.R` | .datom_class_label, .datom_column_bullet, .datom_hash_recourse |
 | `datom_example_cutoffs` | `example-data.R` |  |
 | `datom_example_data` | `example-data.R` |  |
 | `datom_example_file` | `example-data.R` | datom_example_data |

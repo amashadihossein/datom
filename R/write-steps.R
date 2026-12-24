@@ -934,7 +934,7 @@
     )
   })
   bullets <- purrr::set_names(
-    lines,
+    .datom_cli_literal(lines),
     ifelse(purrr::map_chr(results, "action") == "error", "x", "*")
   )
 
@@ -1294,9 +1294,13 @@
       read$manifest, .datom_manifest_known_fields, ".datom/manifest.json"
     )
 
-    purrr::iwalk(read$manifest$artifacts %||% list(), function(entry, nm) {
+    # lapply() here and below, not purrr: purrr re-signals a refusal as its own
+    # error, and a caller matching the refusal's class would miss it.
+    entries <- read$manifest$artifacts %||% list()
+    lapply(seq_along(entries), function(i) {
+      nm <- names(entries)[i] %||% i
       .datom_check_document_vocabulary(
-        entry, .datom_manifest_entry_known_fields,
+        entries[[i]], .datom_manifest_entry_known_fields,
         paste0(".datom/manifest.json (artifact ", nm, ")")
       )
     })
@@ -1308,7 +1312,7 @@
     artifact
   }
 
-  purrr::walk(to_check, function(nm) {
+  lapply(to_check, function(nm) {
     doc <- .datom_prior_metadata(conn, nm)
     if (is.null(doc)) return(invisible(NULL))
 

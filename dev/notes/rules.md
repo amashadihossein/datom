@@ -52,6 +52,15 @@ Full suite runs in ~13s. `R CMD check --as-cran` needs `_R_CHECK_FORCE_SUGGESTS_
 
 - **cli dot-literals**: In cli >= 3.4.0, `{.something}` inside any `cli_*()` call is interpreted as a cli style, not an expression. Wrap **any** function call or variable starting with `.` in parentheses: `{(.datom_build_storage_key(...))}`, `{(.sandbox_storage_label(store$data))}`. This applies to `cli_li`, `cli_alert_*`, `cli_abort`, etc. — not just `cli_abort`.
 
+- **Text datom did not write goes into a cli message as data, never pasted into its text.** cli reads
+  `{...}` in message text as R, so a pasted name or error loses its words or worse. Pass it as data
+  (`"x" = "{conditionMessage(e)}"`), or through `.datom_cli_literal()` for a list of names, paths or
+  finished lines. Doubling braces inside an inline tag does not work (`{.field dose{{mg}` stops):
+  format the line first with the values as data (`cli::format_inline()`), then pass the result
+  through `.datom_cli_literal()`, as `.datom_column_bullet()` does. `format_inline()` stops on text
+  that is not UTF-8, so call `.datom_readable()` on each value first. `test-message-text.R` has one
+  test per place.
+
 - **glue + cli markup incompatibility**: `glue::glue()` parses `{...}` itself, so passing a cli-markup string like `"Mismatch for {.val {name}}"` through `glue()` will fail or mangle output. Keep cli markup out of strings passed to `glue()`. For values stored in variables (e.g. a `message` field built in a helper) use `paste0()` to assemble the string; call `cli::cli_alert_*()` separately for display, passing the cli markup directly to the cli function rather than through a variable.
 
 - **NA-safe optional-string guards**: `nzchar(NA)` returns `NA`, which propagates into `if(...)` as "missing value where TRUE/FALSE needed". For optional fields that may round-trip through yaml/json (e.g. `conn$prefix`), guard with `!is.null(x) && !is.na(x) && nzchar(x)` and wrap the `if` predicate in `isTRUE(...)`. Pattern is in `.datom_local_delete_prefix` / `.datom_s3_delete_prefix`.

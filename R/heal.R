@@ -821,7 +821,7 @@
     c(
       lead %||% "{.val {what}} {?has/have} unfinished work this command does \\
                  not finish.",
-      purrr::set_names(details, rep("*", length(details))),
+      purrr::set_names(.datom_cli_literal(details), rep("*", length(details))),
       "i" = "Nothing was published.",
       if (isTRUE(teammate)) {
         c("i" = "{cli::qty(n)}If a teammate has just written {?it/them}, a \\
@@ -1352,7 +1352,7 @@
 
   cli::cli_abort(
     c(
-      purrr::set_names(details, rep("x", length(details))),
+      purrr::set_names(.datom_cli_literal(details), rep("x", length(details))),
       "i" = "Nothing was published.",
       "i" = "Re-run: a write pulls first, which brings in a teammate's newer \\
              version. If this persists, run {.code datom_validate(fix = TRUE)}, \\
@@ -1452,7 +1452,7 @@
     c(
       "Could not finish publishing {.val {names_failed}}, committed by an \\
        earlier run.",
-      purrr::set_names(details, rep("x", length(details))),
+      purrr::set_names(.datom_cli_literal(details), rep("x", length(details))),
       "i" = "The manifest was not published, so readers still see the previous \\
              version.",
       "i" = "Re-run once storage is reachable."

@@ -41,6 +41,7 @@ commit with `git log --oneline -1 -- R/ man/ tests/ vignettes/`.
 - A cli::cli_alert_warning() is a MESSAGE, not a condition of class warning; also relevant to `dev/notes/testing.md`
 - cli pluralization
 - cli dot-literals
+- Text datom did not write goes into a cli message as data, never pasted into its text
 - glue + cli markup incompatibility
 - NA-safe optional-string guards
 - Interpolating two values into one {.code ...} span splits it

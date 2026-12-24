@@ -13,6 +13,7 @@
 > deciding what may be hashed, and merging lineage lists. Knows nothing about storage, git or a
 > project.
 utils-validate.R
+utf8-text.R
 utils-path.R
 hashable.R
 hashable-set.R

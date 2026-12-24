@@ -5,7 +5,6 @@
 **Issues**: [#98](https://github.com/amashadihossein/datom/issues/98),
 [#157](https://github.com/amashadihossein/datom/issues/157),
 [#169](https://github.com/amashadihossein/datom/issues/169). Filed from this spec, not part of it:
-[#170](https://github.com/amashadihossein/datom/issues/170),
 [#171](https://github.com/amashadihossein/datom/issues/171).
 
 **Branch**: `spec/version-id`, cut from `dev` at `4932cd9`. One PR into `dev`, merged with a merge
@@ -17,16 +16,18 @@ probed once against its own test file, result in the commit message. A task that
 adds its line to `tests/testthat/layering/blocks.txt` and runs `Rscript dev/map.R` in the same
 commit; the layering test passes with `allowed-calls.txt` empty after every task. A task that
 changes roxygen regenerates `man/` in the same commit. **Checkpoint after every task**: post what
-shipped and wait for the owner's go-ahead.
+shipped and wait for the owner's go-ahead. **CI**: the draft PR opens after task 2; the head commit
+message of tasks 3, 4 and 6 carries `[skip ci]`, so CI runs at tasks 2, 5 and 7.
 
-**Test baseline**: 9956 expectations, 0 failed, 0 skipped (`dev` at `4932cd9`); re-measure at the
-start of task 1.
+**Test baseline**: 9956 expectations, 0 failed, 0 skipped (`dev` at `4932cd9`, re-measured at the
+start of task 1).
 
-**Status**: requirements and design approved by the owner on 2026-12-24. Task list drafted that
-day, **for review**. No code yet.
+**Test count**: 10023 expectations, 0 failed, 0 skipped, after task 1.
 
-**Next task**: 1. **Open with the owner**: point E in the requirements (extra fields in a lineage
-entry), needed before task 3.
+**Status**: requirements and design approved by the owner on 2026-12-24; task list approved the
+same day with the changes of its review (`reviews.md`). Task 1 done 2026-12-24.
+
+**Next task**: 2. **Open with the owner**: nothing.
 
 ## The yardstick for every review
 
@@ -64,19 +65,21 @@ validator accepts `NA`), 5 (the field lists in `test-read-write.R`, `test-write-
 
 ## Tasks
 
-- [ ] **1. Refusals keep their class and their words** (R7.4, R12.9, R9; design pieces 1, 5, 7)
-  - `R/utf8-text.R` (new): `.datom_cli_literal()`.
+- [x] **1. Refusals keep their class and messages their words** (R7.4, R12.9, R9; design pieces 1,
+  5, 7)
+  - `R/utf8-text.R` (new): `.datom_readable()`, `.datom_cli_literal()`.
   - `R/write-steps.R`: both loops in `.datom_check_write_documents()` use `lapply()`.
-  - `R/utils-sha.R`, `R/hashable.R`: column names in the two refusals go through
-    `.datom_cli_literal()`.
-  - `R/sync.R`: the raised message takes the failure's text as data.
-  - `R/repo.R`: the first manifest's `updated_at` in UTC.
-  - Tests: an unknown field and a newer format reach the caller as `datom_vocabulary_unknown` and
-    `datom_schema_unsupported`, matched with `inherit = FALSE`; a column named `{stop('x')}` through
-    `datom_write()`, `datom_check_hashable()` and `datom_sync()` (a Parquet file) with both values of
-    `continue_on_error`; the stamp with a non-UTC `TZ`.
-  - Probes: each loop back to `purrr`; each escape removed; the sync line restored; `tz` removed.
-  - Acceptance: AC14 (the two classes that exist today), AC15 (column names), AC8 (the stamp).
+  - `R/hashable.R`, `R/utils-sha.R`: one helper, `.datom_column_bullet()`, for the line of both
+    refusals.
+  - Every other message that takes text datom did not write: `sync.R`, `repo.R`, `repo-switch.R`,
+    `utils-git.R`, `pull-push.R`, `utils-gov.R`, `utils-sha.R`, `set.R`, `heal.R`, `write-steps.R`;
+    `ref.R` uses the helper.
+  - `R/repo.R`: the first manifest's `updated_at` in UTC. `DESCRIPTION`: `arrow (>= 17.0.0)`.
+  - Tests (`test-message-text.R`): one per place; an unknown field and a newer format reach the
+    caller with their own class (`inherit = FALSE`); the stamp with a non-UTC time zone.
+  - Probes: each change removed alone.
+  - Acceptance: AC14 (the two classes that exist today), AC15 (all but metadata names), AC8 (the
+    stamp).
 
 - [ ] **2. Text, and the git identity** (R12; design piece 1)
   - `R/utf8-text.R`: `.datom_text_lost()`, the way-out wording, `.datom_check_message_text()`.
@@ -90,12 +93,12 @@ validator accepts `NA`), 5 (the field lists in `test-read-write.R`, `test-write-
   - Tests: one per place except metadata, with the class and nothing changed; stored bytes compared;
     under a `C` locale, table text, column names, metadata, tags and `message` stored as given, with
     the same ids and an identical re-write reporting none; the S3 read through a mocked client; the
-    identity table of the review in both locales; a Latin-1 CSV whose header holds braces through
-    `datom_sync()` with both values of `continue_on_error`.
+    identity table of the review in both locales; a Latin-1 CSV through `datom_sync()` with both
+    values of `continue_on_error`, the column named as written.
   - Probes: each check alone; each of the four lines; the identity test.
   - After this task, open a draft PR into `dev` (owner's ok at the checkpoint), so every later push
     runs the Windows job.
-  - Acceptance: AC12 (all places but metadata), AC13, AC15 (the CSV case), AC16.
+  - Acceptance: AC12 (all places but metadata), AC13, AC16.
 
 - [ ] **3. One version for one meaning, and missing names and parent fields** (R13, R14; design
   pieces 1, 6)

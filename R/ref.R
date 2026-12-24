@@ -121,10 +121,10 @@
 .datom_location_diff <- function(a, b, labels) {
   a <- .datom_location_normalize(a)
   b <- .datom_location_normalize(b)
-  # The lines go into cli messages, which read braces as code: escape them.
+  # The lines go into cli messages, so the recorded values are shown as written.
   shown <- function(v) {
     if (is.null(v)) return("<none>")
-    gsub("}", "}}", gsub("{", "{{", v, fixed = TRUE), fixed = TRUE)
+    .datom_cli_literal(v)
   }
   fields <- .datom_location_fields[vapply(.datom_location_fields, function(f) {
     !identical(a[[f]], b[[f]])

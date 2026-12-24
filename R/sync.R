@@ -865,7 +865,7 @@ datom_sync <- function(conn,
         }
         cli::cli_abort(c(
           "Failed to sync {.val {tbl_name}}.",
-          "x" = conditionMessage(e),
+          "x" = "{conditionMessage(e)}",
           "i" = hint
         ))
       }

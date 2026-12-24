@@ -197,6 +197,25 @@
 }
 
 
+#' The Refusal Line for One Unhashable Column
+#'
+#' Shared by [datom_check_hashable()] and `.datom_canonical_hash()`. The name
+#' and the class come from the data, so both are shown as written.
+#'
+#' @param name The column name.
+#' @param label Its [.datom_class_label()].
+#' @param advice Its [.datom_hash_recourse()].
+#' @return One line, ready for a cli bullet.
+#' @keywords internal
+.datom_column_bullet <- function(name, label, advice) {
+  name <- .datom_readable(name)
+  label <- .datom_readable(label)
+  .datom_cli_literal(
+    cli::format_inline("Column {.field {name}} ({.cls {label}}): {advice}")
+  )
+}
+
+
 #' Check Whether a Table Can Be Hashed by datom
 #'
 #' Pre-flight check for the datom table contract. Reports, per column, whether
@@ -285,11 +304,7 @@ datom_check_hashable <- function(data) {
   }
 
   bullets <- vapply(which(!ok), function(i) {
-    paste0(
-      "Column {.field ", nms[[i]], "} ",
-      "({.cls ", report$class[[i]], "}): ",
-      report$recourse[[i]]
-    )
+    .datom_column_bullet(nms[[i]], report$class[[i]], report$recourse[[i]])
   }, character(1L), USE.NAMES = FALSE)
   names(bullets) <- rep("x", n_bad)
 

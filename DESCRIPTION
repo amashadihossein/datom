@@ -23,7 +23,7 @@ BugReports: https://github.com/amashadihossein/datom/issues
 Depends:
     R (>= 4.1.0)
 Imports:
-    arrow,
+    arrow (>= 17.0.0),
     cli,
     digest,
     fs,

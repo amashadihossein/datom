@@ -321,7 +321,7 @@
       c(
         "{.arg include_paths} takes paths relative to the repo root, and these \\
          lead outside it:",
-        purrr::set_names(paths[outside], rep("x", sum(outside))),
+        purrr::set_names(.datom_cli_literal(paths[outside]), rep("x", sum(outside))),
         "i" = "The set's commit is made in {.path {conn$path}}; a path outside \\
                the clone cannot be part of it."
       ),
@@ -337,7 +337,7 @@
     cli::cli_abort(
       c(
         "{.arg include_paths} names paths datom owns:",
-        purrr::set_names(paths[is_owned], rep("x", sum(is_owned))),
+        purrr::set_names(.datom_cli_literal(paths[is_owned]), rep("x", sum(is_owned))),
         "i" = "The set's payload, its metadata and {.file .datom/manifest.json} \\
                are staged by the write itself.",
         "i" = "{.arg include_paths} is for content datom does not own -- code, \\
@@ -356,7 +356,7 @@
       c(
         "{.arg include_paths} names paths that do not exist in \\
          {.path {conn$path}}:",
-        purrr::set_names(paths[gone], rep("x", sum(gone))),
+        purrr::set_names(.datom_cli_literal(paths[gone]), rep("x", sum(gone))),
         "i" = "A joint commit is deterministic or it is refused, so a missing \\
                path is an error rather than a skipped entry."
       ),
@@ -376,7 +376,7 @@
     cli::cli_abort(
       c(
         "{.arg include_paths} names paths {.file .gitignore} excludes:",
-        purrr::set_names(paths[is_ignored], rep("x", sum(is_ignored))),
+        purrr::set_names(.datom_cli_literal(paths[is_ignored]), rep("x", sum(is_ignored))),
         "i" = "git stages an ignored path silently and reports nothing, so the \\
                set version would claim a commit that omits it.",
         "i" = "Un-ignore the path, or drop it from {.arg include_paths}."
@@ -799,7 +799,7 @@
       paste(substr(x$pinned, 1L, 8L), collapse = ", "), "."
     )
   }, character(1L))
-  names(lines) <- rep("x", length(lines))
+  lines <- stats::setNames(.datom_cli_literal(lines), rep("x", length(lines)))
 
   cli::cli_abort(
     c(

@@ -2,7 +2,7 @@
 
 Requirements: `requirements.md`. Byte rules: the reference script (R1.6). Code is named by function,
 not line. **Status**: approved by the owner on 2026-12-24 with the changes of the review of
-`db27820`, folded in that day. It assumes the default on open point E, added after that approval.
+`db27820`, folded in that day; point E and the changes of the review of the task list the same day.
 
 ## What a table write does after this change
 
@@ -34,7 +34,7 @@ New files, each added to `tests/testthat/layering/blocks.txt`:
 
 | New file | Block | Holds |
 |---|---|---|
-| `R/utf8-text.R` | foundation | the test for text, the way-out wording, a brace-safe display of a name, the check of `message` |
+| `R/utf8-text.R` | foundation | the test for text, the way-out wording, showing text in a message as written, the check of `message` |
 | `R/json-write.R` | foundation | the JSON writer that keeps custom numbers exact |
 | `R/hashable-metadata.R` | foundation | the `datom-mv1` encoder, beside `hashable-set.R` (`datom-sv1`) |
 | `R/custom-metadata.R` | documents | custom metadata to plain values |
@@ -49,12 +49,14 @@ checks it), `hashable-metadata.R` into `notes-identity.md`, and `dev/map.md` is 
 | Function | Change |
 |---|---|
 | `.datom_text_lost(x)` (new) | Which elements of a character vector, or labels of a factor (used or not), cannot become UTF-8. The rule of R12.3. |
-| `.datom_cli_literal(x)` (new) | A name safe to paste into a cli message: braces doubled, unreadable bytes shown as `<e9>`. |
+| `.datom_readable(x)` (new) | Bytes that are not UTF-8 spelled out as `<e9>`; Latin-1-marked text converted. |
+| `.datom_cli_literal(x)` (new) | Text ready for a cli message as written: readable, braces doubled. Never used inside an inline tag. |
+| `.datom_column_bullet(name, label, advice)` (new, `hashable.R`) | One refusal line, formatted with the values as data, then made literal. Used by both refusals. |
+| Every other message taking text datom did not write (R12.9) | An error's text goes in as data; lists of names, paths and finished lines go through `.datom_cli_literal()`. `.datom_location_diff()` uses it too. |
 | `.datom_check_message_text(message)` (new) | Refuses unreadable text in `message`. Called by `datom_write()` on the data route and by `datom_write_set()` after the shared write check. |
 | `.datom_hash_recourse()` | For an accepted column kind, also returns advice when its text is lost: the first bad row, or "a label of this factor". |
-| `.datom_table_recourse(data)` (new, `hashable.R`) | Per column, the name checked first: `NA` (R14.1), then unreadable. Shared by `.datom_canonical_hash()` and `datom_check_hashable()`, both of which show names through `.datom_cli_literal()` (R12.9). |
+| `.datom_table_recourse(data)` (new, `hashable.R`) | Per column, the name checked first: `NA` (R14.1), then unreadable. Shared by `.datom_canonical_hash()` and `datom_check_hashable()`. |
 | `.datom_canonical_hash()` | Adds the class `datom_text_not_utf8` to its refusal when any column named is a text one. It has no class today. |
-| `datom_sync()` | The message raised from a file's failure takes that failure's text as data: `"x" = "{conditionMessage(e)}"` (R12.9). |
 | `.datom_tidy_tag_value()`, `.datom_tidy_tag_map()` | Leave lost text alone, as they leave `NA`, so the radix sort never sees it. |
 | `.datom_validate_tag_map()` | Refuses a lost key or value, naming the key. Every tag route already calls it, the filters of `datom_find_member()`, `datom_fetch_member()` and `datom_parent(x =, tags =)` included. Such a filter cannot match a stored tag, which is UTF-8, so refusing it says why (R12.8). |
 | `.datom_validate_parents()`, `.datom_validate_source_lineage()` | Refuse lost text, and `NA` (R14.2), naming the entry and field. Lineage entries: every field (R14.3). Only writes call them. |
@@ -115,7 +117,7 @@ untouched.
 - **`colnames`**: a lone name is a list of one.
 - No identity field can reach the encoder holding a null or a missing value: column names refuse
   `NA` (R14.1), parents and lineage entries are validated (R14.2, R14.3), custom metadata refuses
-  `NULL` and `NA`, and the rest datom fills in itself.
+  `NULL` and `NA`, and the rest datom fills in itself. Every field of a lineage entry is text.
 - `.datom_compute_metadata_sha()` dispatches on `metadata[["version_algo"]]`: `datom-mv1`; absent,
   today's recipe, byte for byte; anything else, `datom_version_algo_unknown`.
 - `.datom_metadata_at_commit()` parses with `simplifyVector = FALSE`.
@@ -152,7 +154,7 @@ memory and file forms already agree.
 
 | # | Task | Requirements |
 |---|---|---|
-| 1 | Refusals keep their class and their words: the write check's loops, names and re-raised text as data, the manifest stamp | R7.4, R12.9, R9 |
+| 1 | Refusals keep their class and messages their words: the write check's loops, every message that takes text datom did not write, the manifest stamp, `arrow (>= 17.0.0)` | R7.4, R12.9, R9 |
 | 2 | Text, and the git identity | R12 |
 | 3 | One version for one meaning, and missing names and parent fields | R13, R14 |
 | 4 | Custom metadata to plain values, and exact numbers in the file | R3, R4.1-R4.3 |
@@ -198,7 +200,6 @@ that no later check notices. A purity audit after task 6 is the second flag.
 | Storage holds an unknown method that the clone does not | The write stops at change detection with `datom_version_algo_unknown`; the check that storage names only versions this clone has normally stops it first | Guarded by class only |
 | Metadata that was accepted and is now refused: date-times, classed values, and `integer64`, which 0.2.0 stores exactly | The refusal names the place and the way out | Guarded (task 4); NEWS; #171 |
 | A git name or email that is not UTF-8 | Commits and history carry the stand-in for that half; a note says so once per session | Guarded (task 2); NEWS |
-| Text in braces in other messages | As today | #170 |
 | Windows | The `C`-locale behaviour has been checked on macOS and Linux, not Windows; CI is the first Windows run | CI |
 
 No pathway impact (`dev/datom_pathways.md`): a field is added, no route changes.

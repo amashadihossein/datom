@@ -149,6 +149,7 @@
   absent, with a checksum; an S3-compatible service that rejects either stops
   every write at its first step (#155, `endpoint` in `?datom_store_s3`).
 
+* Requires `arrow` 17.0.0 or later.
 * **Breaking:** `datom_store()` with an `https://` `data_repo_url` and no
   `github_pat` now stops; it used to make a read-only store. Leave out
   `data_repo_url` for a reader. SSH addresses (`git@host:...`, `ssh://`) and
@@ -206,6 +207,11 @@
   point at the new `?datom_schema`, which lists the datom release that reads
   each format (#103).
 
+* Messages show names and error text that contain braces as written.
+* A write refused because a document holds a field or a format this datom does
+  not know now raises that refusal's class (`datom_vocabulary_unknown`,
+  `datom_schema_unsupported`), so code can catch it.
+* A new project's first manifest is stamped in UTC, as its `Z` says.
 * When creating the GitHub repo fails, the error now includes GitHub's own
   explanation. A 403 or 404 adds a hint about the token permissions creation
   needs (classic token: `repo`; fine-grained: Administration, write), except

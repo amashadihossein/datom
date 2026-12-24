@@ -127,7 +127,7 @@ Units of work are **Kiro specs** under `.kiro/specs/{feature}/` (see Workflow mo
 
 | Spec | Branch | Status |
 |---|---|---|
-| `version-id` | `spec/version-id` | #98 (the version id from values, `datom-mv1`) and #157 (custom metadata numbers kept exactly), for 0.3.0, before its release. With #169 (text that is not UTF-8). Started 2026-12-23: **requirements and design approved 2026-12-24**; **task list drafted, for review**; no code yet. Filed from it: #170, #171. Previously: `publish-branch-and-notes` completed 2026-12-19 (in `dev/history.md`), merged into `dev` 2026-12-20 with a merge commit ([#167](https://github.com/amashadihossein/datom/pull/167), `4932cd9`). |
+| `version-id` | `spec/version-id` | #98 (the version id from values, `datom-mv1`) and #157 (custom metadata numbers kept exactly), for 0.3.0, before its release. With #169 (text that is not UTF-8). Started 2026-12-23: requirements, design and task list approved 2026-12-24; **task 1 of 7 done** (messages show names and error text as written; refusals keep their class; `arrow (>= 17.0.0)`), 10023 tests. Next: task 2 (text that is not UTF-8). Filed from it: #171. Previously: `publish-branch-and-notes` completed 2026-12-19 (in `dev/history.md`), merged into `dev` 2026-12-20 with a merge commit ([#167](https://github.com/amashadihossein/datom/pull/167), `4932cd9`). |
 
 In the sibling repo `datom-py` (the Python reader, #129 part 2): 0.1.0 is on PyPI (released
 2026-10-20), with S3 as a preview. Its spec `s3-reader` still has three hardening tasks open

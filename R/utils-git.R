@@ -256,7 +256,7 @@
     error = function(e) {
       cli::cli_warn(c(
         "Could not finish removing the placeholder git identity datom had saved in this repo's own git config ({.path {path}}).",
-        "x" = conditionMessage(e),
+        "x" = "{conditionMessage(e)}",
         "i" = "Part of it may already be gone. Commits go on with the identity git resolves."
       ))
       FALSE
@@ -450,7 +450,7 @@
     error = function(e) {
       cli::cli_abort(c(
         "Cannot determine branch.",
-        "x" = e$message
+        "x" = "{conditionMessage(e)}"
       ), call = call)
     }
   )
@@ -510,7 +510,7 @@
     if (length(missing) > 0L) {
       cli::cli_abort(c(
         "Cannot stage \u2014 files do not exist:",
-        purrr::set_names(missing, rep("x", length(missing)))
+        purrr::set_names(.datom_cli_literal(missing), rep("x", length(missing)))
       ))
     }
   }
@@ -1025,13 +1025,13 @@
               msg, ignore.case = TRUE)) {
       cli::cli_abort(c(
         "Git remote authentication failed for {.url {remote_url}}.",
-        "x" = msg,
+        "x" = "{msg}",
         "i" = "Check the PAT supplied to {.fn datom_store}({.arg github_pat} = ...)."
       ), parent = e)
     } else if (grepl("404|not found|repository not found", msg, ignore.case = TRUE)) {
       cli::cli_abort(c(
         "Git remote {.url {remote_url}} was not found.",
-        "x" = msg,
+        "x" = "{msg}",
         "i" = "Check that the repository exists and the URL is correct."
       ), parent = e)
     } else {

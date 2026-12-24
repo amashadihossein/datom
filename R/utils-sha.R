@@ -323,11 +323,7 @@
   if (length(offenders) > 0L) {
     n <- length(offenders)
     bullets <- vapply(offenders, function(i) {
-      paste0(
-        "Column {.field ", nms[[i]], "} ",
-        "({.cls ", .datom_class_label(data[[i]]), "}): ",
-        recourse[[i]]
-      )
+      .datom_column_bullet(nms[[i]], .datom_class_label(data[[i]]), recourse[[i]])
     }, character(1L))
     names(bullets) <- rep("x", n)
     cli::cli_abort(c(
@@ -727,7 +723,7 @@
       cli::cli_abort(
         c(
           "Could not check whether the {label} namespace is already in use.",
-          "x" = conditionMessage(e),
+          "x" = "{conditionMessage(e)}",
           "i" = "Refusing rather than assuming it is free: another project's \\
                  manifest would be overwritten, and nothing downstream checks \\
                  again.",

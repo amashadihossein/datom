@@ -47,7 +47,7 @@
       }
       cli::cli_abort(c(
         "Failed to push to remote {.val {remote_name}}.",
-        "x" = e$message,
+        "x" = "{conditionMessage(e)}",
         "i" = "Check your credentials and remote access."
       ))
     }
