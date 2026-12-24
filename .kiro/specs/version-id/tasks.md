@@ -1,0 +1,160 @@
+# Tasks -- the version id from values, exact custom metadata, and text
+
+## Where things stand
+
+**Issues**: [#98](https://github.com/amashadihossein/datom/issues/98),
+[#157](https://github.com/amashadihossein/datom/issues/157),
+[#169](https://github.com/amashadihossein/datom/issues/169). Filed from this spec, not part of it:
+[#170](https://github.com/amashadihossein/datom/issues/170),
+[#171](https://github.com/amashadihossein/datom/issues/171).
+
+**Branch**: `spec/version-id`, cut from `dev` at `4932cd9`. One PR into `dev`, merged with a merge
+commit (task commits are cited here). For 0.3.0, before its release.
+
+**Tier**: 3. One commit per task. **Full suite before every commit**, count in the message; the
+count must not drop unless the message names each removed or changed test and why. Each new guard is
+probed once against its own test file, result in the commit message. A task that adds an `R/` file
+adds its line to `tests/testthat/layering/blocks.txt` and runs `Rscript dev/map.R` in the same
+commit; the layering test passes with `allowed-calls.txt` empty after every task. A task that
+changes roxygen regenerates `man/` in the same commit. **Checkpoint after every task**: post what
+shipped and wait for the owner's go-ahead.
+
+**Test baseline**: 9956 expectations, 0 failed, 0 skipped (`dev` at `4932cd9`); re-measure at the
+start of task 1.
+
+**Status**: requirements and design approved by the owner on 2026-12-24. Task list drafted that
+day, **for review**. No code yet.
+
+**Next task**: 1. **Open with the owner**: point E in the requirements (extra fields in a lineage
+entry), needed before task 3.
+
+## The yardstick for every review
+
+A finding names its scenario.
+
+| # | Scenario | How often | What datom does |
+|---|---|---|---|
+| S1 | A write with no custom metadata | Almost always | The same files as today, plus `version_algo`; the id comes from the values |
+| S2 | A write with custom metadata (numbers, named vectors) | Common | Stored as given, numbers exactly; two different values never share a version |
+| S3 | A laptop and CI rebuild the same outputs | dpacker's QC | The same ids, whatever the locale, the order of parents or the spelling of a number |
+| S4 | A project written by an earlier `dev` build | The owner's own repos | One new version per artifact at its next write; older versions still read |
+| S5 | A project written by 0.2.0 | Released users | Reads and validates; never written |
+| S6 | A Latin-1 CSV, or a `C` session | Occasional | Refused naming the place, or stored as given; never damaged |
+| S7 | Metadata holding a date-time, a classed value or a database count | Occasional | Refused naming the place and the way out, with nothing changed |
+| S8 | A write interrupted and re-run | Rare | The id computed from the clone is the one recorded, so it finishes |
+| S9 | A repo holding a method from a newer datom | None yet | Refused at the door, with its own class |
+| S10 | datom-py reading the store | Always for Python users | Unchanged; it computes no id |
+
+**Reviews**: each task gets one review at its checkpoint (owner's practice); findings in one list,
+each naming its scenario, recorded in `reviews.md`.
+
+**Model escalation flags (set at planning)**:
+
+- **Independent review of task 5** before task 6: a mistake there is a wrong version id that no
+  later check notices.
+- **Purity audit after task 6**: every place that computes an id or writes a metadata document,
+  read against the code rather than the design.
+- **Test coverage review before task 7**: every acceptance criterion against the tests that exist,
+  and every guard watched going red.
+
+**Tasks known to change existing tests**: 3 (the `test-member.R` test that pins that the parents
+validator accepts `NA`), 5 (the field lists in `test-read-write.R`, `test-write-set.R` and
+`test-utils-sha.R`, two pinned ids in `test-utils-sha.R`, a one-element list in
+`test-version-commit.R`). Tasks 1, 2 and 4 are expected to change none.
+
+## Tasks
+
+- [ ] **1. Refusals keep their class and their words** (R7.4, R12.9, R9; design pieces 1, 5, 7)
+  - `R/utf8-text.R` (new): `.datom_cli_literal()`.
+  - `R/write-steps.R`: both loops in `.datom_check_write_documents()` use `lapply()`.
+  - `R/utils-sha.R`, `R/hashable.R`: column names in the two refusals go through
+    `.datom_cli_literal()`.
+  - `R/sync.R`: the raised message takes the failure's text as data.
+  - `R/repo.R`: the first manifest's `updated_at` in UTC.
+  - Tests: an unknown field and a newer format reach the caller as `datom_vocabulary_unknown` and
+    `datom_schema_unsupported`, matched with `inherit = FALSE`; a column named `{stop('x')}` through
+    `datom_write()`, `datom_check_hashable()` and `datom_sync()` (a Parquet file) with both values of
+    `continue_on_error`; the stamp with a non-UTC `TZ`.
+  - Probes: each loop back to `purrr`; each escape removed; the sync line restored; `tz` removed.
+  - Acceptance: AC14 (the two classes that exist today), AC15 (column names), AC8 (the stamp).
+
+- [ ] **2. Text, and the git identity** (R12; design piece 1)
+  - `R/utf8-text.R`: `.datom_text_lost()`, the way-out wording, `.datom_check_message_text()`.
+  - `R/hashable.R`, `R/utils-sha.R`: `.datom_table_recourse()`, the text advice, the class on the
+    refusal; lost text refused in parent and lineage fields.
+  - `R/set.R`, `R/utils-validate.R`: the tidy steps leave lost text; the tag check refuses it.
+  - `R/read_write.R`, `R/set.R`: `message` checked.
+  - `R/utils-git.R`: `.datom_git_signature()` (R12.10).
+  - `R/utils-local.R`, `R/utils-s3.R`, `R/version-commit.R`: the writing and reading lines.
+  - Metadata values and names are refused in task 4, where their check is written.
+  - Tests: one per place except metadata, with the class and nothing changed; stored bytes compared;
+    under a `C` locale, table text, column names, metadata, tags and `message` stored as given, with
+    the same ids and an identical re-write reporting none; the S3 read through a mocked client; the
+    identity table of the review in both locales; a Latin-1 CSV whose header holds braces through
+    `datom_sync()` with both values of `continue_on_error`.
+  - Probes: each check alone; each of the four lines; the identity test.
+  - After this task, open a draft PR into `dev` (owner's ok at the checkpoint), so every later push
+    runs the Windows job.
+  - Acceptance: AC12 (all places but metadata), AC13, AC15 (the CSV case), AC16.
+
+- [ ] **3. One version for one meaning, and missing names and parent fields** (R13, R14; design
+  pieces 1, 6)
+  - `R/read_write.R`: in `datom_write()`, empty `parents` is none, then validate, sort, derive the
+    lineage, drop identical records; `.datom_build_metadata()` treats an empty `metadata` list as
+    none.
+  - `R/hashable.R`: a column named `NA` refused in `.datom_table_recourse()`.
+  - `R/utils-sha.R`: `NA` refused in parent and lineage fields; every lineage field non-empty text
+    (open point E).
+  - Tests: parents reversed, repeated and empty, and each empty `metadata` spelling, give no new
+    version; the lineage recompute of `source-lineage.Rmd` still equals the record;
+    `datom_get_parents()` returns the sorted order; `NA` column through `datom_write()` and
+    `datom_check_hashable()`; `NA` in each field, naming entry and field; a non-text extra lineage
+    field refused and a text one kept; the `test-member.R` test turned round.
+  - Probes: the sort, the dedupe, each empty rule, each `NA` check, the extra-field rule, each alone.
+  - Acceptance: AC17, AC18.
+
+- [ ] **4. Custom metadata to plain values, and exact numbers** (R3, R4.1-R4.3; design pieces 2, 3)
+  - `R/custom-metadata.R` (new), replacing `.datom_check_custom_storable()` and
+    `.datom_unstorable_paths()`; listed in `.kiro/steering/notes-documents.md`.
+  - `R/json-write.R` (new); used by `.datom_write_metadata_local()` (`useBytes = TRUE`),
+    `.datom_local_write_json()` and `.datom_s3_write_json()`.
+  - Tests: every accepted kind read back as R3.3 says; every refusal with its class and place and
+    nothing written, `integer64` naming `library(bit64)` before `as.numeric()`; `strptime()` and
+    `packageVersion()` values return; unreadable text in a value and a name; a name holding braces;
+    numbers bit-identical from clone and storage, `0.05` as `0.05`, `-0` as `0`; a document with no
+    custom numbers written byte for byte as `write_json()` wrote it.
+  - Probes: each refusal, the date range, the `-0` step, the exact writer in each of its three
+    places, `useBytes`.
+  - Acceptance: AC3, AC4, AC12 (metadata), AC15 (metadata names).
+
+- [ ] **5. `datom-mv1`** (R1, R2, R5, R7.1-R7.3, R8; design pieces 4, 5)
+  - `R/hashable-metadata.R` (new), listed in `.kiro/steering/notes-identity.md`.
+  - `R/utils-sha.R`: the dispatch, `.datom_version_algo`, `version_algo` excluded from identity.
+  - `R/read_write.R`, `R/write-steps.R`: both builders write it.
+  - `R/forward-compat.R`, `R/write-steps.R`: the check at the door. `R/heal.R`: the fallback.
+    `R/version-commit.R`: `simplifyVector = FALSE`.
+  - `tests/testthat/fixtures/`: `mv1_vectors.json`, copied byte for byte (hashes compared, in the
+    commit message). `dev/`: the R reference as is, the Python reference reading the JSON. The parity
+    workflow runs both.
+  - Tests: 35 of 35; an unknown method refused on every write route (data, name-only, repair, set,
+    sync, after a pull) with `inherit = FALSE` and nothing changed; `datom_validate()` falls back;
+    documents with no `version_algo` keep today's ids.
+  - Probes: each dispatch branch, the door check, the fallback, the commit lookup.
+  - Acceptance: AC1, AC2, AC8 (format 2, floor `0.3.0`), AC9, AC14 (unknown method).
+
+- [ ] **6. The id on every trip, and projects written before** (R4.4, R6, R10.2-R10.4, R10.7)
+  - Tests: memory, clone, storage and git agree for every accepted kind of value, for a set, for an
+    imported table with lineage and a derived table with parents, then again under a `C` locale; one
+    write with hundreds of generated values; a project written without `version_algo` gets one new
+    version per artifact and keeps its old ones; every row of "What happens today" through a real
+    write.
+  - A script in `research/` writes a project with released 0.2.0 and reads and validates it with
+    this build.
+  - Acceptance: AC5, AC6, AC7, AC13 (ids across locales), AC19.
+
+- [ ] **7. Docs, end to end, and completion** (R11)
+  - `?datom_write`, `?datom_sync`, `?datom_check_hashable`; the vignettes R11 names; `NEWS.md`;
+    `dev/datom_specification.md`; the notes in `dev/notes/` and their index; "no pathway impact".
+  - The `dev/e2e-*.R` scripts (the S3 ones with the owner's credentials); `devtools::check()`.
+  - Spec completion: `dev/history.md`, `dev/README.md`, the PR marked ready.
+  - Acceptance: AC10, AC11.

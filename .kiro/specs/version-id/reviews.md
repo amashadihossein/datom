@@ -35,3 +35,36 @@ anything on Linux or Windows.
 `R/repo-switch.R` formats each file name and hands the result to cli again as message text, so a
 file whose name holds `{...}` runs as R code when `datom_repo_switch()` refuses. Confirmed with a
 direct call. Not filed; raised with the owner.
+
+## Review of `db27820` (design)
+
+**Reviewer**: Claude Code, handoff
+`claudecode_office/inbox-kiro/2026-12-24-review-version-id-design/` (2026-12-24), code read and run
+at `4932cd9`. **Verdict: good**, approved with its changes; it carries the owner's answers to the
+three questions of 2026-12-24 and his rule for scope: keep what gets harder once 0.3.0 is out
+(anything that changes a version id, a stored file, or what a write accepts), and file the rest.
+**The owner approved the requirements and the design with these changes.**
+
+**Re-run here** (2026-12-24, R 4.5.2, jsonlite 2.0.0, macOS): `spellings.R`; `author.R` and
+`braces.R` as is; in a scratch worktree, the identity change (`author.R` in both sessions), the
+parent and empty-value changes (`spellings.R`) and the `datom_sync()` line; `sweep.R`; set
+spellings; released `v0.2.0` for point 4 and `integer64`. Scripts in `research/design-review/`;
+`braces.R` stays in the private handoff, since one of its routes runs in the released 0.2.0. Not
+re-run: the reviewer's copy of the design layout, its suite run and its column-label check.
+
+| # | Point | Outcome | Differs from the review |
+|---|---|---|---|
+| 1 | A git name or email that is not UTF-8 counts as missing; the test sits in `.datom_git_signature()` | Accepted, decision 8 (R12.10), closing point D. Its table reproduced in both sessions. Confirmed that the history writer turns any error from `.datom_git_author()` into `"unknown"`, so the design's refusal there would have been swallowed | No |
+| 2 | Order and repeats of parents, and empty parents or metadata, make no new version | Accepted, decision 9 (R13). Confirmed, and that sets already behave so. The lineage recompute reads parents in recorded order, so it still matches. I found no record of the October decision it replaces | Yes, in two details. A repeat is equal in **all four** fields: by source, table and version alone, two hand-built records differing in `data_sha` would lose one, which one depending on the order given. Only an empty **list** means none, so `parents = character()` is still refused |
+| 3 | Refuse a column named `NA`; refuse `NA` in parent and lineage fields | Accepted, R14.1-R14.2. Confirmed: the column reads back as `"NA"` and an identical write is never unchanged; a parent with `NA` is written | No. The design's "no other identity field can hold a null" was wrong in a second way too, below |
+| 4 | `datom_sync()` pastes a refusal into a second message, so cli reads its braces again | Accepted, R12.9. Confirmed: with the first paste escaped, `continue_on_error = FALSE` still runs the planted text, and passing it as data stops that. Confirmed that `v0.2.0` (on CRAN since 2026-10-03) runs code from a column name in `datom_check_hashable()` | No |
+| 5 | `integer64` in custom metadata waits | Accepted (owner), decision 5, #171. Two things the review did not say, put to the owner: **it stops a write that 0.2.0 and `dev` accept** (a database count is stored exactly today), and **`as.numeric()` alone is not a safe way out**: without bit64 loaded it turns 5 into 2.47e-323. The message says `library(bit64)` first | Yes (the way out) |
+| 6 | Build notes: `useBytes` in the clone's writer, one write for the generated values, the notes rule | Accepted: R4.2, R8.2, R10.4 | No |
+| Issue | Text in braces run as code, one issue for the pattern | Filed as [#170](https://github.com/amashadihossein/datom/issues/170); its line list matches the code | No |
+
+**Found while folding these in**:
+
+- **Extra fields in a lineage entry** are allowed and are part of the version id. Under `datom-mv1`
+  a number, a `NULL` or an `NA` there breaks R4.4. Open point E, R14.3.
+- **R12.1 now names the fields of parents and lineage** among the text a write stores: a hand-built
+  record can hold text no other check sees.

@@ -1,0 +1,11 @@
+# Set members in another order, repeated, or with empty tags: one version. Run from the datom repo root.
+options(crayon.enabled = FALSE)
+suppressMessages(pkgload::load_all(".", quiet = TRUE)); library(testthat)
+for (h in c("helper-git.R", "helper-interrupt.R", "helper-mock.R")) source(file.path("tests/testthat", h))
+q <- function(e) suppressWarnings(suppressMessages(e))
+fx <- q(local_interrupt_project(mode = "product", set = "s"))
+for (n in c("p1", "p2")) q(datom_write(fx$conn, data.frame(x = n), n))
+m <- lapply(c("p1", "p2"), function(n) datom_member(fx$conn, n, q(datom_history(fx$conn, n))$version[1]))
+w <- function(...) tryCatch({ x <- q(datom_write_set(fx$conn, ...)); paste(x$action, substr(x$metadata_sha, 1, 8)) }, error = function(e) paste("refused:", conditionMessage(e)))
+cat("m1, m2:", w(m), "\n"); cat("m2, m1:", w(rev(m)), "\n"); cat("m1, m2, m1:", w(m[c(1, 2, 1)]), "\n")
+cat("tags = list():", w(m, tags = list()), "\n")
