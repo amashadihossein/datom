@@ -293,7 +293,9 @@ and an identical write with accented metadata or column names is never seen as u
    keeps `datom_custom_value_unstorable` as well.
 7. The messages of `datom_repo_commit()`, `datom_repo_set_data_store()` and
    `datom_repo_attach_governance()` go only into git commits, which keep their bytes; unchanged.
-8. No read runs this test. Tables already stored read as they do now.
+8. No stored data is tested on a read: tables already stored read as they do now. A tag filter
+   argument (`datom_find_member(tags =)` and its relatives) goes through the same check as a
+   written tag.
 9. A column name in the refusal of an unhashable table is given to the message as data
    (`.datom_canonical_hash()` and `datom_check_hashable()` paste it into the text today, so a column
    named `{...}` runs as R code).
