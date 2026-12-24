@@ -1,18 +1,21 @@
-# Requirements -- the version id from values, and exact custom metadata
+# Requirements -- the version id from values, exact custom metadata, and text
 
 **Issues**: [#98](https://github.com/amashadihossein/datom/issues/98) (the version id depends on
-how jsonlite formats text; option 2, a hash over values with no JSON writer in the path) and
+how jsonlite formats text; option 2, a hash over values with no JSON writer in the path),
 [#157](https://github.com/amashadihossein/datom/issues/157) (decimals in custom metadata are
-rounded to four places, in the file and in the version id).
+rounded to four places, in the file and in the version id) and
+[#169](https://github.com/amashadihossein/datom/issues/169) (text that is not UTF-8, or written
+from a non-UTF-8 session, is stored damaged or leaves a version nobody can read).
 
 **Branch**: `spec/version-id`, cut from `dev` at `4932cd9` on 2026-12-23. One PR into `dev`.
 Ships in 0.3.0, before its release.
 
-**Tier**: 3. It changes how every version id is computed and what custom metadata a write accepts.
-Spec-driven workflow, a stop after every chunk.
+**Tier**: 3. It changes how every version id is computed, what custom metadata a write accepts and
+what text a write accepts. Spec-driven workflow, a stop after every chunk.
 
-**Status**: **draft, for review.** Nothing approved yet. Owner decisions 1-3 come from the brief and
-are settled.
+**Status**: **draft, for review.** Reviewed by Claude Code at `fe9e4b2`; its points folded in on
+2026-12-24 (`reviews.md`). Decisions 1-7 are settled. Open with the owner: point D. Not yet
+approved.
 
 **Test baseline**: 9956 expectations, 0 failed, 0 skipped (recorded by `publish-branch-and-notes` at
 `1f6a79a`; `dev` at `4932cd9` changes no code since).
@@ -30,13 +33,17 @@ the same text rounding also decides what custom metadata the file keeps. dpacker
 reviewer's laptop and CI to rebuild the same outputs and get the same version ids, so the id must
 depend on the values only, and a value passed in `metadata =` must come back as passed.
 
-Three changes, landing together so every version id moves once:
+Four changes. The first three land together so every version id moves once. The fourth lands with
+them because the first cannot keep its promise without it: today accented text does not come out of
+storage as it went in.
 
 1. The id is computed from the parsed values by fixed byte rules (`datom-mv1`), with no JSON text
    in the path, as `datom-cv1` and `datom-sv1` already are for data.
 2. Custom metadata is checked once, at the door, and turned into plain values or refused. The id,
    the clone's file and storage all use that one result.
 3. Numbers in custom metadata are written to the file exactly.
+4. Text that cannot be turned into UTF-8 is refused, and every other text is stored as given,
+   whatever the session's locale.
 
 ## What happens today
 
@@ -44,7 +51,7 @@ Each row was seen by the brief in a real write at `4932cd9`. Re-checked here on 
 a write: rows 1-4 and 6 through `.datom_build_metadata()` and `.datom_compute_metadata_sha()`, in
 memory and after a JSON round trip; row 5 by calling `.datom_unstorable_paths()` on
 `packageVersion("base")`, which had not returned after 20 seconds; row 7 only as far as the two
-parses giving two different ids.
+parses giving two different ids. The text table below it was re-run in full.
 
 | Metadata passed to `datom_write()` | What happens |
 |---|---|
@@ -55,6 +62,21 @@ parses giving two different ids.
 | a `strptime()` value, `packageVersion("x")`, `getRversion()` | `datom_write()` never finishes. The first element of such a value is a value of the same class, so the check for missing values (`.datom_unstorable_paths()`) recurses without end. |
 | the same custom fields in another order | A new version. |
 | `tags = list("safety")` | If the metadata upload breaks and the write is re-run, `datom_history()` shows `NA` for the commit: the lookup of commits by version (`.datom_metadata_at_commit()`) parses with `simplifyVector = TRUE` and so computes another id. |
+
+Text, from the review of this draft (`research/requirements-review/`). A "`C` session" is R without
+a UTF-8 locale: a bare container, a cron job, some servers.
+
+| Where the text goes | Bytes that are not UTF-8 (a Latin-1 CSV), normal session | Accented text with no encoding mark, `C` session |
+|---|---|---|
+| Table text | Written. R returns bytes marked UTF-8 that are not; Python cannot decode them | Saved as the literal text `caf<c3><a9>`, with another `data_sha` |
+| Factor label, used or not | Written, then no read of that version works | Saved damaged |
+| Column name, metadata value or name, `message` | Stops partway with an unclear error, a changed file left in the clone | Saved damaged |
+| Set tag, value or name | R's sort refuses it, or it is written and nobody can read the set | R's sort refuses it, or it is saved damaged |
+| `user.name` in the git config | Stops partway, after the data file is uploaded | Saved damaged |
+
+In a `C` session, text that is marked UTF-8 (from arrow, haven or jsonlite) still reaches local
+storage changed for metadata, column names and `message`, is read back wrong from S3 and from git,
+and an identical write with accented metadata or column names is never seen as unchanged.
 
 ## Requirements
 
@@ -83,9 +105,10 @@ parses giving two different ids.
    how they become a hash.
 6. **The vectors fix the method.** `mv1_vectors.json` (35 documents, each with its id) is copied
    into the repo byte for byte and never edited. If the package's id for any vector differs, the
-   package is wrong. The standalone reference (`mv1_reference.R`) is kept in `dev/` beside the cv1
-   and sv1 references, with the same status: the normative statement of the byte rules. (Checked
-   here: the reference gives 35 of 35 on R 4.5.2, jsonlite 2.0.0.)
+   package is wrong. The standalone R reference (`mv1_reference.R`) is kept in `dev/` beside the cv1
+   and sv1 references, with the same status: the normative statement of the byte rules. The Python
+   reference is kept beside it (decision 6). (Checked here: the R reference gives 35 of 35 on R
+   4.5.2, jsonlite 2.0.0.)
 
 ### R2. Each document names its method
 
@@ -96,8 +119,8 @@ parses giving two different ids.
    - `"datom-mv1"`: the method of R1;
    - no `version_algo`: today's recipe (the JSON text of the sorted identity fields), kept
      unchanged for documents written before this change;
-   - any other value: an error with its own condition class, naming the method and the installed
-     datom version.
+   - any other value: an error with the class `datom_version_algo_unknown`, naming the method and
+     the installed datom version.
 3. `.datom_documents_version()` (which version an artifact's stored files describe) treats an
    unknown method like an unplaceable field: it falls back to the version the history records.
 4. The lookup of commits by version (`.datom_git_commit_shas_by_version()`) already turns an error
@@ -108,27 +131,38 @@ parses giving two different ids.
 1. `.datom_build_metadata()` turns `custom` into plain values once, or refuses. It replaces
    `.datom_check_custom_storable()` and `.datom_unstorable_paths()`, and keeps the refusal's class,
    `datom_custom_value_unstorable`.
-2. **Accepted**, at any depth: text, numbers, `TRUE`/`FALSE`, dates (class `Date`, stored as
-   `YYYY-MM-DD` text), factors (stored as their labels), whole numbers of class `integer64` up to
-   2^53 in size (stored as numbers), and vectors or lists of these, with or without names.
-3. **Names are kept.** A named vector or list becomes an object; an unnamed vector of length two or
-   more, or any unnamed list, becomes an array; an unnamed vector of length one becomes a single
-   value (as today).
+2. **Accepted**, at any depth: text, numbers, `TRUE`/`FALSE`, dates (class `Date`, in the years
+   1000 to 9999, stored as `YYYY-MM-DD` text), factors (stored as their labels), whole numbers of
+   class `integer64` up to 2^53 in size (stored as numbers), and vectors or lists of these, with or
+   without names. Empty values are accepted: `character()` and `list()` are stored as `[]`, an empty
+   named list as `{}`.
+3. **Names are kept.** A named vector or list becomes an object; an unnamed vector of length other
+   than one, or any unnamed list, becomes an array; an unnamed vector of length one becomes a single
+   value (as today). `-0` is stored as `0`, since `-0` in a JSON file reads back as `0`.
 4. **Refused**, each naming its place (`metadata$a$b`, `metadata$a[[2]]`) and what it holds:
-   - a missing value (`NA` of any type), `NaN`, `Inf` (as today);
+   - a missing value (`NA` of any type), `NaN`, `Inf` (as today), a date that is one of these
+     included;
    - `NULL` (leave the field out instead);
    - a blank, missing or repeated name;
-   - text that is not valid UTF-8;
-   - an `integer64` past 2^53 in size;
+   - a value or name R cannot turn into UTF-8 (R12);
+   - a date outside the years 1000 to 9999, because R writes early years with leading zeros on some
+     systems and without on others, so the id would depend on the machine;
+   - an `integer64` past 2^53 in size, decided from its digits: as a double, 2^53 + 1 is 2^53. The
+     conversion does not rely on bit64 being loaded (`as.double()` without it returns nonsense);
    - a date-time (`POSIXct`, `POSIXlt`), with the way out in the message:
      `format(x, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")`;
-   - anything else: any other classed object (a version number, a data frame, a function), a
-     matrix or array, complex or raw values.
-5. Every refused place is listed in one message, which ends "Nothing was written."
+   - a value with any class other than `Date`, factor or `integer64`, a `glue` string, an
+     `fs::path()` or `I()` included (decision 5; `as.character()` is the way out for classed text);
+     a version number, a data frame or a function;
+   - a matrix or array, complex or raw values.
+5. Every refused place is listed in one message, which ends "Nothing was written." Places and names
+   are given to the message as data, never pasted into its text, so a name holding `{...}` is shown
+   and not run as code.
 6. The check finishes on every input. In particular it never recurses into an object it is about to
    refuse.
-7. It runs while the metadata is built, as today's check does: before any hashing, heal, data
-   upload, file write or commit, so a refusal changes nothing.
+7. It runs while the metadata is built, as today's check does: before the version id is computed,
+   and before any heal, upload, change in the clone or commit, so a refusal changes nothing.
+   (`datom_write()` hashes the data and writes its temporary Parquet file first.)
 8. A set's metadata takes no custom metadata; nothing changes there.
 
 ### R4. Exact numbers in the file
@@ -144,7 +178,7 @@ parses giving two different ids.
    stored bytes are hashed (`document_sha`).
 4. **The id survives every trip.** For every document a builder can produce from accepted input,
    the id is the same computed in memory, read back from the clone, read back from storage, and read
-   from a git commit.
+   from a git commit, in any session locale (R12.2).
 
 ### R5. One way to parse a metadata document for an id
 
@@ -168,9 +202,14 @@ parses giving two different ids.
    readers ignore fields they do not know.
 2. A `dev` build from before this change meets `version_algo` as a field it cannot place, so its
    writes are refused by the vocabulary check, loudly. Nothing else is needed for it.
-3. The writer floor stays `0.3.0`. A future method name is a change older writers cannot follow, so
-   the release that introduces one raises the floor; this is stated at the code site. The error of
-   R2.2 is then a backstop, not the protection.
+3. **An unknown method is refused at the door.** The shared write check, which already reads each
+   metadata document for the vocabulary check, refuses a `version_algo` this build does not know,
+   with R2.2's class, naming the document and the installed version, before anything changes. It
+   runs again after a pull that brought commits in, as the other checks do. The writer floor stays
+   `0.3.0`. The error of R2.2 is the backstop for a document the door never saw.
+4. **A refusal at the door reaches the caller with its own class.** Its two loops use `lapply()`,
+   not `purrr`, which today turns `datom_vocabulary_unknown` and `datom_schema_unsupported` into
+   `purrr_error_indexed`.
 
 ### R8. Where the code goes
 
@@ -185,14 +224,15 @@ parses giving two different ids.
 
 ### R10. Tests
 
-1. The 35 vectors, from a fixture under `tests/testthat/`, so they run in every CI job; and the
-   reference script in the parity workflow (`.github/workflows/cv1-reference-parity.yaml`) beside
+1. The 35 vectors, from a fixture under `tests/testthat/`, so they run in every CI job; and both
+   reference scripts in the parity workflow (`.github/workflows/cv1-reference-parity.yaml`) beside
    cv1 and sv1.
 2. Each row of "What happens today", through a real `datom_write()` into a local project, showing
    the new behaviour.
 3. R4.4: the id is the same in memory, from the clone, from storage and from a git commit, for
-   documents with every accepted kind of custom value, for a set, and for an imported table with
-   parents and lineage.
+   documents with every accepted kind of custom value, for a set, for an imported table with lineage
+   and for a derived table with parents. The same round trip runs again in the same file under
+   `withr::local_locale(c(LC_CTYPE = "C"))`.
 4. A generated-value test: random accepted custom values give the same id in memory and after a
    write-and-read, and random numbers read back bit-identical. It counts how many generated values
    reach the write, so it cannot pass by refusing them all.
@@ -203,11 +243,17 @@ parses giving two different ids.
    and its older versions are still found by id.
 8. The tests that pin the field lists or ids today are updated, with the reason in the commit.
 9. Each new guard is probed: deleted alone, its test goes red.
+10. R12: one test for each place text goes, comparing the stored bytes (a search for `<c3>` misses
+    what macOS writes).
+11. R7.3-R7.4: the refusals are matched with `inherit = FALSE`.
+12. A column name and a metadata name holding braces are shown in the refusal and not run.
 
 ### R11. Documentation
 
 1. `?datom_write`, the `metadata` argument: what is accepted, what is refused, that numbers are
-   kept exactly, the date-time way out.
+   kept exactly, the date-time way out, and that names are part of the value: a named value such as
+   `tools::md5sum(path)` carries the path, so the same file in two folders gives two version ids
+   (`unname()` is the way out).
 2. `vignettes/design-version-shas.Rmd` and `dev/datom_specification.md` ("datom Version =
    metadata_sha", and the "Is this the same version?" rows), which describe the id as a hash of
    canonical JSON.
@@ -218,6 +264,39 @@ parses giving two different ids.
    numbers exactly and keeps names; date-times and other classed values are refused, with the way
    out.
 5. `dev/datom_pathways.md`: no pathway impact expected; recorded either way.
+6. The text rule (R12) in `?datom_write`, `?datom_sync`, `?datom_check_hashable` and the vignettes'
+   "The datom table contract".
+7. `NEWS.md`, for text: a Latin-1 CSV that imports today is refused, and `datom_sync()` reports the
+   file and imports the others; tables already stored read as they do now; the next write of such a
+   table is refused until its text is fixed.
+
+### R12. Text
+
+1. **Text R cannot turn into UTF-8 is refused**, naming its place, with nothing uploaded, committed
+   or changed in the clone. This covers all text a write stores: table text and factor labels (used
+   or not), column names, metadata values and names, set tags (values and names, on the set and on
+   its members), `message`, and the git author name and email (open point D).
+2. **Text R can turn into UTF-8 is stored as given**, with the same ids, whatever the session's
+   locale.
+3. The test is made before `enc2utf8()`, which never fails (in a `C` session it writes `<c3><a9>`,
+   which is valid UTF-8). Refused: text marked `bytes`; text marked UTF-8, or unmarked in a UTF-8
+   session, that is not valid UTF-8; unmarked text in any other session that does not convert from
+   the session's encoding. Text marked Latin-1 always converts. Reference:
+   `research/requirements-review/text_rule.R`.
+4. Good text survives the trip in any session: the local store writes its JSON bytes unchanged, and
+   text read back from S3, from a git commit and from the git identity is read as UTF-8. The git
+   identity is tested before it is marked.
+5. The message gives the way out. In a UTF-8 session: the place (for a table, the column and the
+   first bad row), and `read.csv(file, fileEncoding = "latin1")` or `iconv()`; for a synced file,
+   saving it as UTF-8. In any other session: restart R with a UTF-8 locale.
+6. Every refusal that includes such text has the class `datom_text_not_utf8`; a metadata refusal
+   keeps `datom_custom_value_unstorable` as well.
+7. The messages of `datom_repo_commit()`, `datom_repo_set_data_store()` and
+   `datom_repo_attach_governance()` go only into git commits, which keep their bytes; unchanged.
+8. No read runs this test. Tables already stored read as they do now.
+9. A column name in the refusal of an unhashable table is given to the message as data
+   (`.datom_canonical_hash()` and `datom_check_hashable()` paste it into the text today, so a column
+   named `{...}` runs as R code).
 
 ## Where the brief and the code differ
 
@@ -231,11 +310,12 @@ parses giving two different ids.
    may not call up into the documents block, where the hashing rules are, so one file cannot hold
    both (R8).
 3. **The Python reference does not read `mv1_vectors.json`.** It reads tab-separated lines
-   (`<id>\t<document>`), so it cannot be dropped into a workflow as it is (open point B).
+   (`<id>\t<document>`), so it cannot be dropped into a workflow as it is (decision 6 changes it
+   to read `mv1_vectors.json`).
 4. **The brief does not say what stops a writer that meets a method it does not know.** The error
    of R2.2 would fire wherever an id is computed, including in the middle of a write (change
    detection reads the stored document; heal's publish reads the clone's), which a refusal must
-   never do. Today no such document can exist. R7.3 makes the writer floor the protection.
+   never do. Today no such document can exist. R7.3 refuses it at the door.
 5. Checked and right: the cited lines in `R/write-steps.R`, `R/utils-local.R`, `R/utils-s3.R`,
    `R/set.R` and `R/repo.R`; the doc lines; that a history entry and a manifest entry carry no custom
    metadata, so only the three writers of R4.2 need exact numbers; that `integer64` values are
@@ -246,34 +326,39 @@ parses giving two different ids.
 
 - Unicode normalisation of text (R1.4).
 - Accepting date-times. Possible later without breaking anything; refusing them later would break.
+- Repairing text a `C` session already stored damaged (no rescue of earlier states; datom is
+  experimental).
 - Rescue for projects a released datom wrote: 0.3.0 does not write to them (R6.1).
 - datom-py computing version ids.
 
-## Decisions (owner, from the brief)
+## Decisions
 
 | # | Decision | Why |
 |---|---|---|
-| 1 | The version id is computed from the values, not from JSON text (#98, option 2). The method is `datom-mv1`. | The id must not move when jsonlite's formatting does, and must agree across machines and languages. |
-| 2 | Numbers in custom metadata are stored exactly; nothing is rounded, in the file or in the id (#157). | A value passed must come back as passed, and two different values must not share a version. |
-| 3 | `metadata` holds plain values only: text, numbers, `TRUE`/`FALSE`, dates, factors (as labels), and vectors or lists of these, with or without names. Names on a vector are kept. Anything else is refused, naming the place, before anything is written. | One checked form that the id, the file and storage all share, so they cannot disagree. |
+| 1 | The version id is computed from the values, not from JSON text (#98, option 2). The method is `datom-mv1`. (Owner, brief) | The id must not move when jsonlite's formatting does, and must agree across machines and languages. |
+| 2 | Numbers in custom metadata are stored exactly; nothing is rounded, in the file or in the id (#157). (Owner, brief) | A value passed must come back as passed, and two different values must not share a version. |
+| 3 | `metadata` holds plain values only: text, numbers, `TRUE`/`FALSE`, dates, factors (as labels), and vectors or lists of these, with or without names. Names on a vector are kept. Anything else is refused, naming the place, before anything is written. (Owner, brief) | One checked form that the id, the file and storage all share, so they cannot disagree. |
+| 4 | Text R cannot turn into UTF-8 is refused, naming its place, with nothing changed; all other text is stored as given, with the same ids, in any locale (#169). (Owner, 2026-12-24) | Today such text is saved damaged, stops a write partway, or leaves a version nobody can read. |
+| 5 | A value with any class other than `Date`, factor or `integer64` is refused, classed text such as `glue` included. (Review of `fe9e4b2`, point A) | One short rule; accepting more later breaks nothing. |
+| 6 | The Python reference reads `mv1_vectors.json` and runs in the parity workflow beside the R one; if a runner has no Python 3, R only. (Point B) | It then needs only Python's standard library. |
+| 7 | No new shared reader case. (Point C) | No read behaviour changes; datom-py 0.1.0 read a project written with the new documents. |
 
 ## Open with the owner
 
-- **A. Text with an extra class** (for example a `glue` string or an `fs::path()`). The prototype
-  accepts `glue` as text; the brief's list does not say. Default: refuse it with the rest of
-  "anything else", naming `as.character()` as the way out. Accepting it later stays possible.
-- **B. The Python reference in CI.** Default: keep `mv1_reference.py` in `dev/`, changed to read
-  `mv1_vectors.json`, and run only the R reference in the parity workflow (it sets up no Python
-  today).
-- **C. A shared reader case.** No read behaviour changes, so the default is no new case; datom-py
-  needs nothing.
+- **D. The git author name and email.** Every write stores them in `version_history.json`. A name
+  that is not UTF-8 (an old Windows setting, say) stops a write partway today. Default: the same
+  rule as other text. The write is refused at its start, and the message gives the line datom
+  already prints for a missing identity,
+  `git2r::config(global = TRUE, user.name = "Your Name", user.email = "you@example.com")`, which
+  tells the user to call git2r. Alternative: never refuse; store the name with the unreadable bytes
+  shown as `<e9>` and warn, so nobody is told to touch git, and the name is not stored as given.
 
 ## Acceptance criteria
 
 | ID | Criterion | From |
 |---|---|---|
 | AC1 | The package gives the pinned id for all 35 vectors, in every CI job, and the reference does in the parity workflow | R1, R10.1 |
-| AC2 | Both builders write `version_algo: "datom-mv1"`, classified as not identity; a document without it gets today's id; an unknown method gets its own class, and `.datom_documents_version()` falls back to the recorded version | R2 |
+| AC2 | Both builders write `version_algo: "datom-mv1"`, classified as not identity; a document without it gets today's id; an unknown method gets `datom_version_algo_unknown`, and `.datom_documents_version()` falls back to the recorded version | R2 |
 | AC3 | Every value R3.2 accepts is written and read back as R3.3 says; every value R3.4 refuses is refused with `datom_custom_value_unstorable`, naming its place, with nothing written; the check returns on every input | R3 |
 | AC4 | A number in custom metadata reads back bit-identical from the clone and from storage, and `0.05` is written as `0.05` | R4.1, R4.2 |
 | AC5 | The id is the same in memory, from the clone, from storage and from a git commit | R4.4, R5 |
@@ -283,3 +368,7 @@ parses giving two different ids.
 | AC9 | The layering test passes with no allowed wrong-way call | R8 |
 | AC10 | Each new guard is recorded going red when it alone is removed | R10.9 |
 | AC11 | The docs in R11 say what this spec does, with no citation of `dev/` or `.kiro/` in shipped docs | R11 |
+| AC12 | A write of text R cannot turn into UTF-8, at any place in R12.1, is refused with `datom_text_not_utf8`, naming the place, with nothing uploaded, committed or changed | R12.1, R12.3, R12.5, R12.6 |
+| AC13 | In a `C` session, text marked UTF-8 or Latin-1 is stored byte for byte as UTF-8, has the same ids as in a UTF-8 session from memory, clone, storage and git, and an identical write reports no change | R12.2, R12.4 |
+| AC14 | A write into a project holding an unknown method, an unknown field or a newer format is refused with that refusal's own class, before anything changes | R7.3, R7.4 |
+| AC15 | A column or metadata name holding braces is shown in a refusal, not run | R3.5, R12.9 |
