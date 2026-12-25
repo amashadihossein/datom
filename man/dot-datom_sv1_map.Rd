@@ -15,7 +15,8 @@
 A raw vector of 32 bytes.
 }
 \description{
-\verb{map(m) = h(0x03 || concat(str(k) || strset(m[k]) for k in sort(keys(m), radix)))}.
+\verb{map(m) = h(0x03 || concat(str(k) || strset(m[k]) for k in sort(keys(m), radix)))},
+the keys ordered by their UTF-8 bytes.
 }
 \details{
 One encoder serves both slots of a member record -- the \code{id} and the \code{tags}

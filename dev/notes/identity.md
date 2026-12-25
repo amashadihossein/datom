@@ -20,9 +20,10 @@ UTF-8 it sorts before it. Call `enc2utf8()` on the keys before ordering anything
 stored in that order, as `.datom_record_parents()` does. Text all in one encoding orders the same
 either way, so a test needs both marks in one collection.
 
-`datom-sv1` sorts tag keys and values without converting (`.datom_sv1_strset()`,
-`.datom_sv1_map()`, and `dev/datom_sv1_reference.R`), so a set whose tags mix the two marks gets
-another `data_sha` than the same set read back.
+`datom-sv1` did not convert before 0.3.0, so a set whose tags mixed the two marks got another
+`data_sha` than the same set read back. `.datom_sv1_strset()`, `.datom_sv1_map()`, the reference
+script and the tag tidy steps in `set.R` now do. The tidy steps matter as much as the hash: they
+decide the order in the file, and one `data_sha` must have one spelling there.
 
 ### datom-cv1 identity (issue #72, landed pre-0.1.0)
 
@@ -209,6 +210,6 @@ implementation traps.
   locale-independence reason `.datom_compute_metadata_sha()` uses it. No Unicode normalization is
   applied anywhere in the identity path: NFC and NFD are different tags, deliberately, because
   normalization tables are versioned Unicode data. The bytes sorted are the ones the string is
-  marked with (see "A radix sort compares a Latin-1 string by its Latin-1 bytes" above), and sv1
-  sorts before `enc2utf8()`.
+  marked with, so sv1 converts first (see "A radix sort compares a Latin-1 string by its Latin-1
+  bytes" above).
 

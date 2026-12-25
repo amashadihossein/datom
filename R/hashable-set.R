@@ -198,7 +198,7 @@
 
 #' Encode a String Set for datom-sv1
 #'
-#' `strset(v) = h(0x02 || concat(str(e) for e in sort(unique(v), radix)))`.
+#' `strset(v) = h(0x02 || concat(str(e) for e in sort(unique(utf8(v)), radix)))`.
 #' Order and multiplicity are not identity: a multi-valued tag models
 #' simultaneous membership in several categories, which has no order and no
 #' notion of a repeated element.
@@ -213,7 +213,9 @@
   vals <- .datom_sv1_as_strings(v, what)
   body <- raw()
   if (length(vals) > 0L) {
-    ordered <- sort(unique(vals), method = "radix")
+    # Converted before the sort, which compares a Latin-1 string by its Latin-1
+    # bytes: the order is that of the bytes hashed.
+    ordered <- sort(unique(enc2utf8(vals)), method = "radix")
     body <- unlist(
       lapply(ordered, function(e) .datom_sv1_str(e, what)),
       use.names = FALSE
@@ -225,7 +227,8 @@
 
 #' Encode a Map for datom-sv1
 #'
-#' `map(m) = h(0x03 || concat(str(k) || strset(m[k]) for k in sort(keys(m), radix)))`.
+#' `map(m) = h(0x03 || concat(str(k) || strset(m[k]) for k in sort(keys(m), radix)))`,
+#' the keys ordered by their UTF-8 bytes.
 #'
 #' One encoder serves both slots of a member record -- the `id` and the `tags`
 #' -- so a fifth `id` field added later is just another key: no positional
@@ -266,10 +269,10 @@
   }
 
   body <- unlist(
-    lapply(sort(keys, method = "radix"), function(k) {
+    lapply(order(enc2utf8(keys), method = "radix"), function(i) {
       c(
-        .datom_sv1_str(k, paste0(what, " key")),
-        .datom_sv1_strset(m[[k]], paste0(what, "$", k))
+        .datom_sv1_str(keys[[i]], paste0(what, " key")),
+        .datom_sv1_strset(m[[i]], paste0(what, "$", keys[[i]]))
       )
     }),
     use.names = FALSE

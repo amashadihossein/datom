@@ -23,18 +23,15 @@ message of tasks 3, 4 and 6 carries `[skip ci]`, so CI runs at tasks 2, 5 and 7.
 **Test baseline**: 9956 expectations, 0 failed, 0 skipped (`dev` at `4932cd9`, re-measured at the
 start of task 1).
 
-**Test count**: 10224 expectations, 0 failed, 0 skipped, after task 3 (10134 after task 2; the 90
-new ones are `test-one-version.R`).
+**Test count**: 10234 expectations, 0 failed, 0 skipped, after task 3a (10224 after task 3, 10134
+after task 2).
 
 **Status**: requirements and design approved by the owner on 2026-12-24; task list approved the
 same day with the changes of its review (`reviews.md`). Tasks 1 and 2 done 2026-12-24, both
-reviewed and approved. Task 3 done, **not reviewed yet**.
+reviewed and approved. Tasks 3 and 3a done, **not reviewed yet**.
 
 **Next task**: 4, after the owner's go-ahead. **Open with the owner** (found building task 3):
 
-- `datom-sv1` sorts set tag keys and values by the bytes as marked, so a set whose tags mix
-  Latin-1-marked and UTF-8 text gets one `data_sha` when written and another when read back and
-  written again. In released 0.2.0 too (`dev/notes/identity.md`).
 - A lineage entry with an unnamed or repeated extra field name is still accepted (hand-built
   records only). The task 5 encoder refuses such keys, with a message written for developers.
 
@@ -134,6 +131,14 @@ validator accepts `NA`), 5 (the field lists in `test-read-write.R`, `test-write-
     strings (`as.character()`), since a named or classed one would differ between memory and file;
     the sort keys are converted to UTF-8 first, since a radix sort compares a Latin-1 string by its
     Latin-1 bytes. An extra lineage field is one string: a vector of strings is refused.
+
+- [x] **3a. Set tags ordered by their UTF-8 bytes** (R12.11; added 2026-12-24, decision 12)
+  - `R/hashable-set.R`, `dev/datom_sv1_reference.R`: convert before both radix sorts.
+  - `R/set.R`: the three tag tidy sorts too, so one `data_sha` has one spelling in the file (a
+    revert rewrites the clone's file and reuses the stored object).
+  - Tests: mixed marks give the UTF-8 hash, in package and reference; a set written and written
+    back records nothing, and its file holds one order. Probes: each conversion alone.
+  - Acceptance: AC20.
 
 - [ ] **4. Custom metadata to plain values, and exact numbers** (R3, R4.1-R4.3; design pieces 2, 3)
   - `R/custom-metadata.R` (new), replacing `.datom_check_custom_storable()` and

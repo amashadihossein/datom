@@ -301,7 +301,8 @@ From the review of the design (`research/design-review/`):
 8. `NEWS.md`, for text: a Latin-1 CSV that imports today is refused, and `datom_sync()` reports the
    file and imports the others; tables already stored read as they do now; the next write of such a
    table is refused until its text is fixed; a table with accented values written from a session
-   without a UTF-8 locale gets a new `data_sha`, and so one new version, at its next write.
+   without a UTF-8 locale gets a new `data_sha`, and so one new version, at its next write; a set
+   whose tags mix Latin-1-marked and UTF-8 text now has one `data_sha` however it is marked.
 
 ### R12. Text
 
@@ -340,6 +341,10 @@ From the review of the design (`research/design-review/`):
     and history entry takes its identity from, treats a name or email that is not valid UTF-8 as an
     empty one, so it gets the stand-in and the note a missing identity gets today, and marks a
     valid one UTF-8, whatever the session's locale.
+11. **Sets order their tags by UTF-8 bytes** (decision 12): tag keys and values, in the hash
+    (`datom-sv1` and its reference script) and in the set's file. A radix sort compares a Latin-1
+    string by its Latin-1 bytes, so tags mixing that mark with UTF-8 text gave one `data_sha` when
+    written and another when read back. No other set's hash moves, the goldens included.
 
 ### R13. One version for one meaning
 
@@ -411,6 +416,7 @@ From the review of the design (`research/design-review/`):
 | 9 | One version for one meaning: the order and repeats of parents, and empty parents or metadata, make no new version. (Owner, 2026-12-24) | `datom-mv1` would keep the difference for good, and a laptop and CI that list the same inputs in another order would get different ids. Every id moves once in this release anyway. Replaces an October decision that datom keeps the order given and the caller sorts, which is not recorded in this repo. |
 | 10 | The rest of the review of `db27820`: a column named `NA` and an `NA` in a parent or lineage field are refused; messages show names and error text exactly as written. (Owner, 2026-12-24) | Each changes what a write accepts, or what a message says about it. |
 | 11 | Every field of a lineage entry, the extra ones included, is non-empty text (closes point E). (Owner, 2026-12-24) | Under `datom-mv1` a number, a `NULL` or an `NA` there would give one id from memory and another from the file, and nothing datom writes puts one there. |
+| 12 | The `datom-sv1` sort by marked bytes, found building task 3, is fixed here (R12.11). (Owner, 2026-12-24) | It changes a set's `data_sha`, so it has to land before 0.3.0. Released 0.2.0 has it. |
 
 ## Open with the owner
 
@@ -439,3 +445,4 @@ Nothing.
 | AC17 | Parents in another order or repeated, and empty parents or metadata, make no new version; the lineage recompute still equals the record | R13 |
 | AC18 | A column named `NA`, and `NA` in a parent or lineage field, are refused naming the place | R14.1, R14.2 |
 | AC19 | For any lineage entry a write accepts, the id is the same from memory and from the file | R14.3 |
+| AC20 | A set whose tags mix Latin-1-marked and UTF-8 text has the `data_sha` and file of the same set in UTF-8, and writing it back unchanged records nothing; package and reference agree | R12.11 |

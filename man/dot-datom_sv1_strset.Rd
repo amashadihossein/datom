@@ -15,7 +15,7 @@
 A raw vector of 32 bytes.
 }
 \description{
-\verb{strset(v) = h(0x02 || concat(str(e) for e in sort(unique(v), radix)))}.
+\verb{strset(v) = h(0x02 || concat(str(e) for e in sort(unique(utf8(v)), radix)))}.
 Order and multiplicity are not identity: a multi-valued tag models
 simultaneous membership in several categories, which has no order and no
 notion of a repeated element.

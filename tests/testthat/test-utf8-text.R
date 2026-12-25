@@ -269,6 +269,35 @@ test_that("a C session stores set tags as given, with the same ids", {
   expect_identical(write()$action, "none")
 })
 
+test_that("a set tagged in two encodings is unchanged when written again", {
+  skip_if_no_git2r()
+  fx <- local_interrupt_project(mode = "product", set = "s")
+  suppressMessages(datom_write(fx$conn, data.frame(a = 1), "a"))
+  member <- datom_member(fx$conn, "a", datom_history(fx$conn, "a")$version[[1L]])
+
+  # e-acute marked Latin-1 sorts after a UTF-8 e-circumflex by its one byte,
+  # and before it once converted. Each tidy step gets such a pair: the values
+  # of one label, the same as a list, and two label names.
+  acute <- iconv("\u00e9", "UTF-8", "latin1")
+  stopifnot(Encoding(acute) == "latin1")
+  tags <- stats::setNames(
+    list(c("\u00ea", acute), list("\u00ea", acute), "x", "y"),
+    c("values", "array", "\u00ea", acute)
+  )
+  suppressMessages(datom_write_set(fx$conn, list(member), tags = tags))
+
+  # The file holds them in one order, that of their UTF-8 bytes.
+  stored <- jsonlite::read_json(file.path(fx$repo, "s", "set.json"))$tags
+  expect_identical(names(stored), c("array", "values", "\u00e9", "\u00ea"))
+  expect_identical(unlist(stored$values), c("\u00e9", "\u00ea"))
+  expect_identical(unlist(stored$array), c("\u00e9", "\u00ea"))
+
+  read <- suppressMessages(datom_get_set(fx$conn, "s"))
+  again <- suppressMessages(datom_write_set(fx$conn, read))
+  expect_identical(again$action, "none")
+  expect_identical(nrow(datom_history(fx$conn, "s")), 1L)
+})
+
 test_that("text read back from S3 is read as UTF-8 in a C session", {
   body <- charToRaw(enc2utf8(paste0("{\"k\": \"", cafe, "\"}")))
   conn <- mock_datom_conn(list(get_object = function(Bucket, Key) list(Body = body)))

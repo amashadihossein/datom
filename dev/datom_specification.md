@@ -141,8 +141,8 @@ A **set** is datom's second artifact kind: a named, versioned, citable list of p
 h(x)       = sha256(x)
 
 str(s)     = h( 0x01 || utf8(s) )
-strset(v)  = h( 0x02 || concat( str(e) for e in sort(unique(v), radix) ) )
-map(m)     = h( 0x03 || concat( str(k) || strset(m[k]) for k in sort(keys(m), radix) ) )
+strset(v)  = h( 0x02 || concat( str(e) for e in sort(unique(utf8(v)), radix) ) )
+map(m)     = h( 0x03 || concat( str(k) || strset(m[k]) for k in sort(keys(m), radix, by utf8(k)) ) )
 
 member(x)  = h( 0x04 || map(x.id) || map(x.tags) )
 set(p)     = h( 0x05 || map(p.tags) || concat( sort(unique( member(m) for m in p.members ), radix) ) )
@@ -167,7 +167,7 @@ One marker byte per constructor, so a collision across two positions reduces to 
 
 - **No serializer in the identity path.** The hash is a function of the parsed data model, so whatever formats the stored file is irrelevant. That is deliberate rather than incidental: stored-byte integrity is `document_sha`'s separate job, and identity must not share a dependency with it. This is the `datom-cv1` lesson applied to JSON -- there, hashing parquet bytes meant an arrow upgrade minted versions on content that had not moved.
 - **No runtime type dispatch.** Every position's shape is fixed by where it sits, so the encoder never asks what type a value is and therefore cannot have an unhandled answer.
-- **Every collection is sorted and deduped** -- tag keys, tag values, member digests -- with no carve-out, using C-locale byte order (`method = "radix"`), so the result is locale-independent. Consequences a caller can rely on: label order is not identity, a repeated label value is not identity, member order is not identity, and a member listed twice identically hashes as one member.
+- **Every collection is sorted and deduped** -- tag keys, tag values, member digests -- with no carve-out, using C-locale byte order (`method = "radix"`) of the UTF-8 bytes, so the result depends neither on the locale nor on how a string's encoding is marked (a radix sort compares a Latin-1 string by its Latin-1 bytes, so the text is converted first). Consequences a caller can rely on: label order is not identity, a repeated label value is not identity, member order is not identity, and a member listed twice identically hashes as one member.
 - **No Unicode normalization.** NFC and NFD spellings of the same-looking label are different labels. Normalization tables are versioned Unicode data, and nothing versioned belongs in an identity path.
 - **No length prefixes and no numeric primitive.** Every intermediate is a fixed 32 bytes, so concatenation is already unambiguous. `datom-sv1` shares no numeric encoder with `datom-cv1`.
 

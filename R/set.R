@@ -447,7 +447,7 @@
 .datom_tidy_tag_value <- function(v) {
   if (is.character(v)) {
     if (anyNA(v) || any(.datom_text_lost(v))) return(v)
-    return(sort(unique(v), method = "radix"))
+    return(sort(unique(enc2utf8(v)), method = "radix"))
   }
 
   # The parsed-JSON spelling of an array of strings, which is what a payload read
@@ -459,7 +459,7 @@
       logical(1L)
     )
     if (all(strings) && !any(.datom_text_lost(unlist(v, use.names = FALSE)))) {
-      return(sort(unique(unlist(v, use.names = FALSE)), method = "radix"))
+      return(sort(unique(enc2utf8(unlist(v, use.names = FALSE))), method = "radix"))
     }
   }
 
@@ -472,9 +472,9 @@
 #' Radix-sorts the keys, drops a key whose value is empty, and tidies each value.
 #' Never aborts: a malformed map is passed through for the validator to report.
 #'
-#' Radix sort throughout, i.e. C-locale byte order, so the canonical form does not
-#' depend on the machine's collation -- the same reason the identity hash sorts
-#' that way.
+#' Radix sort throughout, of the UTF-8 bytes, so the canonical form depends
+#' neither on the machine's collation nor on how a string is marked -- the same
+#' order the identity hash uses, so one `data_sha` has one spelling in the file.
 #'
 #' @param tags A named list, or `NULL`.
 #' @return The tidied map, or `NULL` when nothing is left.
@@ -484,7 +484,7 @@
   if (is.null(tags) || !is.list(tags) || length(tags) == 0L) return(tags)
   if (is.null(names(tags)) || any(.datom_text_lost(names(tags)))) return(tags)
 
-  tags <- tags[order(names(tags), method = "radix")]
+  tags <- tags[order(enc2utf8(names(tags)), method = "radix")]
   tags[] <- lapply(tags, .datom_tidy_tag_value)
 
   tags

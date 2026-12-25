@@ -5,7 +5,8 @@
 import pathlib, shutil, subprocess, sys, tempfile
 
 COPY = pathlib.Path(tempfile.gettempdir()) / "datom-probe"
-TESTS = ["tests/testthat/test-one-version.R", "tests/testthat/test-member.R"]
+TESTS = ["tests/testthat/test-one-version.R", "tests/testthat/test-member.R",
+         "tests/testthat/test-hashable-set.R", "tests/testthat/test-utf8-text.R"]
 RUNNER = r'''
 Sys.setenv(NOT_CRAN = "true"); options(crayon.enabled = FALSE)
 suppressMessages(devtools::load_all(quiet = TRUE))
@@ -50,6 +51,14 @@ p("NA: lineage field", SHA, "is.na(val) || !nzchar(val)) {\n        cli::cli_abo
 p("extra lineage field", SHA,
   "      if (!is.character(val) || length(val) != 1L || is.na(val) || !nzchar(val)) {\n        cli::cli_abort(\n",
   "      if (name %in% required_fields && (!is.character(val) || length(val) != 1L || is.na(val) || !nzchar(val))) {\n        cli::cli_abort(\n")
+HS, SET, REF = "R/hashable-set.R", "R/set.R", "dev/datom_sv1_reference.R"
+p("set order: values hashed", HS, "sort(unique(enc2utf8(vals)),", "sort(unique(vals),")
+p("set order: keys hashed", HS, "order(enc2utf8(keys),", "order(keys,")
+p("set order: values in file", SET, "return(sort(unique(enc2utf8(v)),", "return(sort(unique(v),")
+p("set order: array in file", SET, "sort(unique(enc2utf8(unlist(v, use.names = FALSE))),", "sort(unique(unlist(v, use.names = FALSE)),")
+p("set order: keys in file", SET, "order(enc2utf8(names(tags)),", "order(names(tags),")
+p("set order: reference values", REF, "sort(unique(enc2utf8(vals)),", "sort(unique(vals),")
+p("set order: reference keys", REF, "order(enc2utf8(keys),", "order(keys,")
 def main():
     only = sys.argv[1:]
     if COPY.exists():

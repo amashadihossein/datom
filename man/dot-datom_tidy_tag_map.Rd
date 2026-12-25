@@ -17,8 +17,8 @@ Radix-sorts the keys, drops a key whose value is empty, and tidies each value.
 Never aborts: a malformed map is passed through for the validator to report.
 }
 \details{
-Radix sort throughout, i.e. C-locale byte order, so the canonical form does not
-depend on the machine's collation -- the same reason the identity hash sorts
-that way.
+Radix sort throughout, of the UTF-8 bytes, so the canonical form depends
+neither on the machine's collation nor on how a string is marked -- the same
+order the identity hash uses, so one \code{data_sha} has one spelling in the file.
 }
 \keyword{internal}
