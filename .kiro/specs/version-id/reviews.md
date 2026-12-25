@@ -107,3 +107,11 @@ test-only addition, folded into task 5: `tests/testthat/setup.R` shows one `cli`
 because `test-utils-git.R`'s `requireNamespace()` mock, run first, made rlang remember "no cli" for
 the session and tests of message text failed. Reproduced here (33 tests failing with that file run
 first, none with the line).
+
+## Independent review of `d5a9920` (task 5)
+
+**Reported by the owner** (2026-12-24): passed, nothing to fix. A separately written Python
+version of the R1 rules agrees on 4,800 generated documents and on both new builder goldens.
+The owner added two cases to task 6: an earlier build's half-done write is finished under its
+old id and then recorded once more; and a write into a 0.2.0 project is refused with
+`datom_no_publish_branch`, changing nothing.

@@ -23,13 +23,14 @@ message of tasks 3, 4 and 6 carries `[skip ci]`, so CI runs at tasks 2, 5 and 7.
 **Test baseline**: 9956 expectations, 0 failed, 0 skipped (`dev` at `4932cd9`, re-measured at the
 start of task 1).
 
-**Test count**: 10445 expectations, 0 failed, 0 skipped, after task 5 (10379 after task 4).
+**Test count**: 10524 expectations, 0 failed, 0 skipped, after task 6 (10445 after task 5).
 
 **Status**: requirements and design approved by the owner on 2026-12-24; task list approved the
-same day with the changes of its review (`reviews.md`). Tasks 1-4 done, reviewed and approved.
-Task 5 done, **awaiting its independent review**.
+same day with the changes of its review (`reviews.md`). Tasks 1-5 done, reviewed and approved.
+Task 6 done, **not reviewed yet**.
 
-**Next task**: 6, only after that review and the owner's go-ahead. **Open with the owner**: nothing.
+**Next**: the review of task 6, then the purity audit, then task 7, each on the owner's go-ahead.
+**Open with the owner**: nothing.
 
 **Tools**: the full-suite runner and the guard-probe harness are in `research/tools/`. Review
 handoffs marked private are not copied into this repo.
@@ -177,7 +178,7 @@ validator accepts `NA`), 5 (the field lists in `test-read-write.R`, `test-write-
   - Built as: the references are `dev/datom_mv1_reference.R` and `.py`, named like their
     siblings; the encoder refuses with the class `datom_mv1_unencodable`.
 
-- [ ] **6. The id on every trip, and projects written before** (R4.4, R6, R10.2-R10.4, R10.7)
+- [x] **6. The id on every trip, and projects written before** (R4.4, R6, R10.2-R10.4, R10.7)
   - Tests: memory, clone, storage and git agree for every accepted kind of value, for a set, for an
     imported table with lineage and a derived table with parents, then again under a `C` locale; one
     write with hundreds of generated values; a project written without `version_algo` gets one new
@@ -185,7 +186,15 @@ validator accepts `NA`), 5 (the field lists in `test-read-write.R`, `test-write-
     write.
   - A script in `research/` writes a project with released 0.2.0 and reads and validates it with
     this build.
+  - Added at the review of task 5: an earlier build's half-done write is finished under its old
+    id, then recorded once more, then nothing; the 0.2.0 script also checks that a write is
+    refused with `datom_no_publish_branch` and changes nothing.
   - Acceptance: AC5, AC6, AC7, AC13 (ids across locales), AC19.
+  - Built as: `test-id-round-trip.R`, `test-earlier-projects.R`, and the rows of the custom
+    metadata table at the end of `test-custom-metadata.R` (the text rows and the design review's
+    rows are in `test-utf8-text.R`, `test-one-version.R` and `test-message-text.R`). The script is
+    `research/earlier-projects.R`: released 0.2.0, and the dev build at `4932cd9` for the
+    half-done write; 25 checks passed on 2026-12-24.
 
 - [ ] **7. Docs, end to end, and completion** (R11)
   - `?datom_write`, `?datom_sync`, `?datom_check_hashable`, `?datom_get_parents` (sorted order); the vignettes R11 names; `NEWS.md`;

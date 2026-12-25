@@ -260,3 +260,60 @@ test_that("a value or name that is not UTF-8 is refused, with both classes", {
     before
   )
 })
+
+# --- What used to happen, through real writes ---------------------------------
+# A date-time, a strptime() value and a version number are in the refusal table
+# above, which goes through datom_write().
+
+test_that("a small number is stored as given, and changing it records a version", {
+  skip_if_no_git2r()
+  fx <- local_interrupt_project()
+
+  write_with(fx, list(alpha = 0.00004))
+  expect_identical(clone_metadata(fx)$custom$alpha, 4e-05)
+  expect_identical(write_with(fx, list(alpha = 0.00002))$action,
+                   "metadata_only")
+  write_with(fx, list(alpha = 0.00125))
+  expect_identical(clone_metadata(fx)$custom$alpha, 0.00125)
+})
+
+test_that("swapping the names on a vector records a version", {
+  skip_if_no_git2r()
+  fx <- local_interrupt_project()
+
+  write_with(fx, list(cutoffs = c(low = 0.1, high = 0.9)))
+  expect_identical(clone_metadata(fx)$custom$cutoffs,
+                   list(low = 0.1, high = 0.9))
+  expect_identical(
+    write_with(fx, list(cutoffs = c(high = 0.1, low = 0.9)))$action,
+    "metadata_only"
+  )
+})
+
+test_that("the same custom fields in another order record nothing", {
+  skip_if_no_git2r()
+  fx <- local_interrupt_project()
+
+  write_with(fx, list(a = 1, b = list(c = 2, d = "x")))
+  expect_identical(write_with(fx, list(b = list(d = "x", c = 2), a = 1))$action,
+                   "none")
+})
+
+test_that("a one-element list keeps its commit when a broken upload is re-run", {
+  skip_if_no_git2r()
+  fx <- local_interrupt_project()
+  metadata <- list(tags = list("safety"))
+
+  local({
+    local_break_at("metadata")
+    expect_error(write_with(fx, metadata), class = "datom_test_break")
+  })
+  write_with(fx, metadata)
+
+  expect_identical(
+    datom_history(fx$conn, "t", short_hash = FALSE)$commit_sha,
+    as.character(
+      git2r::revparse_single(git2r::repository(fx$repo), "HEAD")$sha
+    )
+  )
+})
