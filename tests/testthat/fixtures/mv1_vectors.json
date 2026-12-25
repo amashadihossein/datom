@@ -1,0 +1,177 @@
+[
+ {
+  "name": "a table with no optional field",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"]}",
+  "version_id": "4df1bd1149b0d16434a48a210b6f328015f40f15eb6bc217fac7e65a93a52198"
+ },
+ {
+  "name": "the same, with every field that is not identity",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"created_at\": \"2026-12-23T00:00:00Z\", \"datom_version\": \"0.3.0\", \"parquet_sha\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"size_bytes\": 4096, \"project\": \"P\", \"schema_version\": 2, \"version_algo\": \"datom-mv1\", \"some_future_field\": [1, 2]}",
+  "version_id": "4df1bd1149b0d16434a48a210b6f328015f40f15eb6bc217fac7e65a93a52198"
+ },
+ {
+  "name": "fields in another order",
+  "document": "{\"colnames\": [\"id\", \"val\"], \"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2}",
+  "version_id": "4df1bd1149b0d16434a48a210b6f328015f40f15eb6bc217fac7e65a93a52198"
+ },
+ {
+  "name": "columns in another order",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"val\", \"id\"]}",
+  "version_id": "bf96a56e72325f930064f23f859496a5c37be0ad7af2aca8453c4d669e825d63"
+ },
+ {
+  "name": "one column, stored as a string",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 1, \"colnames\": \"id\"}",
+  "version_id": "cabb237655f4a996eee614e92733c96ba98ae05a73fb9d6603bf5096a2839c36"
+ },
+ {
+  "name": "one column, stored as an array",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 1, \"colnames\": [\"id\"]}",
+  "version_id": "cabb237655f4a996eee614e92733c96ba98ae05a73fb9d6603bf5096a2839c36"
+ },
+ {
+  "name": "whole number written as a decimal",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3.0, \"ncol\": 2, \"colnames\": [\"id\", \"val\"]}",
+  "version_id": "4df1bd1149b0d16434a48a210b6f328015f40f15eb6bc217fac7e65a93a52198"
+ },
+ {
+  "name": "custom: text",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"custom\": {\"owner\": \"biostat\", \"study\": \"S1\"}}",
+  "version_id": "686036ecb88ebd936be6c35a02745ecb93fa924617239220f7820c70fd753765"
+ },
+ {
+  "name": "custom: text, keys in another order",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"custom\": {\"study\": \"S1\", \"owner\": \"biostat\"}}",
+  "version_id": "686036ecb88ebd936be6c35a02745ecb93fa924617239220f7820c70fd753765"
+ },
+ {
+  "name": "custom: 0.00004",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"custom\": {\"alpha\": 0.00004}}",
+  "version_id": "7ef5e3d1f7c07e78fa55def40fea3449a0941fc8c466a0faf4e037846558fd6d"
+ },
+ {
+  "name": "custom: 4e-05, the same number",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"custom\": {\"alpha\": 4e-05}}",
+  "version_id": "7ef5e3d1f7c07e78fa55def40fea3449a0941fc8c466a0faf4e037846558fd6d"
+ },
+ {
+  "name": "custom: 0.00002",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"custom\": {\"alpha\": 0.00002}}",
+  "version_id": "78c5d86c91032c4072541a9fac844eaeef6cf1c80cfc643c5a546e276b59fcb1"
+ },
+ {
+  "name": "custom: 0.1 + 0.2",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"custom\": {\"x\": 0.30000000000000004}}",
+  "version_id": "04e42f40a62d361ca07031abe9ffec9e51a4fd221f16f168ad8f181c2c839291"
+ },
+ {
+  "name": "custom: 0.3",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"custom\": {\"x\": 0.3}}",
+  "version_id": "b7ff47bf121e309ca7f97daf6c76b93aa2b03f4c46da95e1ac2c0a2fd66c3186"
+ },
+ {
+  "name": "custom: 2^53",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"custom\": {\"x\": 9007199254740992}}",
+  "version_id": "5a1376e7e646af17ff56b99ca2b0cbd1ab334204b8a10d5fbd3198336ea91ddf"
+ },
+ {
+  "name": "custom: 0",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"custom\": {\"x\": 0}}",
+  "version_id": "0b83d9ea0e03d7652765291f53cf4a86f434d4d165747dbd095241df3034b4bc"
+ },
+ {
+  "name": "custom: -0, the same as 0",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"custom\": {\"x\": -0.0}}",
+  "version_id": "0b83d9ea0e03d7652765291f53cf4a86f434d4d165747dbd095241df3034b4bc"
+ },
+ {
+  "name": "custom: the smallest and largest doubles",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"custom\": {\"x\": [5e-324, 1.7976931348623157e+308]}}",
+  "version_id": "4063f11da0a7a6f4cb7fbd0f9c36258ae7ecc350542901c1b215842b81567c79"
+ },
+ {
+  "name": "custom: true",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"custom\": {\"x\": true}}",
+  "version_id": "732c62ad9843d197a4d8a0ce4765e083b200a38bf8a59a01fd9919fdab9bbf25"
+ },
+ {
+  "name": "custom: 1, not the same as true",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"custom\": {\"x\": 1}}",
+  "version_id": "a20ecd99ec6b802eebedc245125ad33b0af524f57a3463cac64f0b224f61c4b5"
+ },
+ {
+  "name": "custom: the text 1",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"custom\": {\"x\": \"1\"}}",
+  "version_id": "741e523bbb7ac8af4a4711d412c2e040543110390913d0ddfee8d6a4806ee55c"
+ },
+ {
+  "name": "custom: null",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"custom\": {\"x\": null}}",
+  "version_id": "49906ce12480f9e39e9a3f2a4753047b520b2da407c1415f8133f89debd32780"
+ },
+ {
+  "name": "custom: an empty array",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"custom\": {\"x\": []}}",
+  "version_id": "c20bf637d3c22d06f85f8c519e564dbcff5058c8bdd438243f9bcf523c8beadf"
+ },
+ {
+  "name": "custom: an empty object",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"custom\": {\"x\": {}}}",
+  "version_id": "a3be1115e03c6aa479fe12653d05218069163456195d3885abd5d1c8a8b1866e"
+ },
+ {
+  "name": "custom: a string",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"custom\": {\"x\": \"a\"}}",
+  "version_id": "3df22f2ed1ae648e3545a986b227ce87387ff2ea9b834ff9cdf8b69b06a77026"
+ },
+ {
+  "name": "custom: an array of that string",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"custom\": {\"x\": [\"a\"]}}",
+  "version_id": "f8e899e1afd4e979b4f9c7b55251555721cf4ae6be4935bad77e8afa86fb2b17"
+ },
+ {
+  "name": "custom: an array, order counts (1)",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"custom\": {\"x\": [\"a\", \"b\"]}}",
+  "version_id": "8f96b93c71ee760e47dd571bbbbbcf8b6acf7dd8e101b42d7562eeaaaa45ff4f"
+ },
+ {
+  "name": "custom: an array, order counts (2)",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"custom\": {\"x\": [\"b\", \"a\"]}}",
+  "version_id": "dab0c5c1494f3ca4e372ee25419f92d611d4d3e48a347a66604e59f6c0992de0"
+ },
+ {
+  "name": "custom: nested, mixed",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"custom\": {\"x\": {\"b\": [1, \"a\", {\"c\": false}], \"a\": {\"z\": 2.5}}}}",
+  "version_id": "3a566c27bc0fb7f13f964d4f7bdd015597826ed61fd68a5b4e7395cda5ec2006"
+ },
+ {
+  "name": "custom: composed and decomposed accents differ (1)",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"custom\": {\"x\": \"caf\\u00e9\"}}",
+  "version_id": "1cb76bfa99113b76f06c654736da4d6a02306e5c58ccc2404bb1bed268d2b477"
+ },
+ {
+  "name": "custom: composed and decomposed accents differ (2)",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"custom\": {\"x\": \"cafe\\u0301\"}}",
+  "version_id": "130a5ca7c6bd52e971e03f1ebe96866c11b8776b9d8f330a5a6567fc53d8f8ef"
+ },
+ {
+  "name": "custom: keys sorted by UTF-8 bytes, not UTF-16",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"custom\": {\"\\uffee\": 1, \"\\ud83d\\ude00\": 2, \"z\": 3, \"Z\": 4}}",
+  "version_id": "f16317a94eef0bb1e2dca6135ca585e6a6250d756282fd59473a07f658e5e077"
+ },
+ {
+  "name": "custom: quotes, slashes, control characters",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"custom\": {\"x\": \"a/b \\\"c\\\" </script> \\\\ \\t\\u0001\"}}",
+  "version_id": "57bac64cf4742383e821895fccc7d61a296222e23c986c3f6831d471c6295e3a"
+ },
+ {
+  "name": "an imported table with parents and lineage",
+  "document": "{\"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-cv1\", \"kind\": \"table\", \"table_type\": \"derived\", \"nrow\": 3, \"ncol\": 2, \"colnames\": [\"id\", \"val\"], \"original_file_sha\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\", \"parents\": [{\"source\": \"P\", \"table\": \"dm\", \"version\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"data_sha\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}], \"source_lineage\": [{\"project\": \"P\", \"table\": \"dm\", \"version_sha\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}]}",
+  "version_id": "a3855864db3cc6b93ce6939c21d7355bf66282a7a6f37e79d5f73310539aba29"
+ },
+ {
+  "name": "a set",
+  "document": "{\"kind\": \"set\", \"data_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"hash_algo\": \"datom-sv1\", \"document_sha\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}",
+  "version_id": "156b4208f7f459b3ffda080bf6f03edd868e3fe42480e7b39ecbaa28cf36a706"
+ }
+]

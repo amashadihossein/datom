@@ -18,6 +18,7 @@ json-write.R
 utils-path.R
 hashable.R
 hashable-set.R
+hashable-metadata.R
 manifest-upgrade.R
 lineage.R
 example-data.R

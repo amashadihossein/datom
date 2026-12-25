@@ -99,3 +99,11 @@ the published record of the arrow versions behind point 4.
 
 **Reported by the owner** (2026-12-24): reviewed and approved, nothing to fix. The point left open
 with him: refuse a lineage field with no name or a repeated one (decision 13), folded into task 4.
+
+## Review of `c1e7191` (task 4)
+
+**Reported by the owner** (2026-12-24): reviewed and approved, nothing to fix in the code. One
+test-only addition, folded into task 5: `tests/testthat/setup.R` shows one `cli` error at the end,
+because `test-utils-git.R`'s `requireNamespace()` mock, run first, made rlang remember "no cli" for
+the session and tests of message text failed. Reproduced here (33 tests failing with that file run
+first, none with the line).

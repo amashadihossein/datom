@@ -997,9 +997,25 @@ test_that("builder-derived metadata_sha goldens are stable (AC33a, AC33c)", {
   # between the two additions: it is classified outside identity, so an existing
   # artifact keeps its version. Asserted directly in "recording a project name
   # moves no artifact's version" below.
+  #
+  # AND ONCE MORE, when the builders began naming `datom-mv1`: the id is now
+  # computed from the values. The pins below were computed by
+  # dev/datom_mv1_reference.R, not by the package. The pins they replaced are
+  # still asserted, over the same documents without `version_algo`: a document
+  # written before the method keeps the id it was recorded under.
   #   before `kind`: f4d88543b11b4918fe96e8ec319ae6d664693735a545508095aa4c4b44da9a02
+  without_algo <- function(meta) {
+    meta$version_algo <- NULL
+    meta
+  }
   expect_identical(
     .datom_compute_metadata_sha(builder_metadata_fixture(optional = TRUE)),
+    "501923a9dd6c1dbb57eee9692620d7f0a74fa30bffffb202a12725fc2a5ad5c9"
+  )
+  expect_identical(
+    .datom_compute_metadata_sha(
+      without_algo(builder_metadata_fixture(optional = TRUE))
+    ),
     "e5fe77d721305583945b4b271acee2f5e9572e2014cd31286528c91724423273"
   )
 
@@ -1009,6 +1025,12 @@ test_that("builder-derived metadata_sha goldens are stable (AC33a, AC33c)", {
   #   before `kind`: d0c1ea7510fe9da7361de62e21886f45dbca7b556e00765c3160222f24393fd7
   expect_identical(
     .datom_compute_metadata_sha(builder_metadata_fixture(optional = FALSE)),
+    "8641b97f9c9024eccee9d972ee3167ae215f004760e595a4de95dd994758c424"
+  )
+  expect_identical(
+    .datom_compute_metadata_sha(
+      without_algo(builder_metadata_fixture(optional = FALSE))
+    ),
     "3003136bffc8da80028d957074abdee6d84dc98221c5acb6af45eb2ad0777246"
   )
 })
@@ -1018,7 +1040,8 @@ test_that("the pinned fixtures carry exactly the keys datom's writers emit", {
   # explicitly rather than derived, because the point is to notice when the set
   # changes: a builder gaining a semantic field legitimately moves the pins, and
   # that must surface as a decision rather than as a mystery.
-  always <- c("schema_version", "kind", "data_sha", "hash_algo", "parquet_sha",
+  always <- c("schema_version", "kind", "data_sha", "hash_algo",
+              "version_algo", "parquet_sha",
               "table_type", "nrow", "ncol", "colnames",
               "created_at", "datom_version", "project")
   conditional <- c("original_file_sha", "original_format", "parents",

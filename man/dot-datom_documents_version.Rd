@@ -37,7 +37,9 @@ the identity fields this build knows. A document from a newer datom, with a
 field this build cannot place, can hash (ignoring that field) to an older
 entry written before the field existed; such a document gets the recorded
 version. In the clone the format check has just passed, so this never
-applies there; in storage nothing has checked the document.
+applies there; in storage nothing has checked the document. A document
+naming a version id method this build does not know gets the recorded
+version for the same reason.
 
 \strong{Why the history must name it.} A version named here is one the history
 records, never a manufactured one, which is the rule every rebuild keeps. A

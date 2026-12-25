@@ -1,6 +1,6 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: ['**/R/hashable.R', '**/R/hashable-set.R', '**/R/utils-sha.R']
+fileMatchPattern: ['**/R/hashable.R', '**/R/hashable-set.R', '**/R/hashable-metadata.R', '**/R/utils-sha.R']
 ---
 
 # datom -- engineering notes: identity (on demand)

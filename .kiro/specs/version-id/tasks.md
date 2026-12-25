@@ -23,14 +23,13 @@ message of tasks 3, 4 and 6 carries `[skip ci]`, so CI runs at tasks 2, 5 and 7.
 **Test baseline**: 9956 expectations, 0 failed, 0 skipped (`dev` at `4932cd9`, re-measured at the
 start of task 1).
 
-**Test count**: 10379 expectations, 0 failed, 0 skipped, after task 4 (10234 after task 3a).
+**Test count**: 10445 expectations, 0 failed, 0 skipped, after task 5 (10379 after task 4).
 
 **Status**: requirements and design approved by the owner on 2026-12-24; task list approved the
-same day with the changes of its review (`reviews.md`). Tasks 1-3a done, reviewed and approved.
-Task 4 done, **not reviewed yet**.
+same day with the changes of its review (`reviews.md`). Tasks 1-4 done, reviewed and approved.
+Task 5 done, **awaiting its independent review**.
 
-**Next task**: 5, after the owner's go-ahead. It is flagged for an independent review before task 6.
-**Open with the owner**: nothing.
+**Next task**: 6, only after that review and the owner's go-ahead. **Open with the owner**: nothing.
 
 **Tools**: the full-suite runner and the guard-probe harness are in `research/tools/`. Review
 handoffs marked private are not copied into this repo.
@@ -156,7 +155,7 @@ validator accepts `NA`), 5 (the field lists in `test-read-write.R`, `test-write-
     number in memory and the integer it reads back as give the same id by today's recipe, so no
     number is converted to match.
 
-- [ ] **5. `datom-mv1`** (R1, R2, R5, R7.1-R7.3, R8; design pieces 4, 5)
+- [x] **5. `datom-mv1`** (R1, R2, R5, R7.1-R7.3, R8; design pieces 4, 5)
   - `R/hashable-metadata.R` (new), listed in `.kiro/steering/notes-identity.md`. Keys are converted
     to UTF-8 before they are sorted, as the reference does (extra lineage field names are not
     converted earlier).
@@ -172,6 +171,11 @@ validator accepts `NA`), 5 (the field lists in `test-read-write.R`, `test-write-
     documents with no `version_algo` keep today's ids.
   - Probes: each dispatch branch, the door check, the fallback, the commit lookup.
   - Acceptance: AC1, AC2, AC8 (format 2, floor `0.3.0`), AC9, AC14 (unknown method).
+  - Added with it: a line at the end of `tests/testthat/setup.R`, so a test that mocks
+    `requireNamespace()` cannot make rlang decide there is no `cli` (owner, at the review of
+    task 4).
+  - Built as: the references are `dev/datom_mv1_reference.R` and `.py`, named like their
+    siblings; the encoder refuses with the class `datom_mv1_unencodable`.
 
 - [ ] **6. The id on every trip, and projects written before** (R4.4, R6, R10.2-R10.4, R10.7)
   - Tests: memory, clone, storage and git agree for every accepted kind of value, for a set, for an

@@ -894,8 +894,8 @@ test_that("a written set's metadata carries exactly the fields a set declares (A
 
   expect_setequal(
     names(meta),
-    c("schema_version", "kind", "data_sha", "hash_algo", "document_sha",
-      "project", "created_at", "datom_version")
+    c("schema_version", "kind", "data_sha", "hash_algo", "version_algo",
+      "document_sha", "project", "created_at", "datom_version")
   )
   expect_identical(meta$kind, "set")
   expect_identical(meta$hash_algo, "datom-sv1")

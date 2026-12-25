@@ -85,3 +85,7 @@ withr::local_envvar(
   AWS_ENDPOINT_URL_S3 = NA, AWS_ENDPOINT_URL = NA,
   .local_envir = teardown_env()
 )
+
+# rlang remembers, from the first error message shown, whether cli is there. Show
+# one now: a test that mocks requireNamespace() would otherwise decide it.
+invisible(conditionMessage(tryCatch(cli::cli_abort("x"), error = identity)))

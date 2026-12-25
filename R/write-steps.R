@@ -240,6 +240,7 @@
     kind = "set",
     data_sha = .datom_canonical_set_hash(payload),
     hash_algo = "datom-sv1",
+    version_algo = .datom_version_algo,
     document_sha = document_sha,
     created_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
     datom_version = as.character(utils::packageVersion("datom"))
@@ -1330,6 +1331,7 @@
     .datom_check_document_vocabulary(
       doc, .datom_metadata_known_fields(), source
     )
+    .datom_check_version_algo(doc, source)
   })
 
   invisible(NULL)

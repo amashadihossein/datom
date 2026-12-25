@@ -1,12 +1,14 @@
 # Remove one check at a time, in a temporary copy of the tree, and count what fails.
 # From the repo root: python3 .kiro/specs/version-id/research/tools/probes.py [label ...]
-# Edit TESTS and the p() list for the task at hand; keep the control. This list is task 4's.
+# Edit TESTS and the p() list for the task at hand; keep the control. This list is task 5's.
 # A test that errors counts as failing: expect_error(class = ) meeting another class is an error.
 import pathlib, shutil, subprocess, sys, tempfile
 
 COPY = pathlib.Path(tempfile.gettempdir()) / "datom-probe"
-TESTS = ["tests/testthat/test-custom-metadata.R",
-         "tests/testthat/test-one-version.R"]
+TESTS = ["tests/testthat/test-hashable-metadata.R",
+         "tests/testthat/test-version-algo.R",
+         "tests/testthat/test-version-commit.R",
+         "tests/testthat/test-utils-sha.R"]
 RUNNER = r'''
 Sys.setenv(NOT_CRAN = "true"); options(crayon.enabled = FALSE)
 suppressMessages(devtools::load_all(quiet = TRUE))
@@ -23,40 +25,30 @@ def p(label, path, old, new, count=1):
     P.append((label, path, old, new, count))
 
 
-p("control (comment only)", "R/custom-metadata.R", "# Custom metadata (`datom_write", "# The custom metadata (`datom_write")
-CM, JW, SHA = "R/custom-metadata.R", "R/json-write.R", "R/utils-sha.R"
-p("refuse: NULL", CM, "  if (is.null(x)) {\n", "  if (FALSE) {\n")
-p("refuse: matrix or array", CM, '  if (!is.null(attr(x, "dim"))) {\n', "  if (FALSE) {\n")
-p("refuse: classed value", CM, "  if (!is.null(reason)) return(", "  if (FALSE) return(")
-p("accept: factor", CM, '  if (identical(cls, "factor") || identical(cls, c("ordered", "factor"))) {\n', "  if (FALSE) {\n")
-p("accept: factor, exact class only", CM, 'identical(cls, "factor") || identical(cls, c("ordered", "factor"))', 'inherits(x, "factor")')
-p("accept: Date, exact class only", CM, 'identical(cls, "Date") && is.numeric(unclass(x))', 'inherits(x, "Date")')
-p("way out: date-time", CM, '  if (inherits(x, "POSIXt")) {\n', "  if (FALSE) {\n")
-p("way out: integer64", CM, '  if (inherits(x, "integer64")) {\n', "  if (FALSE) {\n")
-p("way out: data frame", CM, "  if (is.data.frame(x)) {\n", "  if (FALSE) {\n")
-p("date: missing", CM, "  if (!all(is.finite(days))) return(", "  if (FALSE) return(")
-p("date: before 1000", CM, "floor(days) < range[[1L]] | floor(days) > range[[2L]]", "floor(days) > range[[2L]]")
-p("date: after 9999", CM, "floor(days) < range[[1L]] | floor(days) > range[[2L]]", "floor(days) < range[[1L]]")
-p("name: lost text", CM, "  lost <- .datom_text_lost(nms) & !is.na(nms)\n", "  lost <- logical(length(nms))\n")
-p("name: blank", CM, "  blank <- is.na(nms) | !nzchar(nms)\n", "  blank <- logical(length(nms))\n")
-p("name: repeated", CM, "  repeated <- !blank & duplicated(nms)\n", "  repeated <- logical(length(nms))\n")
-p("refuse: function", CM, "  if (is.function(x)) {\n", "  if (FALSE) {\n")
-p("refuse: complex and raw", CM, "  if (!is.character(x) && !is.logical(x) && !is.numeric(x)) {\n", "  if (FALSE) {\n")
-p("refuse: lost text value", CM, "  if (any(.datom_text_lost(x))) {\n", "  if (FALSE) {\n")
-p("refuse: NA and NaN", CM, "any(is.na(x) | (is.double(x) & is.infinite(x)))", "any(is.double(x) & is.infinite(x))")
-p("refuse: Inf", CM, "any(is.na(x) | (is.double(x) & is.infinite(x)))", "any(is.na(x))")
-p("minus zero", CM, "  if (is.double(x)) x <- x + 0\n", "")
-p("places: names as data", CM, '    .datom_cli_literal(cli::format_inline("At {.field {place}}: {reason}"))', '    cli::format_inline("At {.field {place}}: {reason}")')
-p("text class", CM, '              if (text) "datom_text_not_utf8")', "              NULL)")
-p("exact writer: clone", "R/write-steps.R", "writeLines(.datom_to_json(metadata), metadata_path, useBytes = TRUE)", "jsonlite::write_json(metadata, metadata_path, auto_unbox = TRUE, pretty = TRUE)")
-p("exact writer: local store", "R/utils-local.R", "  json_text <- .datom_to_json(data)\n", "  json_text <- jsonlite::toJSON(data, auto_unbox = TRUE, pretty = TRUE)\n")
-p("exact writer: S3", "R/utils-s3.R", "  json_raw <- charToRaw(.datom_to_json(data))\n", "  json_raw <- charToRaw(jsonlite::toJSON(data, auto_unbox = TRUE, pretty = TRUE))\n")
-p("useBytes in the clone writer", "R/write-steps.R", "writeLines(.datom_to_json(metadata), metadata_path, useBytes = TRUE)", "writeLines(.datom_to_json(metadata), metadata_path)")
-p("exact numbers: custom only", JW, '    x[["custom"]] <- .datom_exact_numbers(x[["custom"]])\n', '    x <- .datom_exact_numbers(x)\n')
-p("exact numbers: shortest text", JW, 'c("%.15g", "%.16g", "%.17g")', 'c("%.17g", "%.17g", "%.17g")')
-p("lineage: unnamed field", SHA, "    if (length(unnamed) > 0L) {\n", "    if (FALSE) {\n")
-p("lineage: NA name", SHA, "    unnamed <- which(is.na(nms) | !nzchar(nms))\n", "    unnamed <- which(!nzchar(nms))\n")
-p("lineage: repeated name", SHA, "    if (anyDuplicated(nms) > 0L) {\n", "    if (FALSE) {\n")
+p("control (comment only)", "R/hashable-metadata.R", "# datom-mv1: the version id of", "# datom-mv1: a version id of")
+MV, SHA = "R/hashable-metadata.R", "R/utils-sha.R"
+OLD = ".datom_metadata_sha_from_fields(fields)"
+p("dispatch: no version_algo", SHA, "  if (is.null(algo)) return(" + OLD + ")\n", "")
+p("dispatch: datom-mv1", SHA, "return(.datom_mv1_id(fields))", "return(" + OLD + ")")
+p("dispatch: unknown refused", SHA, "  .datom_stop_version_algo_unknown(algo)\n}", "  " + OLD + "\n}")
+p("builder: table names the method", "R/read_write.R", "    version_algo = .datom_version_algo,\n", "")
+p("builder: set names the method", "R/write-steps.R", "    version_algo = .datom_version_algo,\n", "")
+p("field classified", SHA, ',\n  "version_algo"\n)', "\n)")
+p("door check", "R/write-steps.R", "    .datom_check_version_algo(doc, source)\n", "")
+p("fallback", "R/heal.R", "      datom_version_algo_unknown = function(e) NULL\n", "      datom_no_such_class = function(e) NULL\n")
+p("commit lookup", "R/version-commit.R", "jsonlite::fromJSON(text, simplifyVector = FALSE)", "jsonlite::fromJSON(text)")
+p("lone column name", MV, '    fields[["colnames"]] <- as.list(colnames)\n', "    NULL\n")
+p("null marker", MV, "  if (is.null(x)) return(.datom_mv1_h(as.raw(0x04L)))\n", "")
+p("minus zero", MV, "as.double(x) + 0, raw()", "as.double(x), raw()")
+p("text: values converted", MV, "charToRaw(enc2utf8(s))", "charToRaw(s)")
+p("text: keys converted", MV, "  keys <- enc2utf8(names(x))\n", "  keys <- names(x)\n")
+p("refuse: class or dim", MV, '  if (is.object(x) || !is.null(attr(x, "dim"))) {\n', "  if (FALSE) {\n")
+p("refuse: type", MV, "  if (!is.character(x) && !is.logical(x) && !is.numeric(x)) {\n", "  if (FALSE) {\n")
+p("refuse: named vector", MV, '  if (!is.null(names(x))) .datom_stop_mv1("a named vector")\n', "")
+p("refuse: missing value", MV, '  if (is.na(x)) .datom_stop_mv1("a missing value")\n', "")
+p("refuse: NA name", MV, "anyNA(keys) || ", "")
+p("refuse: blank name", MV, "!all(nzchar(keys)) || ", "")
+p("refuse: repeated name", MV, " || anyDuplicated(keys) > 0L", "")
 def main():
     only = sys.argv[1:]
     if COPY.exists():

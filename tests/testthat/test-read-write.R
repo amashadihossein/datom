@@ -975,8 +975,8 @@ test_that("a set's metadata carries exactly the documented fields", {
   # `project` made it eight, and the count was written down in six places.
   expect_setequal(
     names(meta),
-    c("kind", "schema_version", "data_sha", "hash_algo", "document_sha",
-      "project", "created_at", "datom_version")
+    c("kind", "schema_version", "data_sha", "hash_algo", "version_algo",
+      "document_sha", "project", "created_at", "datom_version")
   )
 })
 

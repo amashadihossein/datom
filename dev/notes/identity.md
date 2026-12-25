@@ -12,6 +12,23 @@ it correctly. `charToRaw(enc2utf8(x))` does not convert, so column names, factor
 through it and `datom-sv1` were right. Anything hashed or stored takes the bytes as they are.
 Found by writing the same table in a UTF-8 and a `C` session and comparing the ids (#169).
 
+### datom-mv1: the version id, from values
+
+A metadata document that names `version_algo: "datom-mv1"` is hashed from its parsed values
+(`R/hashable-metadata.R`); one with no `version_algo` by the earlier JSON-text recipe
+(`.datom_metadata_sha_from_fields()`), which stays unchanged.
+
+- `dev/datom_mv1_reference.R` states the byte rules, and
+  `tests/testthat/fixtures/mv1_vectors.json` pins 35 ids. Neither is edited: a mismatch is a bug
+  in the package. A different id for the same values is a new method with a new name, and
+  raises the writer floor.
+- The encoder takes a document in memory as well as parsed, so both must give one id: a vector of
+  length other than one is an array, a named vector is a programming error, and `colnames` alone
+  turns a lone string into a list of one. A classed or named scalar is refused, which is why
+  parent and lineage values are made plain strings before they are recorded.
+- Anything that computes an id over a stored document must parse it with
+  `simplifyVector = FALSE`: otherwise `["a"]` becomes `"a"`, another id.
+
 ### A radix sort compares a Latin-1 string by its Latin-1 bytes
 
 `order(method = "radix")` and `sort(method = "radix")` do not convert to UTF-8 first. A string

@@ -13,7 +13,8 @@ written by a newer datom without reporting a change on content that did not
 move. Refusing such a document is a separate, write-side concern.}
 }
 \value{
-Character SHA-256 hash.
+Character SHA-256 hash. Aborts with class \code{datom_version_algo_unknown}
+for a method this build does not know.
 }
 \description{
 Hashes the fields named in \code{.datom_metadata_identity_fields} and ignores
@@ -22,10 +23,11 @@ classification, for why selection is an allowlist rather than an exclusion
 list, and for the obligation that comes with adding a field to a builder.
 }
 \details{
-Hashes a JSON canonical form rather than the R object directly. This
-ensures that metadata read back from JSON (e.g., from S3) produces the
-same SHA as metadata built in-memory, despite R type differences
-(integer vs double, character vector vs list) introduced by JSON
-round-tripping.
+The method is the one the document names in \code{version_algo}. Every document
+datom writes names \code{datom-mv1}, which hashes the values themselves
+(\code{.datom_mv1_id()}). A document with no \code{version_algo} was written before it
+and is hashed as it was then, over a JSON canonical form. Any other name is
+refused. Each method gives one id for a document in memory and as a JSON
+reader gives it back.
 }
 \keyword{internal}

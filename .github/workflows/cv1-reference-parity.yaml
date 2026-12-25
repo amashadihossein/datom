@@ -1,8 +1,10 @@
 # Canonical-hash byte-layout parity, run from the SOURCE TREE on both
-# architectures. Covers BOTH identity regimes:
+# architectures. Covers the identity methods:
 #
 #   datom-cv1  tables  -- dev/datom_cv1_reference.R  + test-utils-sha.R
 #   datom-sv1  sets    -- dev/datom_sv1_reference.R  + test-hashable-set.R
+#   datom-mv1  version ids -- dev/datom_mv1_reference.R and .py, over the pinned
+#                             vectors + test-hashable-metadata.R
 #
 # The file keeps its cv1 name so existing branch protections and links stay
 # valid; sv1 was added here deliberately rather than as a second workflow,
@@ -66,6 +68,14 @@ jobs:
 
       - name: Standalone sv1 reference self-tests
         run: Rscript dev/datom_sv1_reference.R
+      # The mv1 R reference prints its count and does not set an exit status, so
+      # the line is checked.
+      - name: Standalone mv1 reference over the pinned vectors (R)
+        run: |
+          Rscript dev/datom_mv1_reference.R tests/testthat/fixtures/mv1_vectors.json | tee mv1-r.txt
+          grep -q "^R: 35 of 35 vectors match" mv1-r.txt
+      - name: Standalone mv1 reference over the pinned vectors (Python)
+        run: python3 dev/datom_mv1_reference.py tests/testthat/fixtures/mv1_vectors.json
 
       - name: Package/reference parity + goldens (dev/ present, nothing skipped)
         shell: Rscript {0}
@@ -73,7 +83,8 @@ jobs:
           options(crayon.enabled = FALSE)
           suppressMessages(devtools::load_all(quiet = TRUE))
           files <- c("tests/testthat/test-utils-sha.R",
-                     "tests/testthat/test-hashable-set.R")
+                     "tests/testthat/test-hashable-set.R",
+                     "tests/testthat/test-hashable-metadata.R")
           for (f in files) {
             res <- as.data.frame(testthat::test_file(
               f, reporter = testthat::ListReporter, stop_on_failure = FALSE

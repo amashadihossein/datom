@@ -480,6 +480,12 @@
   "original_file_sha", "parents", "source_lineage", "table_type"
 )
 
+
+# The method new documents name for their version id (`version_algo`). Changing
+# it changes the id every new write records, so it raises the writer floor
+# (`.datom_min_writer_version`).
+.datom_version_algo <- "datom-mv1"
+
 # Fields datom knows about and deliberately does NOT hash, so that identical
 # semantic content produces the same SHA regardless of when or how it was
 # serialized. Being listed here is a classification, not an oversight -- which is
@@ -532,9 +538,14 @@
 #                                field arrives -- unlike `kind`, which did, and
 #                                which this looks exactly like from the shape of
 #                                the edit alone.
+#   version_algo                 the name of the method that turns the identity
+#                                fields into the id, not content: a document is
+#                                hashed by the method it names. A new method
+#                                moves the ids by itself.
 .datom_metadata_excluded_fields <- c(
   "column_hashes", "created_at", "datom_version", "document_sha",
-  "original_format", "parquet_sha", "project", "schema_version", "size_bytes"
+  "original_format", "parquet_sha", "project", "schema_version", "size_bytes",
+  "version_algo"
 )
 
 
@@ -545,17 +556,19 @@
 #' classification, for why selection is an allowlist rather than an exclusion
 #' list, and for the obligation that comes with adding a field to a builder.
 #'
-#' Hashes a JSON canonical form rather than the R object directly. This
-#' ensures that metadata read back from JSON (e.g., from S3) produces the
-#' same SHA as metadata built in-memory, despite R type differences
-#' (integer vs double, character vector vs list) introduced by JSON
-#' round-tripping.
+#' The method is the one the document names in `version_algo`. Every document
+#' datom writes names `datom-mv1`, which hashes the values themselves
+#' (`.datom_mv1_id()`). A document with no `version_algo` was written before it
+#' and is hashed as it was then, over a JSON canonical form. Any other name is
+#' refused. Each method gives one id for a document in memory and as a JSON
+#' reader gives it back.
 #'
 #' @param metadata Named list of metadata fields. An unrecognised field is
 #'   **ignored, not refused** -- that is what lets this build read a document
 #'   written by a newer datom without reporting a change on content that did not
 #'   move. Refusing such a document is a separate, write-side concern.
-#' @return Character SHA-256 hash.
+#' @return Character SHA-256 hash. Aborts with class `datom_version_algo_unknown`
+#'   for a method this build does not know.
 #' @keywords internal
 .datom_compute_metadata_sha <- function(metadata) {
   if (!is.list(metadata) || is.null(names(metadata))) {
@@ -566,15 +579,22 @@
     names(metadata), .datom_metadata_identity_fields
   )
 
-  .datom_metadata_sha_from_fields(metadata[identity_fields])
+  fields <- metadata[identity_fields]
+
+  algo <- metadata[["version_algo"]]
+  if (is.null(algo)) return(.datom_metadata_sha_from_fields(fields))
+  if (identical(algo, .datom_version_algo)) return(.datom_mv1_id(fields))
+  .datom_stop_version_algo_unknown(algo)
 }
 
 
 #' Hash an Already-Selected Set of Metadata Fields
 #'
-#' The canonical-form half of `metadata_sha`, split from field selection so that
-#' each half is testable on its own: this function decides how a chosen set of
-#' fields becomes bytes and knows nothing about which fields are identity.
+#' The canonical-form half of `metadata_sha` for a document with no
+#' `version_algo`, split from field selection so that each half is testable on
+#' its own: this function decides how a chosen set of fields becomes bytes and
+#' knows nothing about which fields are identity. Kept unchanged, so that a
+#' version recorded before `datom-mv1` is still the one computed.
 #'
 #' Sorts field names by C-locale byte order (`method = "radix"`) before hashing
 #' so the result is deterministic regardless of field insertion order **and**

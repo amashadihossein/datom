@@ -123,7 +123,7 @@ From the review of the design (`research/design-review/`):
    how they become a hash.
 6. **The vectors fix the method.** `mv1_vectors.json` (35 documents, each with its id) is copied
    into the repo byte for byte and never edited. If the package's id for any vector differs, the
-   package is wrong. The standalone R reference (`mv1_reference.R`) is kept in `dev/` beside the cv1
+   package is wrong. The standalone R reference (`dev/datom_mv1_reference.R`) is kept in `dev/` beside the cv1
    and sv1 references, with the same status: the normative statement of the byte rules. The Python
    reference is kept beside it (decision 6). (Checked here: the R reference gives 35 of 35 on R
    4.5.2, jsonlite 2.0.0.)
