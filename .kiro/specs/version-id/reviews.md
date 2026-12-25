@@ -94,3 +94,8 @@ the published record of the arrow versions behind point 4.
 ## Review of `c35f8a1` and `c1a64ed` (task 2)
 
 **Reported by the owner** (2026-12-24): reviewed and approved.
+
+## Review of `3190d29` and `b63cd4a` (tasks 3 and 3a)
+
+**Reported by the owner** (2026-12-24): reviewed and approved, nothing to fix. The point left open
+with him: refuse a lineage field with no name or a repeated one (decision 13), folded into task 4.

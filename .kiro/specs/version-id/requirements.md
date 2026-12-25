@@ -167,7 +167,8 @@ From the review of the design (`research/design-review/`):
      systems and without on others, so the id would depend on the machine;
    - a date-time (`POSIXct`, `POSIXlt`), with the way out in the message:
      `format(x, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")`;
-   - a value with any class other than `Date` or factor (decision 5): an `integer64`, a `glue`
+   - a value with any class other than `Date` or factor, exactly those (an ordered factor is a
+     factor; a subclass such as data.table's `IDate` is refused) (decision 5): an `integer64`, a `glue`
      string, an `fs::path()` or `I()` included, as well as a version number, a data frame or a
      function. The way out for classed text is `as.character()`; for `integer64` it is
      `library(bit64)` and then `as.numeric()`, in that order, because without bit64 loaded
@@ -291,7 +292,8 @@ From the review of the design (`research/design-review/`):
    numbers exactly and keeps names; date-times and other classed values are refused, with the way
    out, and `integer64`, which 0.2.0 accepts, is one of them; the order and repeats of parents and
    empty values make no new version; a column named `NA` and an `NA` in a parent or lineage field
-   are refused; a git name or email that is not UTF-8 is replaced by the stand-in; messages show
+   are refused, as is a lineage field with no name or a repeated one; a git name or email that is
+   not UTF-8 is replaced by the stand-in; messages show
    names and error text that contain braces as written.
 5. `dev/datom_pathways.md`: no pathway impact expected; recorded either way.
 6. The text rule (R12) in `?datom_write`, `?datom_sync`, `?datom_check_hashable` and the vignettes'
@@ -365,7 +367,9 @@ From the review of the design (`research/design-review/`):
 2. `.datom_validate_parents()` and `.datom_validate_source_lineage()` refuse `NA`, naming the entry
    and field. `nzchar(NA)` is `TRUE`, so both let it through today; the test in `test-member.R` that
    pins this is turned round.
-3. Every field of a lineage entry, the extra ones included, is non-empty text (decision 11).
+3. Every field of a lineage entry, the extra ones included, is non-empty text (decision 11), and
+   has a name that is not empty, not `NA` and not used twice, `project`, `table` and
+   `version_sha` included (decision 13). jsonlite renames such a field in the file.
 
 ## Where the brief and the code differ
 
@@ -417,6 +421,7 @@ From the review of the design (`research/design-review/`):
 | 10 | The rest of the review of `db27820`: a column named `NA` and an `NA` in a parent or lineage field are refused; messages show names and error text exactly as written. (Owner, 2026-12-24) | Each changes what a write accepts, or what a message says about it. |
 | 11 | Every field of a lineage entry, the extra ones included, is non-empty text (closes point E). (Owner, 2026-12-24) | Under `datom-mv1` a number, a `NULL` or an `NA` there would give one id from memory and another from the file, and nothing datom writes puts one there. |
 | 12 | The `datom-sv1` sort by marked bytes, found building task 3, is fixed here (R12.11). (Owner, 2026-12-24) | It changes a set's `data_sha`, so it has to land before 0.3.0. Released 0.2.0 has it. |
+| 13 | A lineage entry's fields each need a name of their own: not empty, not `NA`, not repeated. (Owner, 2026-12-24) | jsonlite renames such a field in the file, so memory and file differ. |
 
 ## Open with the owner
 
@@ -443,6 +448,6 @@ Nothing.
 | AC15 | A name, path or error text holding braces is shown in its message exactly as written, through `datom_sync()` too | R3.5, R12.9 |
 | AC16 | A git name or email that is not valid UTF-8 gives the stand-in and the note, and the write goes through; a UTF-8 one is stored as given in a `C` session | R12.10 |
 | AC17 | Parents in another order or repeated, and empty parents or metadata, make no new version; the lineage recompute still equals the record | R13 |
-| AC18 | A column named `NA`, and `NA` in a parent or lineage field, are refused naming the place | R14.1, R14.2 |
+| AC18 | A column named `NA`, `NA` in a parent or lineage field, and a lineage field with no name or a repeated one, are refused naming the place | R14 |
 | AC19 | For any lineage entry a write accepts, the id is the same from memory and from the file | R14.3 |
 | AC20 | A set whose tags mix Latin-1-marked and UTF-8 text has the `data_sha` and file of the same set in UTF-8, and writing it back unchanged records nothing; package and reference agree | R12.11 |

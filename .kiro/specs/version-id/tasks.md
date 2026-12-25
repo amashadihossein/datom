@@ -23,17 +23,14 @@ message of tasks 3, 4 and 6 carries `[skip ci]`, so CI runs at tasks 2, 5 and 7.
 **Test baseline**: 9956 expectations, 0 failed, 0 skipped (`dev` at `4932cd9`, re-measured at the
 start of task 1).
 
-**Test count**: 10234 expectations, 0 failed, 0 skipped, after task 3a (10224 after task 3, 10134
-after task 2).
+**Test count**: 10379 expectations, 0 failed, 0 skipped, after task 4 (10234 after task 3a).
 
 **Status**: requirements and design approved by the owner on 2026-12-24; task list approved the
-same day with the changes of its review (`reviews.md`). Tasks 1 and 2 done 2026-12-24, both
-reviewed and approved. Tasks 3 and 3a done, **not reviewed yet**.
+same day with the changes of its review (`reviews.md`). Tasks 1-3a done, reviewed and approved.
+Task 4 done, **not reviewed yet**.
 
-**Next task**: 4, after the owner's go-ahead. **Open with the owner** (found building task 3):
-
-- A lineage entry with an unnamed or repeated extra field name is still accepted (hand-built
-  records only). The task 5 encoder refuses such keys, with a message written for developers.
+**Next task**: 5, after the owner's go-ahead. It is flagged for an independent review before task 6.
+**Open with the owner**: nothing.
 
 **Tools**: the full-suite runner and the guard-probe harness are in `research/tools/`. Review
 handoffs marked private are not copied into this repo.
@@ -140,7 +137,7 @@ validator accepts `NA`), 5 (the field lists in `test-read-write.R`, `test-write-
     back records nothing, and its file holds one order. Probes: each conversion alone.
   - Acceptance: AC20.
 
-- [ ] **4. Custom metadata to plain values, and exact numbers** (R3, R4.1-R4.3; design pieces 2, 3)
+- [x] **4. Custom metadata to plain values, and exact numbers** (R3, R4.1-R4.3; design pieces 2, 3)
   - `R/custom-metadata.R` (new), replacing `.datom_check_custom_storable()` and
     `.datom_unstorable_paths()`; listed in `.kiro/steering/notes-documents.md`.
   - `R/json-write.R` (new); used by `.datom_write_metadata_local()` (`useBytes = TRUE`),
@@ -152,7 +149,12 @@ validator accepts `NA`), 5 (the field lists in `test-read-write.R`, `test-write-
     custom numbers written byte for byte as `write_json()` wrote it.
   - Probes: each refusal, the date range, the `-0` step, the exact writer in each of its three
     places, `useBytes`.
-  - Acceptance: AC3, AC4, AC12 (metadata), AC15 (metadata names).
+  - Added at the owner's review of task 3: a lineage field with no name or a repeated one is
+    refused (R14.3, decision 13).
+  - Acceptance: AC3, AC4, AC12 (metadata), AC15 (metadata names), AC18 (lineage names).
+  - Found while building: `Date` and factor are accepted as exactly those classes; a whole
+    number in memory and the integer it reads back as give the same id by today's recipe, so no
+    number is converted to match.
 
 - [ ] **5. `datom-mv1`** (R1, R2, R5, R7.1-R7.3, R8; design pieces 4, 5)
   - `R/hashable-metadata.R` (new), listed in `.kiro/steering/notes-identity.md`. Keys are converted

@@ -529,7 +529,9 @@
 
   # metadata.json — current state
   metadata_path <- fs::path(table_dir, "metadata.json")
-  jsonlite::write_json(metadata, metadata_path, auto_unbox = TRUE, pretty = TRUE)
+  # Custom numbers in full. useBytes, as write_json() passes it: without it a
+  # session without a UTF-8 locale rewrites accented text.
+  writeLines(.datom_to_json(metadata), metadata_path, useBytes = TRUE)
 
   # version_history.json — append new entry
 

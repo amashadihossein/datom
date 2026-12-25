@@ -131,6 +131,8 @@ commit with `git log --oneline -1 -- R/ man/ tests/ vignettes/`.
 ### `dev/notes/documents.md`
 
 - A metadata field name that is CLASSIFIED but not yet WRITTEN is invisible to carry-forward, so classifying one early is not free
+- Write a document that can hold custom with .datom_to_json(), never toJSON() or write_json()
+- jsonlite renames a list element with no name, or a repeated one
 - metadata SHA uses JSON canonical form
 - metadata SHA selects fields by ALLOWLIST, and the obligation runs the other way from what you would guess
 - The exclusion list is not the same idea as "volatile"

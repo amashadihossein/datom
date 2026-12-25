@@ -5,9 +5,9 @@
 #'
 #' Checks that `source_lineage` is either NULL or a list of entries each
 #' containing the fields `project`, `table`, and `version_sha`. Extra fields are
-#' allowed. Every field of an entry, an extra one included, is one non-empty
-#' string and not `NA`. Aborts with a cli error pointing to the first invalid
-#' entry.
+#' allowed. Every field of an entry, an extra one included, has a name that is
+#' not empty, not `NA` and not used twice, and holds one non-empty string that
+#' is not `NA`. Aborts with a cli error pointing to the first invalid entry.
 #'
 #' @param x Value to validate.
 #' @return Invisibly TRUE if valid.
@@ -36,11 +36,26 @@
         "Entry {i} of {.arg source_lineage} is missing required field{?s}: {.val {missing}}."
       )
     }
+    # jsonlite renames a field with no name, or with another's, so the file
+    # would not hold what was given.
+    nms <- names(entry)
+    unnamed <- which(is.na(nms) | !nzchar(nms))
+    if (length(unnamed) > 0L) {
+      cli::cli_abort(
+        "Entry {i} of {.arg source_lineage}: field {unnamed[[1L]]} has no name."
+      )
+    }
+    if (anyDuplicated(nms) > 0L) {
+      field <- .datom_readable(nms[[anyDuplicated(nms)]])
+      cli::cli_abort(
+        "Entry {i} of {.arg source_lineage}: field {.field {field}} is named \\
+         more than once."
+      )
+    }
     # Every field is stored and is part of the version id, the extra ones
-    # included, so each is held to the same rule. By position, since an extra
-    # field need not have a name.
+    # included, so each is held to the same rule.
     for (k in seq_along(entry)) {
-      name <- names(entry)[[k]]
+      name <- nms[[k]]
       field <- .datom_readable(name)
       val <- entry[[k]]
       if (!is.character(val) || length(val) != 1L || is.na(val) || !nzchar(val)) {

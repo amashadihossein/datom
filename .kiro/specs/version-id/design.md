@@ -60,7 +60,7 @@ checks it), `hashable-metadata.R` into `notes-identity.md`, and `dev/map.md` is 
 | `.datom_canonical_hash()` | Adds the class `datom_text_not_utf8` to its refusal when any column named is a text one. It has no class today. |
 | `.datom_tidy_tag_value()`, `.datom_tidy_tag_map()` | Leave lost text alone, as they leave `NA`, so the radix sort never sees it. |
 | `.datom_validate_tag_map()` | Refuses a lost key or value, naming the key. Every tag route already calls it, the filters of `datom_find_member()`, `datom_fetch_member()` and `datom_parent(x =, tags =)` included. Such a filter cannot match a stored tag, which is UTF-8, so refusing it says why (R12.8). |
-| `.datom_validate_parents()`, `.datom_validate_source_lineage()` | Refuse lost text, and `NA` (R14.2), naming the entry and field. Lineage entries: every field (R14.3). Only writes call them. |
+| `.datom_validate_parents()`, `.datom_validate_source_lineage()` | Refuse lost text, and `NA` (R14.2), naming the entry and field. Lineage entries: every field, each with a name of its own (R14.3). Only writes call them. |
 | `.datom_git_signature()` | A name or email that is not `validUTF8()` counts as empty, at both places it is read (git's own answer and the config levels); a valid one is marked UTF-8. Git's encoding is UTF-8 whatever the session's. The stand-in, the note and `cleanup` work as today (R12.10). |
 | `.datom_sv1_strset()`, `.datom_sv1_map()`, the tag tidy steps, `dev/datom_sv1_reference.R` | Order by UTF-8 bytes: converted before the radix sort (R12.11). |
 | `.datom_local_write_json()` | `writeLines(..., useBytes = TRUE)`. |

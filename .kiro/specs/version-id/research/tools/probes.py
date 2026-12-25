@@ -1,12 +1,12 @@
 # Remove one check at a time, in a temporary copy of the tree, and count what fails.
 # From the repo root: python3 .kiro/specs/version-id/research/tools/probes.py [label ...]
-# Edit TESTS and the p() list for the task at hand; keep the control. This list is task 3's.
+# Edit TESTS and the p() list for the task at hand; keep the control. This list is task 4's.
 # A test that errors counts as failing: expect_error(class = ) meeting another class is an error.
 import pathlib, shutil, subprocess, sys, tempfile
 
 COPY = pathlib.Path(tempfile.gettempdir()) / "datom-probe"
-TESTS = ["tests/testthat/test-one-version.R", "tests/testthat/test-member.R",
-         "tests/testthat/test-hashable-set.R", "tests/testthat/test-utf8-text.R"]
+TESTS = ["tests/testthat/test-custom-metadata.R",
+         "tests/testthat/test-one-version.R"]
 RUNNER = r'''
 Sys.setenv(NOT_CRAN = "true"); options(crayon.enabled = FALSE)
 suppressMessages(devtools::load_all(quiet = TRUE))
@@ -23,42 +23,40 @@ def p(label, path, old, new, count=1):
     P.append((label, path, old, new, count))
 
 
-p("control (comment only)", "R/read_write.R", "# --- Write infrastructure", "# --- Writing infrastructure")
-RW, SHA = "R/read_write.R", "R/utils-sha.R"
-SORT = ('  parents <- parents[order(sort_key("source"), sort_key("table"),\n'
-        '                           sort_key("version"), sort_key("data_sha"),\n'
-        '                           method = "radix")]\n')
-LINEAGE = "  lineage <- datom_lineage_union(lapply(parents, function(p) p$source_lineage))\n"
-LEAN = 'plain(p[c("source", "table", "version", "data_sha")])'
-p("sort: none", RW, SORT, "")
-p("sort: without source", RW, 'order(sort_key("source"), sort_key("table"),', 'order(sort_key("table"),')
-p("sort: without table", RW, 'order(sort_key("source"), sort_key("table"),', 'order(sort_key("source"),')
-p("sort: without version", RW, 'sort_key("version"), sort_key("data_sha"),', 'sort_key("data_sha"),')
-p("sort: without data_sha", RW, 'sort_key("version"), sort_key("data_sha"),', 'sort_key("version"),')
-p("sort: locale order", RW, 'method = "radix")]\n  lineage', 'method = "shell")]\n  lineage')
-p("sort: bytes as marked", RW, "function(p) enc2utf8(as.character(p[[field]]))", "function(p) as.character(p[[field]])")
-p("sort: after the lineage", RW, SORT + LINEAGE, LINEAGE + SORT)
-p("repeats: kept", RW, "parents = unique(lapply(parents,", "parents = c(lapply(parents,")
-p("repeats: by three fields", RW, "parents = unique(lapply(parents,",
-  "parents = (function(x) x[!duplicated(lapply(x, function(r) r[1:3]))])(lapply(parents,")
-p("plain strings: parents", RW, LEAN, 'p[c("source", "table", "version", "data_sha")]')
-p("plain strings: lineage", RW, "source_lineage = lapply(lineage, plain)", "source_lineage = lineage")
-p("empty: parents", RW, "  if (is.list(parents) && length(parents) == 0L) parents <- NULL\n", "")
-p("empty: metadata", RW, "  if (is.list(custom) && length(custom) == 0L) custom <- NULL\n", "")
-p("NA: column name", "R/hashable.R", "    if (is.na(nms[[i]])) {", "    if (FALSE) {")
-p("NA: parent field", SHA, "is.na(val) || !nzchar(val)) {\n        cli::cli_abort(c(", "!nzchar(val)) {\n        cli::cli_abort(c(")
-p("NA: lineage field", SHA, "is.na(val) || !nzchar(val)) {\n        cli::cli_abort(\n", "!nzchar(val)) {\n        cli::cli_abort(\n")
-p("extra lineage field", SHA,
-  "      if (!is.character(val) || length(val) != 1L || is.na(val) || !nzchar(val)) {\n        cli::cli_abort(\n",
-  "      if (name %in% required_fields && (!is.character(val) || length(val) != 1L || is.na(val) || !nzchar(val))) {\n        cli::cli_abort(\n")
-HS, SET, REF = "R/hashable-set.R", "R/set.R", "dev/datom_sv1_reference.R"
-p("set order: values hashed", HS, "sort(unique(enc2utf8(vals)),", "sort(unique(vals),")
-p("set order: keys hashed", HS, "order(enc2utf8(keys),", "order(keys,")
-p("set order: values in file", SET, "return(sort(unique(enc2utf8(v)),", "return(sort(unique(v),")
-p("set order: array in file", SET, "sort(unique(enc2utf8(unlist(v, use.names = FALSE))),", "sort(unique(unlist(v, use.names = FALSE)),")
-p("set order: keys in file", SET, "order(enc2utf8(names(tags)),", "order(names(tags),")
-p("set order: reference values", REF, "sort(unique(enc2utf8(vals)),", "sort(unique(vals),")
-p("set order: reference keys", REF, "order(enc2utf8(keys),", "order(keys,")
+p("control (comment only)", "R/custom-metadata.R", "# Custom metadata (`datom_write", "# The custom metadata (`datom_write")
+CM, JW, SHA = "R/custom-metadata.R", "R/json-write.R", "R/utils-sha.R"
+p("refuse: NULL", CM, "  if (is.null(x)) {\n", "  if (FALSE) {\n")
+p("refuse: matrix or array", CM, '  if (!is.null(attr(x, "dim"))) {\n', "  if (FALSE) {\n")
+p("refuse: classed value", CM, "  if (!is.null(reason)) return(", "  if (FALSE) return(")
+p("accept: factor", CM, '  if (identical(cls, "factor") || identical(cls, c("ordered", "factor"))) {\n', "  if (FALSE) {\n")
+p("accept: factor, exact class only", CM, 'identical(cls, "factor") || identical(cls, c("ordered", "factor"))', 'inherits(x, "factor")')
+p("accept: Date, exact class only", CM, 'identical(cls, "Date") && is.numeric(unclass(x))', 'inherits(x, "Date")')
+p("way out: date-time", CM, '  if (inherits(x, "POSIXt")) {\n', "  if (FALSE) {\n")
+p("way out: integer64", CM, '  if (inherits(x, "integer64")) {\n', "  if (FALSE) {\n")
+p("way out: data frame", CM, "  if (is.data.frame(x)) {\n", "  if (FALSE) {\n")
+p("date: missing", CM, "  if (!all(is.finite(days))) return(", "  if (FALSE) return(")
+p("date: before 1000", CM, "floor(days) < range[[1L]] | floor(days) > range[[2L]]", "floor(days) > range[[2L]]")
+p("date: after 9999", CM, "floor(days) < range[[1L]] | floor(days) > range[[2L]]", "floor(days) < range[[1L]]")
+p("name: lost text", CM, "  lost <- .datom_text_lost(nms) & !is.na(nms)\n", "  lost <- logical(length(nms))\n")
+p("name: blank", CM, "  blank <- is.na(nms) | !nzchar(nms)\n", "  blank <- logical(length(nms))\n")
+p("name: repeated", CM, "  repeated <- !blank & duplicated(nms)\n", "  repeated <- logical(length(nms))\n")
+p("refuse: function", CM, "  if (is.function(x)) {\n", "  if (FALSE) {\n")
+p("refuse: complex and raw", CM, "  if (!is.character(x) && !is.logical(x) && !is.numeric(x)) {\n", "  if (FALSE) {\n")
+p("refuse: lost text value", CM, "  if (any(.datom_text_lost(x))) {\n", "  if (FALSE) {\n")
+p("refuse: NA and NaN", CM, "any(is.na(x) | (is.double(x) & is.infinite(x)))", "any(is.double(x) & is.infinite(x))")
+p("refuse: Inf", CM, "any(is.na(x) | (is.double(x) & is.infinite(x)))", "any(is.na(x))")
+p("minus zero", CM, "  if (is.double(x)) x <- x + 0\n", "")
+p("places: names as data", CM, '    .datom_cli_literal(cli::format_inline("At {.field {place}}: {reason}"))', '    cli::format_inline("At {.field {place}}: {reason}")')
+p("text class", CM, '              if (text) "datom_text_not_utf8")', "              NULL)")
+p("exact writer: clone", "R/write-steps.R", "writeLines(.datom_to_json(metadata), metadata_path, useBytes = TRUE)", "jsonlite::write_json(metadata, metadata_path, auto_unbox = TRUE, pretty = TRUE)")
+p("exact writer: local store", "R/utils-local.R", "  json_text <- .datom_to_json(data)\n", "  json_text <- jsonlite::toJSON(data, auto_unbox = TRUE, pretty = TRUE)\n")
+p("exact writer: S3", "R/utils-s3.R", "  json_raw <- charToRaw(.datom_to_json(data))\n", "  json_raw <- charToRaw(jsonlite::toJSON(data, auto_unbox = TRUE, pretty = TRUE))\n")
+p("useBytes in the clone writer", "R/write-steps.R", "writeLines(.datom_to_json(metadata), metadata_path, useBytes = TRUE)", "writeLines(.datom_to_json(metadata), metadata_path)")
+p("exact numbers: custom only", JW, '    x[["custom"]] <- .datom_exact_numbers(x[["custom"]])\n', '    x <- .datom_exact_numbers(x)\n')
+p("exact numbers: shortest text", JW, 'c("%.15g", "%.16g", "%.17g")', 'c("%.17g", "%.17g", "%.17g")')
+p("lineage: unnamed field", SHA, "    if (length(unnamed) > 0L) {\n", "    if (FALSE) {\n")
+p("lineage: NA name", SHA, "    unnamed <- which(is.na(nms) | !nzchar(nms))\n", "    unnamed <- which(!nzchar(nms))\n")
+p("lineage: repeated name", SHA, "    if (anyDuplicated(nms) > 0L) {\n", "    if (FALSE) {\n")
 def main():
     only = sys.argv[1:]
     if COPY.exists():

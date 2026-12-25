@@ -15,8 +15,8 @@ Invisibly TRUE if valid.
 \description{
 Checks that \code{source_lineage} is either NULL or a list of entries each
 containing the fields \code{project}, \code{table}, and \code{version_sha}. Extra fields are
-allowed. Every field of an entry, an extra one included, is one non-empty
-string and not \code{NA}. Aborts with a cli error pointing to the first invalid
-entry.
+allowed. Every field of an entry, an extra one included, has a name that is
+not empty, not \code{NA} and not used twice, and holds one non-empty string that
+is not \code{NA}. Aborts with a cli error pointing to the first invalid entry.
 }
 \keyword{internal}

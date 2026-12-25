@@ -14,6 +14,7 @@
 > project.
 utils-validate.R
 utf8-text.R
+json-write.R
 utils-path.R
 hashable.R
 hashable-set.R
@@ -41,6 +42,7 @@ utils-git.R
 > manifest, the checks that a file's format is one this datom understands, and the shape of a
 > connection object.
 utils-sha.R
+custom-metadata.R
 version-commit.R
 forward-compat.R
 manifest-rebuild.R

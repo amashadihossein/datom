@@ -224,6 +224,33 @@ test_that("NA in a parent or lineage field is refused, naming entry and field", 
   }
 })
 
+test_that("a lineage field with no name, or a name used twice, is refused", {
+  skip_if_no_git2r()
+  fx <- local_interrupt_project()
+  write <- function(entry) {
+    datom_write(fx$conn, data.frame(y = 1), "out", parents = list(
+      parent_record(lineage = list(lineage_entry("ok"), entry))
+    ))
+  }
+  base <- lineage_entry("raw")
+
+  empty <- c(base, "extra")
+  missing <- stats::setNames(empty, c(names(base), NA))
+  for (entry in list(empty, missing)) {
+    expect_nothing_written(
+      fx, write(entry), "Entry 2 of `source_lineage`: field 4 has no name"
+    )
+  }
+  for (field in c("note", "project", "table", "version_sha")) {
+    entry <- c(lineage_entry("raw", note = "n"),
+               stats::setNames(list("other"), field))
+    expect_nothing_written(
+      fx, write(entry),
+      paste0("Entry 2 of `source_lineage`: field ", field, " is named")
+    )
+  }
+})
+
 test_that("an extra lineage field is one non-empty string", {
   skip_if_no_git2r()
   fx <- local_interrupt_project()

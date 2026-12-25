@@ -539,7 +539,7 @@
 
 #' Write an R List to S3 as JSON
 #'
-#' Serializes `data` to JSON via `jsonlite::toJSON()` and uploads to S3.
+#' Serializes `data` to JSON via `.datom_to_json()` and uploads to S3.
 #'
 #' @param conn A `datom_conn` object.
 #' @param s3_key Relative S3 key (after `prefix/datom/`).
@@ -548,9 +548,7 @@
 #' @keywords internal
 .datom_s3_write_json <- function(conn, s3_key, data) {
   full_key <- .datom_build_storage_key(conn$prefix, s3_key)
-  json_raw <- charToRaw(
-    jsonlite::toJSON(data, auto_unbox = TRUE, pretty = TRUE)
-  )
+  json_raw <- charToRaw(.datom_to_json(data))
 
   client <- .datom_s3_get_client(conn)
   tryCatch(

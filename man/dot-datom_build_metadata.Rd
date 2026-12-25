@@ -22,7 +22,8 @@
 
 \item{data_sha}{datom-cv1 canonical content hash of the data.}
 
-\item{custom}{Optional named list of user-supplied custom metadata.}
+\item{custom}{Optional named list of user-supplied custom metadata, turned
+into plain values or refused by \code{.datom_plain_custom()}.}
 
 \item{table_type}{\code{"derived"} (default, from \code{datom_write}) or \code{"imported"} (from \code{datom_sync}).}
 
