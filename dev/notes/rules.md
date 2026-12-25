@@ -86,6 +86,16 @@ Full suite runs in ~13s. `R CMD check --as-cran` needs `_R_CHECK_FORCE_SUGGESTS_
   `{(.datom_supported_schema)}`. A test asserts the rendered message contains `supports up to v2`
   precisely so this cannot regress into a silently incomplete abort.
 
+- **In a session without a UTF-8 locale, R rewrites good text on the way out, and reads bytes it
+  is not told are UTF-8 as something else.** `writeLines()` and `writeBin()` convert marked text to
+  the session's encoding (`caf<U+00E9>` on Linux, `caf'e` on macOS, which looks like ordinary
+  text), so writes of datom's files use `useBytes = TRUE`. `rawToChar()` and `git2r::content()`
+  return unmarked strings, so mark them UTF-8 before parsing. `enc2utf8()` never fails: it writes
+  `<c3><a9>` for bytes it cannot convert, which passes `validUTF8()`, so ask
+  `.datom_text_lost()` first. `sort(method = "radix")` stops on unmarked text that is not UTF-8,
+  and only for some orders of the values, so tidy steps leave such text for the check to refuse.
+  Test with `withr::local_locale(c(LC_CTYPE = "C"))` and compare bytes.
+
 - **Non-ASCII characters in R source and vignettes**: R CMD check warns on any non-ASCII character in `R/*.R` files (even in comments), and pkgdown/knitr can silently mangle them in `.Rmd` vignettes too. Use only ASCII everywhere -- `--` instead of em-dash, `->` instead of `->`, `...` instead of ellipsis (`\u2026`), straight quotes. Bulk-check with `LC_ALL=C grep -lr '[^[:print:][:space:]]' vignettes/*.Rmd R/*.R`. **Scope note:** the ASCII rule covers `R/*.R` and `vignettes/*.Rmd` *source* only. The generated `README.md` legitimately contains non-ASCII smart-typography (en-dashes, curly quotes) because `output: github_document` applies pandoc smart punctuation to the ASCII `README.Rmd` source. This is normal, pre-existing, present on `main`, and does **not** trip R CMD check -- do NOT "fix" it. Exclude `README.md` from ASCII sweeps.
 
 - **The ASCII-only rule for `R/` is currently aspirational, not enforced -- 22 pre-existing

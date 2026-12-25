@@ -25,6 +25,7 @@ it to the validator, whose message names the key and the allowed types. Tidy
 what you can, refuse the rest -- in that order, and never the reverse.
 
 A missing value is left alone for the same reason: \code{NA} has no text meaning, so
-it is a refusal rather than a tidy case.
+it is a refusal rather than a tidy case. So is text R cannot turn into UTF-8,
+which \code{sort()} cannot order either.
 }
 \keyword{internal}

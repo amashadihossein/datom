@@ -517,6 +517,8 @@
   )
 
   json_text <- rawToChar(resp$Body)
+  # datom stores UTF-8; unmarked, a session without a UTF-8 locale misreads it.
+  Encoding(json_text) <- "UTF-8"
 
   tryCatch(
     jsonlite::fromJSON(json_text, simplifyVector = FALSE),

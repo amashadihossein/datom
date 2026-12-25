@@ -82,7 +82,9 @@ a UTF-8 locale: a bare container, a cron job, some servers.
 
 In a `C` session, text that is marked UTF-8 (from arrow, haven or jsonlite) still reaches local
 storage changed for metadata, column names and `message`, is read back wrong from S3 and from git,
-and an identical write with accented metadata or column names is never seen as unchanged.
+and an identical write with accented metadata or column names is never seen as unchanged. A table
+with accented values also got another `data_sha` there, although marked and stored correctly: the
+hash converted each value to the session's encoding first (found building task 2).
 
 From the review of the design (`research/design-review/`):
 
@@ -298,7 +300,8 @@ From the review of the design (`research/design-review/`):
    `metadata` make no new version.
 8. `NEWS.md`, for text: a Latin-1 CSV that imports today is refused, and `datom_sync()` reports the
    file and imports the others; tables already stored read as they do now; the next write of such a
-   table is refused until its text is fixed.
+   table is refused until its text is fixed; a table with accented values written from a session
+   without a UTF-8 locale gets a new `data_sha`, and so one new version, at its next write.
 
 ### R12. Text
 

@@ -7,7 +7,7 @@ datom's code is a stack of blocks. A function may call its own block and the blo
 never one above: `tests/testthat/test-layering.R` fails otherwise. So each block can be read
 knowing only what the blocks below it do.
 
-472 functions in 45 files; 1044 calls between datom functions, 524 of them between blocks;
+476 functions in 45 files; 1066 calls between datom functions, 536 of them between blocks;
 0 block pairs call the wrong way.
 
 ## The blocks
@@ -170,7 +170,7 @@ Where data bytes live: S3 or a local folder behind one set of calls, and the sto
 
 Small rules everything else relies on: checking names and inputs, building storage paths, deciding what may be hashed, and merging lineage lists. Knows nothing about storage, git or a project.
 
-- **Files** (42 functions): `R/utils-validate.R`, `R/utf8-text.R`, `R/utils-path.R`, `R/hashable.R`, `R/hashable-set.R`, `R/manifest-upgrade.R`, `R/lineage.R`, `R/example-data.R`
+- **Files** (46 functions): `R/utils-validate.R`, `R/utf8-text.R`, `R/utils-path.R`, `R/hashable.R`, `R/hashable-set.R`, `R/manifest-upgrade.R`, `R/lineage.R`, `R/example-data.R`
 - **Exported**: `datom_check_hashable()`, `datom_example_cutoffs()`, `datom_example_data()`, `datom_example_file()`, `datom_lineage_union()`
 - **Uses**: no other block
 - **Used by**: storage, git, documents, governance, write protocol, connection, tables, sets, lineage, sync, inspect, repo admin
@@ -333,9 +333,9 @@ Small rules everything else relies on: checking names and inputs, building stora
 | `.datom_tag_pairs` | `set-members.R` | .datom_tag_values |
 | `.datom_tag_values` | `set-members.R` |  |
 | `.datom_tidy_set_payload` | `set.R` | .datom_tidy_tag_map |
-| `.datom_tidy_tag_map` | `set.R` | .datom_drop_empty_tags [foundation], .datom_tidy_tag_value |
-| `.datom_tidy_tag_value` | `set.R` |  |
-| `.datom_validate_members` | `member.R` | .datom_is_text_scalar [foundation], .datom_validate_tag_map [foundation] |
+| `.datom_tidy_tag_map` | `set.R` | .datom_drop_empty_tags [foundation], .datom_text_lost [foundation], .datom_tidy_tag_value |
+| `.datom_tidy_tag_value` | `set.R` | .datom_text_lost [foundation] |
+| `.datom_validate_members` | `member.R` | .datom_is_text_scalar [foundation], .datom_text_lost [foundation], .datom_text_way_out [foundation], .datom_validate_tag_map [foundation] |
 | `.datom_write_set_payload` | `set.R` |  |
 | `datom_add_member` | `set-draft.R` | .datom_draft_member_clash, .datom_format_tag_line, .datom_member_shape, .datom_set_add_record, .datom_strip_member_links, .datom_validate_members, datom_member |
 | `datom_assemble_set` | `set-draft.R` | .datom_drop_empty_tags [foundation], .datom_empty_set, .datom_validate_name [foundation], .datom_validate_tag_map [foundation] |
@@ -347,7 +347,7 @@ Small rules everything else relies on: checking names and inputs, building stora
 | `datom_remove_members` | `set-edit.R` | .datom_append_edits, .datom_edit_members, .datom_forget_set_identity, .datom_is_text_scalar [foundation], .datom_member_id, .datom_report_member_removals, .datom_select_members, .datom_validate_tag_map [foundation] |
 | `datom_structure_members` | `set-members.R` | .datom_assign_leaf, .datom_expand_member_tags, .datom_id_text, .datom_is_text_scalar [foundation], .datom_line_bullets, .datom_member_as_link, .datom_member_lines, .datom_set_members |
 | `datom_update_members` | `set-edit.R` | .datom_append_edits, .datom_current_artifact_versions, .datom_edit_conns, .datom_edit_members, .datom_forget_set_identity, .datom_is_text_scalar [foundation], .datom_line_bullets, .datom_member_id, .datom_member_lines, .datom_repoint_member, .datom_report_member_updates, .datom_select_members, .datom_validate_tag_map [foundation] |
-| `datom_write_set` | `set.R` | .datom_artifact_payload_key [foundation], .datom_build_set_metadata [write protocol], .datom_carry_unknown_fields [documents], .datom_check_artifact_kind [write protocol], .datom_check_include_paths, .datom_check_set_parents, .datom_check_set_payload, .datom_check_set_project, .datom_check_set_write_gates, .datom_check_write_entry [write protocol], .datom_commit_and_publish [write protocol], .datom_compute_metadata_sha [documents], .datom_has_changes [tables], .datom_heal [write protocol], .datom_heal_publish [write protocol], .datom_metadata_known_fields [documents], .datom_order_set_members, .datom_prior_metadata [documents], .datom_pull_before_write [write protocol], .datom_reconcile_set_name, .datom_resolve_document_sha [write protocol], .datom_set_commit_messages, .datom_storage_download [storage], .datom_strip_member_links, .datom_tidy_set_payload, .datom_update_manifest_entry [write protocol], .datom_validate_members, .datom_validate_tag_map [foundation], .datom_write_floor_local [documents], .datom_write_metadata_local [write protocol], .datom_write_set_payload |
+| `datom_write_set` | `set.R` | .datom_artifact_payload_key [foundation], .datom_build_set_metadata [write protocol], .datom_carry_unknown_fields [documents], .datom_check_artifact_kind [write protocol], .datom_check_include_paths, .datom_check_message_text [foundation], .datom_check_set_parents, .datom_check_set_payload, .datom_check_set_project, .datom_check_set_write_gates, .datom_check_write_entry [write protocol], .datom_commit_and_publish [write protocol], .datom_compute_metadata_sha [documents], .datom_has_changes [tables], .datom_heal [write protocol], .datom_heal_publish [write protocol], .datom_metadata_known_fields [documents], .datom_order_set_members, .datom_prior_metadata [documents], .datom_pull_before_write [write protocol], .datom_reconcile_set_name, .datom_resolve_document_sha [write protocol], .datom_set_commit_messages, .datom_storage_download [storage], .datom_strip_member_links, .datom_tidy_set_payload, .datom_update_manifest_entry [write protocol], .datom_validate_members, .datom_validate_tag_map [foundation], .datom_write_floor_local [documents], .datom_write_metadata_local [write protocol], .datom_write_set_payload |
 | `print.datom_link` | `set.R` | .datom_format_tag_line |
 | `print.datom_set` | `set.R` | .datom_format_tag_line, .datom_id_text |
 
@@ -367,7 +367,7 @@ Small rules everything else relies on: checking names and inputs, building stora
 | `.datom_unstorable_paths` | `read_write.R` |  |
 | `.datom_write_metadata` | `read_write.R` | .datom_push_metadata_s3 [write protocol], .datom_write_metadata_local [write protocol] |
 | `datom_read` | `read_write.R` | .datom_check_artifact_kind [write protocol], .datom_read_metadata [write protocol], .datom_read_parquet, .datom_resolve_version [write protocol], .datom_show_version_notes [documents], .datom_validate_name [foundation], .datom_version_note_lines [documents] |
-| `datom_write` | `read_write.R` | .datom_build_metadata, .datom_canonical_hash [documents], .datom_carry_unknown_fields [documents], .datom_check_artifact_kind [write protocol], .datom_check_write_entry [write protocol], .datom_commit_and_publish [write protocol], .datom_compute_metadata_sha [documents], .datom_has_changes, .datom_heal [write protocol], .datom_heal_publish [write protocol], .datom_metadata_known_fields [documents], .datom_prior_metadata [documents], .datom_pull_before_write [write protocol], .datom_resolve_parquet_sha, .datom_sync_data_metadata [write protocol], .datom_sync_metadata, .datom_update_manifest_entry [write protocol], .datom_validate_name [foundation], .datom_validate_parents [documents], .datom_validate_source_lineage [documents], .datom_write_floor_local [documents], .datom_write_metadata_local [write protocol], datom_lineage_union [foundation] |
+| `datom_write` | `read_write.R` | .datom_build_metadata, .datom_canonical_hash [documents], .datom_carry_unknown_fields [documents], .datom_check_artifact_kind [write protocol], .datom_check_message_text [foundation], .datom_check_write_entry [write protocol], .datom_commit_and_publish [write protocol], .datom_compute_metadata_sha [documents], .datom_has_changes, .datom_heal [write protocol], .datom_heal_publish [write protocol], .datom_metadata_known_fields [documents], .datom_prior_metadata [documents], .datom_pull_before_write [write protocol], .datom_resolve_parquet_sha, .datom_sync_data_metadata [write protocol], .datom_sync_metadata, .datom_update_manifest_entry [write protocol], .datom_validate_name [foundation], .datom_validate_parents [documents], .datom_validate_source_lineage [documents], .datom_write_floor_local [documents], .datom_write_metadata_local [write protocol], datom_lineage_union [foundation] |
 
 </details>
 
@@ -514,7 +514,7 @@ Small rules everything else relies on: checking names and inputs, building stora
 |---|---|---|
 | `.datom_abbreviate_sha` | `utils-sha.R` |  |
 | `.datom_artifacts_of_kind` | `manifest.R` |  |
-| `.datom_canonical_hash` | `utils-sha.R` | .datom_class_label [foundation], .datom_col_digest, .datom_column_bullet [foundation], .datom_hash_recourse [foundation] |
+| `.datom_canonical_hash` | `utils-sha.R` | .datom_class_label [foundation], .datom_col_digest, .datom_column_bullet [foundation], .datom_table_recourse [foundation], .datom_text_lost [foundation] |
 | `.datom_carry_unknown_fields` | `forward-compat.R` |  |
 | `.datom_check_document_vocabulary` | `forward-compat.R` | .datom_upgrade_bullets [foundation] |
 | `.datom_check_namespace_free` | `utils-sha.R` | .datom_backend_label [storage], .datom_pass_credentials [storage], .datom_storage_exists [storage], .datom_storage_read_json [storage] |
@@ -554,8 +554,8 @@ Small rules everything else relies on: checking names and inputs, building stora
 | `.datom_show_version_notes` | `version-notes.R` | .datom_is_text_scalar [foundation] |
 | `.datom_storage_artifact_names` | `manifest-rebuild.R` | .datom_build_storage_key [foundation], .datom_storage_list_objects [storage] |
 | `.datom_stored_commit_shas` | `version-commit.R` | .datom_artifact_meta_key [foundation], .datom_is_text_scalar [foundation], .datom_pass_credentials [storage], .datom_storage_exists [storage], .datom_storage_read_json [storage] |
-| `.datom_validate_parents` | `utils-sha.R` | .datom_validate_source_lineage |
-| `.datom_validate_source_lineage` | `utils-sha.R` |  |
+| `.datom_validate_parents` | `utils-sha.R` | .datom_text_lost [foundation], .datom_text_way_out [foundation], .datom_validate_source_lineage |
+| `.datom_validate_source_lineage` | `utils-sha.R` | .datom_readable [foundation], .datom_text_lost [foundation], .datom_text_way_out [foundation] |
 | `.datom_version_note_lines` | `version-notes.R` | .datom_clean_note_text, .datom_is_text_scalar [foundation] |
 | `.datom_warn_commit_shas_lost` | `version-commit.R` |  |
 | `.datom_warn_manifest_rebuilt` | `manifest-rebuild.R` | .datom_upgrade_bullets [foundation] |
@@ -692,7 +692,7 @@ Small rules everything else relies on: checking names and inputs, building stora
 
 </details>
 
-<details><summary>0 foundation: 42 functions</summary>
+<details><summary>0 foundation: 46 functions</summary>
 
 | Function | File | Calls (another block's in brackets) |
 |---|---|---|
@@ -703,6 +703,7 @@ Small rules everything else relies on: checking names and inputs, building stora
 | `.datom_build_storage_key` | `utils-path.R` |  |
 | `.datom_canonical_set_hash` | `hashable-set.R` | .datom_sv1_h, .datom_sv1_hex, .datom_sv1_set |
 | `.datom_check_branch_name` | `utils-validate.R` | .datom_is_branch_name |
+| `.datom_check_message_text` | `utf8-text.R` | .datom_text_lost, .datom_text_way_out |
 | `.datom_check_project_schema` | `utils-validate.R` | .datom_check_schema_version |
 | `.datom_check_repo_address` | `utils-validate.R` | .datom_git_address_kind |
 | `.datom_check_schema_version` | `utils-validate.R` | .datom_upgrade_bullets |
@@ -712,7 +713,7 @@ Small rules everything else relies on: checking names and inputs, building stora
 | `.datom_column_kind` | `hashable.R` |  |
 | `.datom_drop_empty_tags` | `utils-validate.R` |  |
 | `.datom_git_address_kind` | `utils-validate.R` |  |
-| `.datom_hash_recourse` | `hashable.R` | .datom_column_kind |
+| `.datom_hash_recourse` | `hashable.R` | .datom_column_kind, .datom_text_lost, .datom_text_way_out |
 | `.datom_is_branch_name` | `utils-validate.R` |  |
 | `.datom_is_text_scalar` | `utils-validate.R` |  |
 | `.datom_lineage_union` | `lineage.R` | datom_lineage_union |
@@ -728,12 +729,15 @@ Small rules everything else relies on: checking names and inputs, building stora
 | `.datom_sv1_set` | `hashable-set.R` | .datom_sv1_h, .datom_sv1_hex, .datom_sv1_map, .datom_sv1_member |
 | `.datom_sv1_str` | `hashable-set.R` | .datom_sv1_as_strings, .datom_sv1_h |
 | `.datom_sv1_strset` | `hashable-set.R` | .datom_sv1_as_strings, .datom_sv1_h, .datom_sv1_str |
+| `.datom_table_recourse` | `hashable.R` | .datom_hash_recourse, .datom_text_lost, .datom_text_way_out |
+| `.datom_text_lost` | `utf8-text.R` |  |
+| `.datom_text_way_out` | `utf8-text.R` |  |
 | `.datom_upgrade_bullets` | `utils-validate.R` |  |
 | `.datom_validate_name` | `utils-validate.R` |  |
 | `.datom_validate_rel_key` | `utils-validate.R` |  |
 | `.datom_validate_sha` | `utils-validate.R` |  |
-| `.datom_validate_tag_map` | `utils-validate.R` | .datom_sv1_as_strings |
-| `datom_check_hashable` | `hashable.R` | .datom_class_label, .datom_column_bullet, .datom_hash_recourse |
+| `.datom_validate_tag_map` | `utils-validate.R` | .datom_readable, .datom_sv1_as_strings, .datom_text_lost, .datom_text_way_out |
+| `datom_check_hashable` | `hashable.R` | .datom_class_label, .datom_column_bullet, .datom_table_recourse |
 | `datom_example_cutoffs` | `example-data.R` |  |
 | `datom_example_data` | `example-data.R` |  |
 | `datom_example_file` | `example-data.R` | datom_example_data |

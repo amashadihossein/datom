@@ -305,6 +305,7 @@
     {
       blob <- git2r::revparse_single(repo, paste0(sha, ":", rel))
       text <- paste(git2r::content(blob), collapse = "\n")
+      Encoding(text) <- "UTF-8"
       # `fromJSON()`'s defaults, matching every other site that hashes a
       # metadata document read off disk -- the canonical form is type-agnostic,
       # but reading it two ways in two places invites the drift anyway.

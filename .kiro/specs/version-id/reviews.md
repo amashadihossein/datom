@@ -86,3 +86,7 @@ the published record of the arrow versions behind point 4.
 | 3 | `[skip ci]` in the head commit message of tasks 3, 4 and 6 | Accepted, `tasks.md` | No |
 | 4 | `arrow (>= 17.0.0)` | Accepted, task 1 | No |
 | -- | `integer64` stays refused, with `library(bit64)` named first | No change | No |
+
+## Review of `0c958f4` (task 1)
+
+**Reported by the owner** (2026-12-24): reviewed and approved, nothing to fix.

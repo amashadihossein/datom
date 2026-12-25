@@ -48,6 +48,7 @@ commit with `git log --oneline -1 -- R/ man/ tests/ vignettes/`.
 - Validate SHA-like inputs before splicing into a storage key; also relevant to `dev/notes/storage.md`
 - A compatibility check must sit OUTSIDE any handler that softens read errors; also relevant to `dev/notes/documents.md`
 - {.datom_supported_schema} is cli markup, not a value
+- In a session without a UTF-8 locale, R rewrites good text on the way out, and reads unmarked bytes as something else
 - Non-ASCII characters in R source and vignettes; also relevant to `dev/notes/docs.md`
 - The ASCII-only rule for R/ is currently aspirational, not enforced -- 22 pre-existing non-ASCII characters live in 7 files
 - In roxygen, a paragraph after the last @param belongs to that @param
@@ -86,6 +87,7 @@ commit with `git log --oneline -1 -- R/ man/ tests/ vignettes/`.
 
 ### `dev/notes/identity.md`
 
+- writeBin() on text converts to the session's encoding
 - datom-cv1 identity (issue #72, landed pre-0.1.0)
 - datom-sv1 set identity (issue #89, spec .kiro/specs/datom-sets/)
 

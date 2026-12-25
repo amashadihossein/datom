@@ -3,6 +3,15 @@
 Version identity: how table versions (cv1) and set versions (sv1) are hashed. Read before touching the hashing code.
 Loaded when `hashable.R`, `hashable-set.R` or `utils-sha.R` is open (`.kiro/steering/notes-identity.md`). Every note, and where it lives: `dev/engineering-notes.md`.
 
+### `writeBin()` on text converts to the session's encoding
+
+`writeBin(x, raw())` on a character vector converts each string to the session's encoding before
+writing it, unless `useBytes = TRUE`. In a session without a UTF-8 locale an accented value became
+`caf<U+00E9>` on its way into `data_sha`, although it was marked UTF-8 and the stored Parquet held
+it correctly. `charToRaw(enc2utf8(x))` does not convert, so column names, factor labels read
+through it and `datom-sv1` were right. Anything hashed or stored takes the bytes as they are.
+Found by writing the same table in a UTF-8 and a `C` session and comparing the ids (#169).
+
 ### datom-cv1 identity (issue #72, landed pre-0.1.0)
 
 Harvested from the spec's work-handoff at completion. The *design* lives in

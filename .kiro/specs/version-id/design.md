@@ -62,6 +62,7 @@ checks it), `hashable-metadata.R` into `notes-identity.md`, and `dev/map.md` is 
 | `.datom_validate_parents()`, `.datom_validate_source_lineage()` | Refuse lost text, and `NA` (R14.2), naming the entry and field. Lineage entries: every field (R14.3). Only writes call them. |
 | `.datom_git_signature()` | A name or email that is not `validUTF8()` counts as empty, at both places it is read (git's own answer and the config levels); a valid one is marked UTF-8. Git's encoding is UTF-8 whatever the session's. The stand-in, the note and `cleanup` work as today (R12.10). |
 | `.datom_local_write_json()` | `writeLines(..., useBytes = TRUE)`. |
+| `.datom_encode_character()` (and `dev/datom_cv1_reference.R`) | `writeBin(..., useBytes = TRUE)`: without it a value's bytes are converted to the session's encoding before hashing. No `data_sha` computed in a UTF-8 session changes, and the goldens do not move. |
 | `.datom_s3_read_json()` | Marks the response text UTF-8. |
 | `.datom_metadata_at_commit()` | Marks the blob text UTF-8 (and parses with `simplifyVector = FALSE`, piece 4). |
 
@@ -194,6 +195,7 @@ that no later check notices. A purity audit after task 6 is the second flag.
 | Case | What the user sees | Guarded / documented |
 |---|---|---|
 | Text a `C` session already stored damaged | The literal text stays; it is valid UTF-8, so nothing refuses it | Not guarded. NEWS |
+| A table with accented values written from a `C` session before this change | Its next write records a new version: `data_sha` is now that of the UTF-8 bytes, so the file is stored again under it | Not guarded. NEWS |
 | An existing table whose text is not UTF-8, or with a column named `NA` | Reads as today; its next write is refused | Guarded (tasks 2, 3); NEWS |
 | A project written by an earlier `dev` build | One new version per artifact at its next write; a set's next `datom_sync()` then moves its pins to those versions | Guarded (task 6); NEWS |
 | An earlier `dev` build writes into a project written by this one | Refused by its vocabulary check, shown as that build shows it | Documented (R7.2) |

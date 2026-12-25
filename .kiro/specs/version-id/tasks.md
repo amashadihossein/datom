@@ -22,12 +22,13 @@ message of tasks 3, 4 and 6 carries `[skip ci]`, so CI runs at tasks 2, 5 and 7.
 **Test baseline**: 9956 expectations, 0 failed, 0 skipped (`dev` at `4932cd9`, re-measured at the
 start of task 1).
 
-**Test count**: 10023 expectations, 0 failed, 0 skipped, after task 1.
+**Test count**: 10134 expectations, 0 failed, 0 skipped, after task 2.
 
 **Status**: requirements and design approved by the owner on 2026-12-24; task list approved the
-same day with the changes of its review (`reviews.md`). Task 1 done 2026-12-24.
+same day with the changes of its review (`reviews.md`). Tasks 1 and 2 done 2026-12-24; task 1
+reviewed, nothing to fix.
 
-**Next task**: 2. **Open with the owner**: nothing.
+**Next task**: 3. **Open with the owner**: nothing.
 
 ## The yardstick for every review
 
@@ -81,7 +82,7 @@ validator accepts `NA`), 5 (the field lists in `test-read-write.R`, `test-write-
   - Acceptance: AC14 (the two classes that exist today), AC15 (all but metadata names), AC8 (the
     stamp).
 
-- [ ] **2. Text, and the git identity** (R12; design piece 1)
+- [x] **2. Text, and the git identity** (R12; design piece 1)
   - `R/utf8-text.R`: `.datom_text_lost()`, the way-out wording, `.datom_check_message_text()`.
   - `R/hashable.R`, `R/utils-sha.R`: `.datom_table_recourse()`, the text advice, the class on the
     refusal; lost text refused in parent and lineage fields.
@@ -89,6 +90,9 @@ validator accepts `NA`), 5 (the field lists in `test-read-write.R`, `test-write-
   - `R/read_write.R`, `R/set.R`: `message` checked.
   - `R/utils-git.R`: `.datom_git_signature()` (R12.10).
   - `R/utils-local.R`, `R/utils-s3.R`, `R/version-commit.R`: the writing and reading lines.
+  - Found while building, in scope by R12.1 and R12.2: a hand-built member record's `id` fields are
+    checked too (`R/member.R`), and the data hash took an accented value's bytes in the session's
+    encoding (`.datom_encode_character()` and `dev/datom_cv1_reference.R`, `useBytes = TRUE`).
   - Metadata values and names are refused in task 4, where their check is written.
   - Tests: one per place except metadata, with the class and nothing changed; stored bytes compared;
     under a `C` locale, table text, column names, metadata, tags and `message` stored as given, with

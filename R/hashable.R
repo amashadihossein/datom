@@ -93,7 +93,17 @@
 #' @return `NULL` when `x` is hashable, otherwise a canonical recourse string.
 #' @keywords internal
 .datom_hash_recourse <- function(x) {
-  if (!is.null(.datom_column_kind(x))) return(NULL)
+  if (!is.null(.datom_column_kind(x))) {
+    lost <- .datom_text_lost(x)
+    if (!any(lost)) return(NULL)
+    where <- if (is.factor(x)) {
+      "A label of this factor"
+    } else {
+      paste("Row", which(lost)[[1L]])
+    }
+    return(paste(where, "holds text R cannot turn into UTF-8.",
+                 .datom_text_way_out()))
+  }
 
   # POSIXlt is a list under the hood -- match it before the generic list rows.
   if (inherits(x, "POSIXlt")) {
@@ -197,6 +207,27 @@
 }
 
 
+#' Why Each Column of a Table Cannot Be Hashed
+#'
+#' The column's name is checked first, then its values
+#' ([.datom_hash_recourse()]). Shared by [datom_check_hashable()] and
+#' `.datom_canonical_hash()`, so the two give the same answer.
+#'
+#' @param data A data frame.
+#' @return One entry per column: advice, or `NULL` when the column is fine.
+#' @keywords internal
+.datom_table_recourse <- function(data) {
+  name_lost <- .datom_text_lost(names(data))
+  lapply(seq_along(data), function(i) {
+    if (name_lost[[i]]) {
+      return(paste("Its name holds text R cannot turn into UTF-8.",
+                   .datom_text_way_out()))
+    }
+    .datom_hash_recourse(data[[i]])
+  })
+}
+
+
 #' The Refusal Line for One Unhashable Column
 #'
 #' Shared by [datom_check_hashable()] and `.datom_canonical_hash()`. The name
@@ -284,7 +315,7 @@ datom_check_hashable <- function(data) {
     class = vapply(data, .datom_class_label, character(1L), USE.NAMES = FALSE),
     stringsAsFactors = FALSE
   )
-  recourse <- lapply(data, .datom_hash_recourse)
+  recourse <- .datom_table_recourse(data)
   report$recourse <- vapply(
     recourse,
     function(r) if (is.null(r)) NA_character_ else r,

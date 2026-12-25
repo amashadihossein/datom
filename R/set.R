@@ -438,14 +438,15 @@
 #' what you can, refuse the rest -- in that order, and never the reverse.
 #'
 #' A missing value is left alone for the same reason: `NA` has no text meaning, so
-#' it is a refusal rather than a tidy case.
+#' it is a refusal rather than a tidy case. So is text R cannot turn into UTF-8,
+#' which `sort()` cannot order either.
 #'
 #' @param v A tag value.
 #' @return A sorted, deduplicated character vector, or `v` unchanged.
 #' @keywords internal
 .datom_tidy_tag_value <- function(v) {
   if (is.character(v)) {
-    if (anyNA(v)) return(v)
+    if (anyNA(v) || any(.datom_text_lost(v))) return(v)
     return(sort(unique(v), method = "radix"))
   }
 
@@ -457,7 +458,7 @@
       function(e) is.character(e) && length(e) == 1L && !is.na(e),
       logical(1L)
     )
-    if (all(strings)) {
+    if (all(strings) && !any(.datom_text_lost(unlist(v, use.names = FALSE)))) {
       return(sort(unique(unlist(v, use.names = FALSE)), method = "radix"))
     }
   }
@@ -481,7 +482,7 @@
 .datom_tidy_tag_map <- function(tags) {
   tags <- .datom_drop_empty_tags(tags)
   if (is.null(tags) || !is.list(tags) || length(tags) == 0L) return(tags)
-  if (is.null(names(tags))) return(tags)
+  if (is.null(names(tags)) || any(.datom_text_lost(names(tags)))) return(tags)
 
   tags <- tags[order(names(tags), method = "radix")]
   tags[] <- lapply(tags, .datom_tidy_tag_value)
@@ -1194,6 +1195,7 @@ datom_write_set <- function(conn, members, tags = NULL, name = NULL,
   # writer floor, the format check and the vocabulary check for every set write.
   # Above all hashing and every local write, so a refusal leaves nothing behind.
   .datom_check_write_entry(conn, name)
+  .datom_check_message_text(message)
 
   # The caller's own paths, checked here rather than at the commit call, so every
   # refusal lands above the first hash and the first local write. After the gates

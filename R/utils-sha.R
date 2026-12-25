@@ -43,6 +43,21 @@
         )
       }
     }
+    # Every field is stored, the extra ones included.
+    lost <- .datom_text_lost(names(entry)) |
+      vapply(entry, function(v) any(.datom_text_lost(v)), logical(1),
+             USE.NAMES = FALSE)
+    if (any(lost)) {
+      field <- .datom_readable(names(entry)[lost][[1L]])
+      cli::cli_abort(
+        c(
+          "Entry {i} of {.arg source_lineage}: field {.field {field}} holds \\
+           text R cannot turn into UTF-8.",
+          "i" = .datom_text_way_out()
+        ),
+        class = "datom_text_not_utf8"
+      )
+    }
   }
 
   invisible(TRUE)
@@ -106,6 +121,16 @@
                  "{.field {field}} must be a non-empty string."),
           "i" = remedy
         ))
+      }
+      if (any(.datom_text_lost(val))) {
+        cli::cli_abort(
+          c(
+            "Entry {i} of {.arg parents}: field {.field {field}} holds text R \\
+             cannot turn into UTF-8.",
+            "i" = .datom_text_way_out()
+          ),
+          class = "datom_text_not_utf8"
+        )
       }
     }
     lineage <- entry$source_lineage
@@ -219,9 +244,10 @@
   vals <- enc2utf8(vals)
 
   # writeBin() on a character vector writes each element as a C string: its
-  # bytes followed by a terminating NUL. Since vals is UTF-8, these are the
-  # UTF-8 bytes.
-  c(mask, writeBin(vals, raw()))
+  # bytes followed by a terminating NUL. useBytes keeps them the UTF-8 bytes:
+  # without it, writeBin() converts to the session's encoding first, and a
+  # session without a UTF-8 locale hashes "caf<U+00E9>" for an accented value.
+  c(mask, writeBin(vals, raw(), useBytes = TRUE))
 }
 
 
@@ -318,7 +344,7 @@
 
   # All-offenders pre-scan: identify every unsupported column before encoding
   # anything, so a refusal names all offenders at once and leaves no state.
-  recourse <- lapply(data, .datom_hash_recourse)
+  recourse <- .datom_table_recourse(data)
   offenders <- which(!vapply(recourse, is.null, logical(1)))
   if (length(offenders) > 0L) {
     n <- length(offenders)
@@ -326,15 +352,21 @@
       .datom_column_bullet(nms[[i]], .datom_class_label(data[[i]]), recourse[[i]])
     }, character(1L))
     names(bullets) <- rep("x", n)
-    cli::cli_abort(c(
-      "Cannot compute {.field data_sha}: {n} column{?s} {?is/are} not hashable.",
-      bullets,
-      "i" = paste0(
-        "Run {.run datom_check_hashable(data)} or see ",
-        "{.code vignette('design-version-shas')} -- ",
-        "\"The datom table contract\"."
-      )
-    ))
+    text <- any(.datom_text_lost(nms)) ||
+      any(vapply(data[offenders], function(x) any(.datom_text_lost(x)),
+                 logical(1)))
+    cli::cli_abort(
+      c(
+        "Cannot compute {.field data_sha}: {n} column{?s} {?is/are} not hashable.",
+        bullets,
+        "i" = paste0(
+          "Run {.run datom_check_hashable(data)} or see ",
+          "{.code vignette('design-version-shas')} -- ",
+          "\"The datom table contract\"."
+        )
+      ),
+      class = if (text) "datom_text_not_utf8"
+    )
   }
 
   # Per-column digests: the input to data_sha, and deliberately nothing else.

@@ -689,6 +689,7 @@ datom_write <- function(conn,
   }
 
   .datom_validate_name(name)
+  .datom_check_message_text(message)
 
   # Parents must be resolved datom_parent() records. Derive the table's
   # source_lineage from their union and record lean parent edges. When no
