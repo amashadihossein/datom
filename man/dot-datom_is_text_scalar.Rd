@@ -13,10 +13,9 @@
 \code{TRUE} or \code{FALSE}.
 }
 \description{
-The field test used by the member validator. Deliberately \strong{stricter than
-\code{.datom_validate_parents()}'s equivalent}, which accepts \code{NA_character_}:
-that value is character, has length 1, and \code{nzchar(NA_character_)} is \code{TRUE},
-so the obvious three-part test lets it through. A missing value in a member's
+The field test used by the member validator. \code{NA} is asked about by itself:
+\code{NA_character_} is character, has length 1, and \code{nzchar(NA_character_)} is
+\code{TRUE}, so a three-part test lets it through. A missing value in a member's
 \code{id} would be spliced into a storage key or written into a citable payload,
 so it is refused here.
 }

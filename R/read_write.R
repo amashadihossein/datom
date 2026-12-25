@@ -158,6 +158,42 @@ datom_read <- function(conn,
 # --- Write infrastructure -----------------------------------------------------
 
 
+#' The Parents and Source Lineage a Table Write Records
+#'
+#' One version for one meaning: the order the parents were given in, and a
+#' parent listed twice, change nothing. The records are sorted by `source`,
+#' `table`, `version` and `data_sha` in C-locale byte order, the same in every
+#' session; the lineage is derived from them in that order; then each is reduced
+#' to those four fields and repeats are dropped. A repeat is equal in all four.
+#'
+#' Every value recorded is a plain string. A name or a class on one (a version
+#' taken from a named vector, `I()`) would be kept in memory and not come back
+#' from the file as it was.
+#'
+#' @param parents A non-empty list of parent records that passed
+#'   `.datom_validate_parents()`.
+#' @return A list of `parents` and `source_lineage`, as the metadata records
+#'   them.
+#' @keywords internal
+.datom_record_parents <- function(parents) {
+  sort_key <- function(field) {
+    vapply(parents, function(p) enc2utf8(as.character(p[[field]])), character(1L))
+  }
+  parents <- parents[order(sort_key("source"), sort_key("table"),
+                           sort_key("version"), sort_key("data_sha"),
+                           method = "radix")]
+  lineage <- datom_lineage_union(lapply(parents, function(p) p$source_lineage))
+
+  plain <- function(record) lapply(record, as.character)
+  list(
+    parents = unique(lapply(parents, function(p) {
+      plain(p[c("source", "table", "version", "data_sha")])
+    })),
+    source_lineage = lapply(lineage, plain)
+  )
+}
+
+
 #' Build Metadata Object
 #'
 #' Constructs the metadata list for a table write, including auto-computed
@@ -254,6 +290,9 @@ datom_read <- function(conn,
   if (!is.null(parents)) meta$parents <- parents
   if (!is.null(source_lineage)) meta$source_lineage <- source_lineage
   if (!is.null(size_bytes)) meta$size_bytes <- size_bytes
+
+  # An empty list, named or not, is no custom metadata.
+  if (is.list(custom) && length(custom) == 0L) custom <- NULL
 
   if (!is.null(custom)) {
     if (!is.list(custom) || is.null(names(custom))) {
@@ -691,19 +730,15 @@ datom_write <- function(conn,
   .datom_validate_name(name)
   .datom_check_message_text(message)
 
-  # Parents must be resolved datom_parent() records. Derive the table's
-  # source_lineage from their union and record lean parent edges. When no
-  # parents are given, use the internal .source_lineage (imported path).
+  # Parents must be resolved datom_parent() records; an empty list means none.
+  # They are checked as given, then recorded in one order with their lineage.
+  # When there are none, use the internal .source_lineage (imported path).
+  if (is.list(parents) && length(parents) == 0L) parents <- NULL
   if (!is.null(parents)) {
     .datom_validate_parents(parents)
-    parent_lineages <- lapply(parents, function(p) p$source_lineage)
-    source_lineage <- datom_lineage_union(parent_lineages)
-    parents <- lapply(parents, function(p) list(
-      source   = p$source,
-      table    = p$table,
-      version  = p$version,
-      data_sha = p$data_sha
-    ))
+    recorded <- .datom_record_parents(parents)
+    parents <- recorded$parents
+    source_lineage <- recorded$source_lineage
   } else {
     source_lineage <- .source_lineage
     .datom_validate_source_lineage(source_lineage)

@@ -7,4 +7,4 @@ Both run from the repo root.
   the background.
 - `python3 .kiro/specs/version-id/research/tools/probes.py` removes one check at a time, in a
   temporary copy of the tree, and counts the tests that fail. Edit `TESTS` and `PROBES` for the
-  task at hand and keep the control. It holds task 2's list.
+  task at hand and keep the control. It holds task 3's list.

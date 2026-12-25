@@ -803,10 +803,8 @@ test_that("an id carrying a fifth field is rejected", {
 })
 
 test_that("an id field that is NA is rejected", {
-  # THE POINT OF THIS TEST: mirroring .datom_validate_parents() verbatim would
-  # accept NA_character_, because it is character, has length 1, and
-  # nzchar(NA_character_) is TRUE. This validator has to be stricter than its
-  # model, and the test below pins that the model really is looser.
+  # NA_character_ is character, has length 1, and nzchar(NA_character_) is
+  # TRUE, so the check has to ask about NA by itself.
   for (field in c("project", "name", "kind", "version")) {
     bad <- .valid_member()
     bad$id[[field]] <- NA_character_
@@ -814,15 +812,12 @@ test_that("an id field that is NA is rejected", {
   }
 })
 
-test_that("the parents validator does accept NA, which is why we diverge", {
-  # Pins the looseness this validator deliberately does not inherit. Not a
-  # claim that .datom_validate_parents() is correct -- that is out of scope
-  # here -- only that a verbatim mirror would have shipped the hole.
-  loose <- list(
+test_that("the parents validator refuses NA too", {
+  missing_value <- list(
     list(source = "study001", table = "dm", version = "9f3aa1b2c3",
          data_sha = NA_character_)
   )
-  expect_true(.datom_validate_parents(loose))
+  expect_error(.datom_validate_parents(missing_value), "non-empty string")
 })
 
 test_that("an id field that is empty, non-character, or multi-element is rejected", {

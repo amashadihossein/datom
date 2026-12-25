@@ -1,11 +1,11 @@
 # Remove one check at a time, in a temporary copy of the tree, and count what fails.
 # From the repo root: python3 .kiro/specs/version-id/research/tools/probes.py [label ...]
-# Edit TESTS and the p() list for the task at hand; keep the control. This list is task 2's.
+# Edit TESTS and the p() list for the task at hand; keep the control. This list is task 3's.
 # A test that errors counts as failing: expect_error(class = ) meeting another class is an error.
 import pathlib, shutil, subprocess, sys, tempfile
 
 COPY = pathlib.Path(tempfile.gettempdir()) / "datom-probe"
-TESTS = ["tests/testthat/test-utf8-text.R"]
+TESTS = ["tests/testthat/test-one-version.R", "tests/testthat/test-member.R"]
 RUNNER = r'''
 Sys.setenv(NOT_CRAN = "true"); options(crayon.enabled = FALSE)
 suppressMessages(devtools::load_all(quiet = TRUE))
@@ -22,37 +22,34 @@ def p(label, path, old, new, count=1):
     P.append((label, path, old, new, count))
 
 
-p("control (comment only)", "R/utf8-text.R", "# Text datom is given or reads", "# Text datom reads or is given")
-p("test: bytes-marked", "R/utf8-text.R", 'lost <- mark == "bytes"\n', 'lost <- logical(length(x))\n')
-p("test: UTF-8 check", "R/utf8-text.R", "lost[own] <- !validUTF8(x[own])", "lost[own] <- FALSE")
-p("test: native check", "R/utf8-text.R", 'lost[native] <- !is.na(x[native]) & is.na(iconv(x[native], "", "UTF-8"))', "lost[native] <- FALSE")
-p("test: factor labels", "R/utf8-text.R", "  if (is.factor(x)) x <- levels(x)\n", "  if (is.factor(x)) x <- as.character(x)\n")
-p("way out: C branch", "R/utf8-text.R", "  if (isTRUE(l10n_info()[[\"UTF-8\"]])) {\n    paste0(\n      \"Give", "  if (TRUE) {\n    paste0(\n      \"Give")
-p("table: values", "R/hashable.R", "    lost <- .datom_text_lost(x)\n", "    lost <- FALSE\n")
-p("table: names", "R/hashable.R", "    if (name_lost[[i]]) {", "    if (FALSE) {")
-p("table: class on refusal", "R/utils-sha.R", 'class = if (text) "datom_text_not_utf8"', "class = NULL")
-p("check_hashable: names", "R/hashable.R", "  recourse <- .datom_table_recourse(data)\n  report$recourse", "  recourse <- lapply(data, .datom_hash_recourse)\n  report$recourse")
-p("write refusal: names", "R/utils-sha.R", "  recourse <- .datom_table_recourse(data)\n", "  recourse <- lapply(data, .datom_hash_recourse)\n")
-p("message: datom_write", "R/read_write.R", "  .datom_check_message_text(message)\n", "")
-p("message: datom_write_set", "R/set.R", "  .datom_check_message_text(message)\n", "")
-p("parents field", "R/utils-sha.R", "      if (any(.datom_text_lost(val))) {", "      if (FALSE) {")
-p("lineage values", "R/utils-sha.R", "      vapply(entry, function(v) any(.datom_text_lost(v)), logical(1),\n             USE.NAMES = FALSE)\n", "      logical(length(entry))\n")
-p("lineage names", "R/utils-sha.R", "    lost <- .datom_text_lost(names(entry)) |\n", "    lost <- logical(length(entry)) |\n")
-p("tidy: character value", "R/set.R", "if (anyNA(v) || any(.datom_text_lost(v))) return(v)", "if (anyNA(v)) return(v)")
-p("tidy: list value", "R/set.R", "if (all(strings) && !any(.datom_text_lost(unlist(v, use.names = FALSE)))) {", "if (all(strings)) {")
-p("tidy: keys", "R/set.R", "if (is.null(names(tags)) || any(.datom_text_lost(names(tags)))) return(tags)", "if (is.null(names(tags))) return(tags)")
-p("tags: keys", "R/utils-validate.R", "  if (any(lost_keys)) {", "  if (FALSE) {")
-p("tags: values", "R/utils-validate.R", "    if (any(.datom_text_lost(vals))) {", "    if (FALSE) {")
-p("member id", "R/member.R", "      if (any(.datom_text_lost(id[[field]]))) {", "      if (FALSE) {")
-p("identity: not tested", "R/utils-git.R", 'if (is.null(x) || !validUTF8(x)) return("")', 'if (is.null(x)) return("")')
-p("identity: not marked", "R/utils-git.R", '    Encoding(x) <- "UTF-8"\n    x\n', '    x\n')
-p("identity: readable half dropped", "R/utils-git.R", '    value <- readable(value)\n    if (nzchar(value)) value else pick(key)', '    pick(key)')
-p("local store bytes", "R/utils-local.R", "writeLines(json_text, dest, useBytes = TRUE)", "writeLines(json_text, dest)")
-p("S3 read mark", "R/utils-s3.R", '  Encoding(json_text) <- "UTF-8"\n', "")
-p("git read mark", "R/version-commit.R", '      Encoding(text) <- "UTF-8"\n', "")
-p("data hash bytes", "R/utils-sha.R", "c(mask, writeBin(vals, raw(), useBytes = TRUE))", "c(mask, writeBin(vals, raw()))")
-
-
+p("control (comment only)", "R/read_write.R", "# --- Write infrastructure", "# --- Writing infrastructure")
+RW, SHA = "R/read_write.R", "R/utils-sha.R"
+SORT = ('  parents <- parents[order(sort_key("source"), sort_key("table"),\n'
+        '                           sort_key("version"), sort_key("data_sha"),\n'
+        '                           method = "radix")]\n')
+LINEAGE = "  lineage <- datom_lineage_union(lapply(parents, function(p) p$source_lineage))\n"
+LEAN = 'plain(p[c("source", "table", "version", "data_sha")])'
+p("sort: none", RW, SORT, "")
+p("sort: without source", RW, 'order(sort_key("source"), sort_key("table"),', 'order(sort_key("table"),')
+p("sort: without table", RW, 'order(sort_key("source"), sort_key("table"),', 'order(sort_key("source"),')
+p("sort: without version", RW, 'sort_key("version"), sort_key("data_sha"),', 'sort_key("data_sha"),')
+p("sort: without data_sha", RW, 'sort_key("version"), sort_key("data_sha"),', 'sort_key("version"),')
+p("sort: locale order", RW, 'method = "radix")]\n  lineage', 'method = "shell")]\n  lineage')
+p("sort: bytes as marked", RW, "function(p) enc2utf8(as.character(p[[field]]))", "function(p) as.character(p[[field]])")
+p("sort: after the lineage", RW, SORT + LINEAGE, LINEAGE + SORT)
+p("repeats: kept", RW, "parents = unique(lapply(parents,", "parents = c(lapply(parents,")
+p("repeats: by three fields", RW, "parents = unique(lapply(parents,",
+  "parents = (function(x) x[!duplicated(lapply(x, function(r) r[1:3]))])(lapply(parents,")
+p("plain strings: parents", RW, LEAN, 'p[c("source", "table", "version", "data_sha")]')
+p("plain strings: lineage", RW, "source_lineage = lapply(lineage, plain)", "source_lineage = lineage")
+p("empty: parents", RW, "  if (is.list(parents) && length(parents) == 0L) parents <- NULL\n", "")
+p("empty: metadata", RW, "  if (is.list(custom) && length(custom) == 0L) custom <- NULL\n", "")
+p("NA: column name", "R/hashable.R", "    if (is.na(nms[[i]])) {", "    if (FALSE) {")
+p("NA: parent field", SHA, "is.na(val) || !nzchar(val)) {\n        cli::cli_abort(c(", "!nzchar(val)) {\n        cli::cli_abort(c(")
+p("NA: lineage field", SHA, "is.na(val) || !nzchar(val)) {\n        cli::cli_abort(\n", "!nzchar(val)) {\n        cli::cli_abort(\n")
+p("extra lineage field", SHA,
+  "      if (!is.character(val) || length(val) != 1L || is.na(val) || !nzchar(val)) {\n        cli::cli_abort(\n",
+  "      if (name %in% required_fields && (!is.character(val) || length(val) != 1L || is.na(val) || !nzchar(val))) {\n        cli::cli_abort(\n")
 def main():
     only = sys.argv[1:]
     if COPY.exists():

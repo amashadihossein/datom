@@ -467,10 +467,9 @@ NULL
 
 #' Is a Value a Single Non-Empty, Non-Missing String?
 #'
-#' The field test used by the member validator. Deliberately **stricter than
-#' `.datom_validate_parents()`'s equivalent**, which accepts `NA_character_`:
-#' that value is character, has length 1, and `nzchar(NA_character_)` is `TRUE`,
-#' so the obvious three-part test lets it through. A missing value in a member's
+#' The field test used by the member validator. `NA` is asked about by itself:
+#' `NA_character_` is character, has length 1, and `nzchar(NA_character_)` is
+#' `TRUE`, so a three-part test lets it through. A missing value in a member's
 #' `id` would be spliced into a storage key or written into a citable payload,
 #' so it is refused here.
 #'

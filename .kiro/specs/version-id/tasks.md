@@ -23,17 +23,20 @@ message of tasks 3, 4 and 6 carries `[skip ci]`, so CI runs at tasks 2, 5 and 7.
 **Test baseline**: 9956 expectations, 0 failed, 0 skipped (`dev` at `4932cd9`, re-measured at the
 start of task 1).
 
-**Test count**: 10134 expectations, 0 failed, 0 skipped, after task 2.
+**Test count**: 10224 expectations, 0 failed, 0 skipped, after task 3 (10134 after task 2; the 90
+new ones are `test-one-version.R`).
 
 **Status**: requirements and design approved by the owner on 2026-12-24; task list approved the
-same day with the changes of its review (`reviews.md`). Tasks 1 and 2 done 2026-12-24; task 1
-reviewed, nothing to fix.
+same day with the changes of its review (`reviews.md`). Tasks 1 and 2 done 2026-12-24, both
+reviewed and approved. Task 3 done, **not reviewed yet**.
 
-**Task 2** is `c35f8a1` and `c1a64ed` (the second fixes what CI's Windows job found); CI passed on
-`c1a64ed`, all jobs. **It has not been reviewed yet.**
+**Next task**: 4, after the owner's go-ahead. **Open with the owner** (found building task 3):
 
-**Next task**: 3, after the owner's go-ahead. Push it when done and stop. **Open with the owner**:
-nothing.
+- `datom-sv1` sorts set tag keys and values by the bytes as marked, so a set whose tags mix
+  Latin-1-marked and UTF-8 text gets one `data_sha` when written and another when read back and
+  written again. In released 0.2.0 too (`dev/notes/identity.md`).
+- A lineage entry with an unnamed or repeated extra field name is still accepted (hand-built
+  records only). The task 5 encoder refuses such keys, with a message written for developers.
 
 **Tools**: the full-suite runner and the guard-probe harness are in `research/tools/`. Review
 handoffs marked private are not copied into this repo.
@@ -112,7 +115,7 @@ validator accepts `NA`), 5 (the field lists in `test-read-write.R`, `test-write-
     runs the Windows job.
   - Acceptance: AC12 (all places but metadata), AC13, AC16.
 
-- [ ] **3. One version for one meaning, and missing names and parent fields** (R13, R14; design
+- [x] **3. One version for one meaning, and missing names and parent fields** (R13, R14; design
   pieces 1, 6)
   - `R/read_write.R`: in `datom_write()`, empty `parents` is none, then validate, sort, derive the
     lineage, drop identical records; `.datom_build_metadata()` treats an empty `metadata` list as
@@ -127,6 +130,10 @@ validator accepts `NA`), 5 (the field lists in `test-read-write.R`, `test-write-
     field refused and a text one kept; the `test-member.R` test turned round.
   - Probes: the sort, the dedupe, each empty rule, each `NA` check, the extra-field rule, each alone.
   - Acceptance: AC17, AC18.
+  - Found while building, in scope by R4.4 and R13: recorded parent and lineage values are plain
+    strings (`as.character()`), since a named or classed one would differ between memory and file;
+    the sort keys are converted to UTF-8 first, since a radix sort compares a Latin-1 string by its
+    Latin-1 bytes. An extra lineage field is one string: a vector of strings is refused.
 
 - [ ] **4. Custom metadata to plain values, and exact numbers** (R3, R4.1-R4.3; design pieces 2, 3)
   - `R/custom-metadata.R` (new), replacing `.datom_check_custom_storable()` and
@@ -143,7 +150,9 @@ validator accepts `NA`), 5 (the field lists in `test-read-write.R`, `test-write-
   - Acceptance: AC3, AC4, AC12 (metadata), AC15 (metadata names).
 
 - [ ] **5. `datom-mv1`** (R1, R2, R5, R7.1-R7.3, R8; design pieces 4, 5)
-  - `R/hashable-metadata.R` (new), listed in `.kiro/steering/notes-identity.md`.
+  - `R/hashable-metadata.R` (new), listed in `.kiro/steering/notes-identity.md`. Keys are converted
+    to UTF-8 before they are sorted, as the reference does (extra lineage field names are not
+    converted earlier).
   - `R/utils-sha.R`: the dispatch, `.datom_version_algo`, `version_algo` excluded from identity.
   - `R/read_write.R`, `R/write-steps.R`: both builders write it.
   - `R/forward-compat.R`, `R/write-steps.R`: the check at the door. `R/heal.R`: the fallback.
@@ -168,7 +177,7 @@ validator accepts `NA`), 5 (the field lists in `test-read-write.R`, `test-write-
   - Acceptance: AC5, AC6, AC7, AC13 (ids across locales), AC19.
 
 - [ ] **7. Docs, end to end, and completion** (R11)
-  - `?datom_write`, `?datom_sync`, `?datom_check_hashable`; the vignettes R11 names; `NEWS.md`;
+  - `?datom_write`, `?datom_sync`, `?datom_check_hashable`, `?datom_get_parents` (sorted order); the vignettes R11 names; `NEWS.md`;
     `dev/datom_specification.md`; the notes in `dev/notes/` and their index; "no pathway impact".
   - The `dev/e2e-*.R` scripts (the S3 ones with the owner's credentials); `devtools::check()`.
   - Spec completion: `dev/history.md`, `dev/README.md`, the PR marked ready.

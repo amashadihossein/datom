@@ -88,6 +88,7 @@ commit with `git log --oneline -1 -- R/ man/ tests/ vignettes/`.
 ### `dev/notes/identity.md`
 
 - writeBin() on text converts to the session's encoding
+- A radix sort compares a Latin-1 string by its Latin-1 bytes
 - datom-cv1 identity (issue #72, landed pre-0.1.0)
 - datom-sv1 set identity (issue #89, spec .kiro/specs/datom-sets/)
 

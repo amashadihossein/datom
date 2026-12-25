@@ -13,8 +13,8 @@
 One entry per column: advice, or \code{NULL} when the column is fine.
 }
 \description{
-The column's name is checked first, then its values
-(\code{\link[=.datom_hash_recourse]{.datom_hash_recourse()}}). Shared by \code{\link[=datom_check_hashable]{datom_check_hashable()}} and
+The column's name is checked first -- missing, then unreadable -- then its
+values (\code{\link[=.datom_hash_recourse]{.datom_hash_recourse()}}). Shared by \code{\link[=datom_check_hashable]{datom_check_hashable()}} and
 \code{.datom_canonical_hash()}, so the two give the same answer.
 }
 \keyword{internal}

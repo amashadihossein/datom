@@ -90,3 +90,7 @@ the published record of the arrow versions behind point 4.
 ## Review of `0c958f4` (task 1)
 
 **Reported by the owner** (2026-12-24): reviewed and approved, nothing to fix.
+
+## Review of `c35f8a1` and `c1a64ed` (task 2)
+
+**Reported by the owner** (2026-12-24): reviewed and approved.

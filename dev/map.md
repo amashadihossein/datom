@@ -7,7 +7,7 @@ datom's code is a stack of blocks. A function may call its own block and the blo
 never one above: `tests/testthat/test-layering.R` fails otherwise. So each block can be read
 knowing only what the blocks below it do.
 
-477 functions in 45 files; 1067 calls between datom functions, 536 of them between blocks;
+478 functions in 45 files; 1068 calls between datom functions, 536 of them between blocks;
 0 block pairs call the wrong way.
 
 ## The blocks
@@ -100,7 +100,7 @@ Sets: a named, versioned list of members (tables or files), built, edited, writt
 
 Reading and writing one table.
 
-- **Files** (11 functions): `R/read_write.R`
+- **Files** (12 functions): `R/read_write.R`
 - **Exported**: `datom_read()`, `datom_write()`
 - **Uses**: foundation, storage, documents, write protocol
 - **Used by**: sets, sync
@@ -353,7 +353,7 @@ Small rules everything else relies on: checking names and inputs, building stora
 
 </details>
 
-<details><summary>7 tables: 11 functions</summary>
+<details><summary>7 tables: 12 functions</summary>
 
 | Function | File | Calls (another block's in brackets) |
 |---|---|---|
@@ -362,12 +362,13 @@ Small rules everything else relies on: checking names and inputs, building stora
 | `.datom_has_changes` | `read_write.R` | .datom_artifact_meta_key [foundation], .datom_compute_metadata_sha [documents], .datom_storage_exists [storage], .datom_storage_read_json [storage] |
 | `.datom_lookup_history_parquet_sha` | `read_write.R` | .datom_lookup_history_object_sha [write protocol] |
 | `.datom_read_parquet` | `read_write.R` | .datom_artifact_payload_key [foundation], .datom_storage_download [storage], .datom_validate_name [foundation], .datom_validate_sha [foundation] |
+| `.datom_record_parents` | `read_write.R` | datom_lineage_union [foundation] |
 | `.datom_resolve_parquet_sha` | `read_write.R` | .datom_artifact_payload_key [foundation], .datom_lookup_history_parquet_sha, .datom_store_data_file [write protocol] |
 | `.datom_sync_metadata` | `read_write.R` | .datom_compute_metadata_sha [documents], .datom_has_changes, .datom_heal [write protocol], .datom_heal_publish [write protocol], .datom_publish_artifacts [write protocol], .datom_pull_before_write [write protocol], .datom_read_clone_json [write protocol], .datom_validate_name [foundation] |
 | `.datom_unstorable_paths` | `read_write.R` |  |
 | `.datom_write_metadata` | `read_write.R` | .datom_push_metadata_s3 [write protocol], .datom_write_metadata_local [write protocol] |
 | `datom_read` | `read_write.R` | .datom_check_artifact_kind [write protocol], .datom_read_metadata [write protocol], .datom_read_parquet, .datom_resolve_version [write protocol], .datom_show_version_notes [documents], .datom_validate_name [foundation], .datom_version_note_lines [documents] |
-| `datom_write` | `read_write.R` | .datom_build_metadata, .datom_canonical_hash [documents], .datom_carry_unknown_fields [documents], .datom_check_artifact_kind [write protocol], .datom_check_message_text [foundation], .datom_check_write_entry [write protocol], .datom_commit_and_publish [write protocol], .datom_compute_metadata_sha [documents], .datom_has_changes, .datom_heal [write protocol], .datom_heal_publish [write protocol], .datom_metadata_known_fields [documents], .datom_prior_metadata [documents], .datom_pull_before_write [write protocol], .datom_resolve_parquet_sha, .datom_sync_data_metadata [write protocol], .datom_sync_metadata, .datom_update_manifest_entry [write protocol], .datom_validate_name [foundation], .datom_validate_parents [documents], .datom_validate_source_lineage [documents], .datom_write_floor_local [documents], .datom_write_metadata_local [write protocol], datom_lineage_union [foundation] |
+| `datom_write` | `read_write.R` | .datom_build_metadata, .datom_canonical_hash [documents], .datom_carry_unknown_fields [documents], .datom_check_artifact_kind [write protocol], .datom_check_message_text [foundation], .datom_check_write_entry [write protocol], .datom_commit_and_publish [write protocol], .datom_compute_metadata_sha [documents], .datom_has_changes, .datom_heal [write protocol], .datom_heal_publish [write protocol], .datom_metadata_known_fields [documents], .datom_prior_metadata [documents], .datom_pull_before_write [write protocol], .datom_record_parents, .datom_resolve_parquet_sha, .datom_sync_data_metadata [write protocol], .datom_sync_metadata, .datom_update_manifest_entry [write protocol], .datom_validate_name [foundation], .datom_validate_parents [documents], .datom_validate_source_lineage [documents], .datom_write_floor_local [documents], .datom_write_metadata_local [write protocol] |
 
 </details>
 

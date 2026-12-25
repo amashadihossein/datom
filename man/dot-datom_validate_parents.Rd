@@ -15,7 +15,7 @@ Invisibly TRUE if valid.
 \description{
 Checks that \code{parents} is either NULL or a list of entries each
 containing non-empty string fields \code{source}, \code{table}, \code{version}, and
-\code{data_sha}. WHERE an entry carries a non-NULL, non-empty
+\code{data_sha}, none of them \code{NA}. WHERE an entry carries a non-NULL, non-empty
 \code{source_lineage} field, it is validated via
 \code{.datom_validate_source_lineage()}. Aborts with a cli error pointing to
 the first invalid entry.

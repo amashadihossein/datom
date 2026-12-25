@@ -12,6 +12,18 @@ it correctly. `charToRaw(enc2utf8(x))` does not convert, so column names, factor
 through it and `datom-sv1` were right. Anything hashed or stored takes the bytes as they are.
 Found by writing the same table in a UTF-8 and a `C` session and comparing the ids (#169).
 
+### A radix sort compares a Latin-1 string by its Latin-1 bytes
+
+`order(method = "radix")` and `sort(method = "radix")` do not convert to UTF-8 first. A string
+marked Latin-1 (e-acute, one byte `e9`) sorts after a UTF-8 e-circumflex (`c3 aa`); written in
+UTF-8 it sorts before it. Call `enc2utf8()` on the keys before ordering anything that is hashed or
+stored in that order, as `.datom_record_parents()` does. Text all in one encoding orders the same
+either way, so a test needs both marks in one collection.
+
+`datom-sv1` sorts tag keys and values without converting (`.datom_sv1_strset()`,
+`.datom_sv1_map()`, and `dev/datom_sv1_reference.R`), so a set whose tags mix the two marks gets
+another `data_sha` than the same set read back.
+
 ### datom-cv1 identity (issue #72, landed pre-0.1.0)
 
 Harvested from the spec's work-handoff at completion. The *design* lives in
@@ -196,9 +208,7 @@ implementation traps.
 - **Sorting is `method = "radix"` everywhere**, i.e. C-locale byte order, for the same
   locale-independence reason `.datom_compute_metadata_sha()` uses it. No Unicode normalization is
   applied anywhere in the identity path: NFC and NFD are different tags, deliberately, because
-  normalization tables are versioned Unicode data. Note the sort runs *before* `enc2utf8()` (which
-  happens inside `str()`), which looks like an encoding hazard and is not: checked on a
-  latin1-marked string against its UTF-8 twin, radix sort produces the same order and the digests
-  agree, because R translates for the comparison. In practice the hash domain is a parsed JSON
-  payload, so it is UTF-8 anyway.
+  normalization tables are versioned Unicode data. The bytes sorted are the ones the string is
+  marked with (see "A radix sort compares a Latin-1 string by its Latin-1 bytes" above), and sv1
+  sorts before `enc2utf8()`.
 

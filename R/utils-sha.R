@@ -4,9 +4,10 @@
 #' Validate source_lineage Field Structure
 #'
 #' Checks that `source_lineage` is either NULL or a list of entries each
-#' containing non-empty string fields `project`, `table`, and `version_sha`.
-#' Extra fields are allowed (pass-through). Aborts with a cli error pointing
-#' to the first invalid entry.
+#' containing the fields `project`, `table`, and `version_sha`. Extra fields are
+#' allowed. Every field of an entry, an extra one included, is one non-empty
+#' string and not `NA`. Aborts with a cli error pointing to the first invalid
+#' entry.
 #'
 #' @param x Value to validate.
 #' @return Invisibly TRUE if valid.
@@ -35,28 +36,28 @@
         "Entry {i} of {.arg source_lineage} is missing required field{?s}: {.val {missing}}."
       )
     }
-    for (field in required_fields) {
-      val <- entry[[field]]
-      if (!is.character(val) || length(val) != 1L || !nzchar(val)) {
+    # Every field is stored and is part of the version id, the extra ones
+    # included, so each is held to the same rule. By position, since an extra
+    # field need not have a name.
+    for (k in seq_along(entry)) {
+      name <- names(entry)[[k]]
+      field <- .datom_readable(name)
+      val <- entry[[k]]
+      if (!is.character(val) || length(val) != 1L || is.na(val) || !nzchar(val)) {
         cli::cli_abort(
           "Entry {i} of {.arg source_lineage}: field {.field {field}} must be a non-empty string."
         )
       }
-    }
-    # Every field is stored, the extra ones included.
-    lost <- .datom_text_lost(names(entry)) |
-      vapply(entry, function(v) any(.datom_text_lost(v)), logical(1),
-             USE.NAMES = FALSE)
-    if (any(lost)) {
-      field <- .datom_readable(names(entry)[lost][[1L]])
-      cli::cli_abort(
-        c(
-          "Entry {i} of {.arg source_lineage}: field {.field {field}} holds \\
-           text R cannot turn into UTF-8.",
-          "i" = .datom_text_way_out()
-        ),
-        class = "datom_text_not_utf8"
-      )
+      if (any(.datom_text_lost(name)) || any(.datom_text_lost(val))) {
+        cli::cli_abort(
+          c(
+            "Entry {i} of {.arg source_lineage}: field {.field {field}} holds \\
+             text R cannot turn into UTF-8.",
+            "i" = .datom_text_way_out()
+          ),
+          class = "datom_text_not_utf8"
+        )
+      }
     }
   }
 
@@ -68,7 +69,7 @@
 #'
 #' Checks that `parents` is either NULL or a list of entries each
 #' containing non-empty string fields `source`, `table`, `version`, and
-#' `data_sha`. WHERE an entry carries a non-NULL, non-empty
+#' `data_sha`, none of them `NA`. WHERE an entry carries a non-NULL, non-empty
 #' `source_lineage` field, it is validated via
 #' `.datom_validate_source_lineage()`. Aborts with a cli error pointing to
 #' the first invalid entry.
@@ -115,7 +116,7 @@
     }
     for (field in required_fields) {
       val <- entry[[field]]
-      if (!is.character(val) || length(val) != 1L || !nzchar(val)) {
+      if (!is.character(val) || length(val) != 1L || is.na(val) || !nzchar(val)) {
         cli::cli_abort(c(
           paste0("Entry {i} of {.arg parents}: field ",
                  "{.field {field}} must be a non-empty string."),

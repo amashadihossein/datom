@@ -209,16 +209,25 @@
 
 #' Why Each Column of a Table Cannot Be Hashed
 #'
-#' The column's name is checked first, then its values
-#' ([.datom_hash_recourse()]). Shared by [datom_check_hashable()] and
+#' The column's name is checked first -- missing, then unreadable -- then its
+#' values ([.datom_hash_recourse()]). Shared by [datom_check_hashable()] and
 #' `.datom_canonical_hash()`, so the two give the same answer.
 #'
 #' @param data A data frame.
 #' @return One entry per column: advice, or `NULL` when the column is fine.
 #' @keywords internal
 .datom_table_recourse <- function(data) {
-  name_lost <- .datom_text_lost(names(data))
+  nms <- names(data)
+  name_lost <- .datom_text_lost(nms)
   lapply(seq_along(data), function(i) {
+    # A missing name would be recorded as the text "NA", and the table would
+    # never be seen as unchanged.
+    if (is.na(nms[[i]])) {
+      return(paste0(
+        "The name of column ", i, " is missing (NA). Give it a name, e.g. ",
+        "names(data)[", i, "] <- \"x\"."
+      ))
+    }
     if (name_lost[[i]]) {
       return(paste("Its name holds text R cannot turn into UTF-8.",
                    .datom_text_way_out()))
