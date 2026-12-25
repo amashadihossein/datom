@@ -7,7 +7,7 @@ datom's code is a stack of blocks. A function may call its own block and the blo
 never one above: `tests/testthat/test-layering.R` fails otherwise. So each block can be read
 knowing only what the blocks below it do.
 
-476 functions in 45 files; 1066 calls between datom functions, 536 of them between blocks;
+477 functions in 45 files; 1067 calls between datom functions, 536 of them between blocks;
 0 block pairs call the wrong way.
 
 ## The blocks
@@ -170,7 +170,7 @@ Where data bytes live: S3 or a local folder behind one set of calls, and the sto
 
 Small rules everything else relies on: checking names and inputs, building storage paths, deciding what may be hashed, and merging lineage lists. Knows nothing about storage, git or a project.
 
-- **Files** (46 functions): `R/utils-validate.R`, `R/utf8-text.R`, `R/utils-path.R`, `R/hashable.R`, `R/hashable-set.R`, `R/manifest-upgrade.R`, `R/lineage.R`, `R/example-data.R`
+- **Files** (47 functions): `R/utils-validate.R`, `R/utf8-text.R`, `R/utils-path.R`, `R/hashable.R`, `R/hashable-set.R`, `R/manifest-upgrade.R`, `R/lineage.R`, `R/example-data.R`
 - **Exported**: `datom_check_hashable()`, `datom_example_cutoffs()`, `datom_example_data()`, `datom_example_file()`, `datom_lineage_union()`
 - **Uses**: no other block
 - **Used by**: storage, git, documents, governance, write protocol, connection, tables, sets, lineage, sync, inspect, repo admin
@@ -692,7 +692,7 @@ Small rules everything else relies on: checking names and inputs, building stora
 
 </details>
 
-<details><summary>0 foundation: 46 functions</summary>
+<details><summary>0 foundation: 47 functions</summary>
 
 | Function | File | Calls (another block's in brackets) |
 |---|---|---|
@@ -719,6 +719,7 @@ Small rules everything else relies on: checking names and inputs, building stora
 | `.datom_lineage_union` | `lineage.R` | datom_lineage_union |
 | `.datom_manifest_upgrade` | `manifest-upgrade.R` |  |
 | `.datom_manifest_upgrade_v1_to_v2` | `manifest-upgrade.R` |  |
+| `.datom_native_lost` | `utf8-text.R` |  |
 | `.datom_parse_s3_uri` | `utils-path.R` |  |
 | `.datom_readable` | `utf8-text.R` |  |
 | `.datom_sv1_as_strings` | `hashable-set.R` |  |
@@ -730,7 +731,7 @@ Small rules everything else relies on: checking names and inputs, building stora
 | `.datom_sv1_str` | `hashable-set.R` | .datom_sv1_as_strings, .datom_sv1_h |
 | `.datom_sv1_strset` | `hashable-set.R` | .datom_sv1_as_strings, .datom_sv1_h, .datom_sv1_str |
 | `.datom_table_recourse` | `hashable.R` | .datom_hash_recourse, .datom_text_lost, .datom_text_way_out |
-| `.datom_text_lost` | `utf8-text.R` |  |
+| `.datom_text_lost` | `utf8-text.R` | .datom_native_lost |
 | `.datom_text_way_out` | `utf8-text.R` |  |
 | `.datom_upgrade_bullets` | `utils-validate.R` |  |
 | `.datom_validate_name` | `utils-validate.R` |  |

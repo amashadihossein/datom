@@ -315,8 +315,9 @@ From the review of the design (`research/design-review/`):
 3. The test is made before `enc2utf8()`, which never fails (in a `C` session it writes `<c3><a9>`,
    which is valid UTF-8). Refused: text marked `bytes`; text marked UTF-8, or unmarked in a UTF-8
    session, that is not valid UTF-8; unmarked text in any other session that does not convert from
-   the session's encoding. Text marked Latin-1 always converts. Reference:
-   `research/requirements-review/text_rule.R`.
+   the session's encoding, which in the `C` locale means anything that is not ASCII (asked directly,
+   because on Windows `iconv()` converts other bytes there; found by CI at task 2). Text marked
+   Latin-1 always converts. Reference: `research/requirements-review/text_rule.R`.
 4. Good text survives the trip in any session: the local store writes its JSON bytes unchanged, and
    text read back from S3 and from a git commit is read as UTF-8.
 5. The message gives the way out. In a UTF-8 session: the place (for a table, the column and the

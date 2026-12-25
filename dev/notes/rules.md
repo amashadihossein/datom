@@ -94,7 +94,9 @@ Full suite runs in ~13s. `R CMD check --as-cran` needs `_R_CHECK_FORCE_SUGGESTS_
   `<c3><a9>` for bytes it cannot convert, which passes `validUTF8()`, so ask
   `.datom_text_lost()` first. `sort(method = "radix")` stops on unmarked text that is not UTF-8,
   and only for some orders of the values, so tidy steps leave such text for the check to refuse.
-  Test with `withr::local_locale(c(LC_CTYPE = "C"))` and compare bytes.
+  Test with `withr::local_locale(c(LC_CTYPE = "C"))` and compare bytes. Windows differs: there,
+  `iconv()` in the C locale does not return `NA` for non-ASCII bytes, as macOS and Linux do, so
+  `.datom_native_lost()` asks about the C locale directly. Only CI's Windows job shows this.
 
 - **Non-ASCII characters in R source and vignettes**: R CMD check warns on any non-ASCII character in `R/*.R` files (even in comments), and pkgdown/knitr can silently mangle them in `.Rmd` vignettes too. Use only ASCII everywhere -- `--` instead of em-dash, `->` instead of `->`, `...` instead of ellipsis (`\u2026`), straight quotes. Bulk-check with `LC_ALL=C grep -lr '[^[:print:][:space:]]' vignettes/*.Rmd R/*.R`. **Scope note:** the ASCII rule covers `R/*.R` and `vignettes/*.Rmd` *source* only. The generated `README.md` legitimately contains non-ASCII smart-typography (en-dashes, curly quotes) because `output: github_document` applies pandoc smart punctuation to the ASCII `README.Rmd` source. This is normal, pre-existing, present on `main`, and does **not** trip R CMD check -- do NOT "fix" it. Exclude `README.md` from ASCII sweeps.
 

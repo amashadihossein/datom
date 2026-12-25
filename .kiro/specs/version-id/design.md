@@ -49,6 +49,7 @@ checks it), `hashable-metadata.R` into `notes-identity.md`, and `dev/map.md` is 
 | Function | Change |
 |---|---|
 | `.datom_text_lost(x)` (new) | Which elements of a character vector, or labels of a factor (used or not), cannot become UTF-8. The rule of R12.3. |
+| `.datom_native_lost(x)` (new) | Unmarked text in a non-UTF-8 session: in the `C` locale anything but ASCII, else what `iconv()` cannot convert. |
 | `.datom_readable(x)` (new) | Bytes that are not UTF-8 spelled out as `<e9>`; Latin-1-marked text converted. |
 | `.datom_cli_literal(x)` (new) | Text ready for a cli message as written: readable, braces doubled. Never used inside an inline tag. |
 | `.datom_column_bullet(name, label, advice)` (new, `hashable.R`) | One refusal line, formatted with the values as data, then made literal. Used by both refusals. |

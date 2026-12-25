@@ -27,8 +27,24 @@
   own <- mark == "UTF-8" | (utf8 & mark == "unknown")
   lost[own] <- !validUTF8(x[own])
   native <- !utf8 & mark == "unknown"
-  lost[native] <- !is.na(x[native]) & is.na(iconv(x[native], "", "UTF-8"))
+  lost[native] <- !is.na(x[native]) & .datom_native_lost(x[native])
   lost
+}
+
+
+#' Which Unmarked Text a Non-UTF-8 Session Cannot Convert
+#'
+#' The C locale covers ASCII only, and is asked about directly rather than
+#' through `iconv()`, which on Windows does not refuse other bytes there.
+#'
+#' @param x Unmarked strings, in a session without a UTF-8 locale.
+#' @return A logical vector over `x`.
+#' @keywords internal
+.datom_native_lost <- function(x) {
+  if (Sys.getlocale("LC_CTYPE") %in% c("C", "POSIX")) {
+    return(grepl("[^\\x01-\\x7F]", x, perl = TRUE, useBytes = TRUE))
+  }
+  is.na(iconv(x, "", "UTF-8"))
 }
 
 
