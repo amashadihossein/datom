@@ -1220,3 +1220,17 @@ test_that("datom_repo_push() refuses a reader conn and a conn with no clone", {
 
   expect_error(datom_repo_push("not-a-conn"), "datom_conn")
 })
+
+
+test_that("unpushed commits that cancel out are pushed without an error", {
+  fx <- local_interrupt_project()
+  file <- file.path(fx$repo, "helper.R")
+  writeLines("a", file)
+  suppressMessages(datom_repo_commit(fx$conn, "add", push = FALSE))
+  unlink(file)
+  suppressMessages(datom_repo_commit(fx$conn, "remove", push = FALSE))
+  expect_false(identical(unname(snapshot_remote(fx)[["main"]]), snapshot_clone(fx$repo)$head))
+
+  expect_no_error(suppressMessages(datom_repo_push(fx$conn)))
+  expect_identical(unname(snapshot_remote(fx)[["main"]]), snapshot_clone(fx$repo)$head)
+})

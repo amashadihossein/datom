@@ -1595,6 +1595,8 @@
   files <- unique(unlist(lapply(changes$files, function(f) {
     c(f$old_file, f$new_file)
   })))
+  # Commits that cancel out change no file, and basename() refuses NULL.
+  files <- as.character(files)
   owned <- files[basename(files) %in% .datom_artifact_own_files]
 
   intersect(
