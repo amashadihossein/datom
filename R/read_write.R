@@ -497,6 +497,33 @@ datom_read <- function(conn,
 #' capture a datom write halfway through. Two R sessions writing through one
 #' clone at the same time are not supported.
 #'
+#' @section Custom metadata:
+#' `metadata` takes text, numbers, `TRUE`/`FALSE`, dates (class `Date`, in the
+#' years 1000 to 9999, stored as `YYYY-MM-DD`), factors (stored as their labels),
+#' and vectors or lists of these. Numbers are kept exactly. Names are kept, and
+#' they are part of the value: a named value such as `tools::md5sum(path)`
+#' carries the path, so the same file in two folders gives two versions. Use
+#' `unname()` to store the value alone.
+#'
+#' Anything else stops the write, changing nothing, with one message naming every
+#' such place: a missing value (`NA`), `NaN`, `Inf` or `NULL` (leave the field out
+#' instead); a blank, missing or repeated name; a matrix or a function; and a
+#' value of any other class or type.
+#' Write a date-time as text, `format(x, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")`.
+#' Convert classed text (a `glue` string, an `fs::path()`) with `as.character()`.
+#' For an `integer64`, run `library(bit64)` first and then `as.numeric()`; without
+#' bit64 loaded that gives a wrong number.
+#'
+#' @section Text:
+#' Text that R cannot turn into UTF-8 stops the write, changing nothing, whether
+#' it sits in the table (values, factor labels or column names), in `metadata`,
+#' `message` or `parents`; [datom_write_set()] does the same for its tags and
+#' `message`. All other text is stored as given, in any session. The usual cause
+#' is a Latin-1 file read without naming its encoding: read it with
+#' `read.csv(file, fileEncoding = "latin1")`, or convert the text with `iconv()`.
+#' In a session without a UTF-8 locale (some servers and containers), restart R
+#' with one.
+#'
 #' @section Which datom may write to a repo:
 #' A repo records the oldest datom that may write to it, as `min_writer_version`
 #' in `.datom/project.yaml`. From 0.3.0, [datom_init_repo()] sets it to 0.3.0,
@@ -536,7 +563,8 @@ datom_read <- function(conn,
 #'   committed for that table (its metadata and history, then the manifest),
 #'   pushing first when GitHub lacks the commit; it commits nothing, and stops
 #'   on an uncommitted change to that table's datom files. To change custom
-#'   metadata, write the data again with `metadata =`.
+#'   metadata, write the data again with `metadata =`. A column named `NA` is
+#'   refused; [datom_check_hashable()] checks a table before you write it.
 #' @param name Table name. If NULL with NULL data, runs the repair of
 #'   `datom_validate(fix = TRUE)` after asking: it puts back datom's files an
 #'   interrupted write left uncommitted, pulls, puts back a **set**'s missing
@@ -544,9 +572,8 @@ datom_read <- function(conn,
 #'   artifact of either kind from the clone (its current version snapshot,
 #'   history and metadata), then the manifest. See [datom_validate()] for the
 #'   details.
-#' @param metadata Optional named list of custom metadata. A missing value
-#'   (`NA`), `NaN` or `Inf` anywhere in it is refused, because it cannot be
-#'   read back as written: leave the field out instead.
+#' @param metadata Optional named list of custom metadata, stored as you give
+#'   it; see "Custom metadata" below. An empty list means none.
 #' @param message Optional commit message.
 #' @param parents Optional list of parent records produced by
 #'   [datom_parent()], each carrying `source`, `table`, `version`,
@@ -555,6 +582,10 @@ datom_read <- function(conn,
 #'   `source_lineage` and each parent is recorded lean (`source`, `table`,
 #'   `version`, `data_sha`). NULL if no lineage is recorded. There is no
 #'   public `source_lineage` parameter; it is always derived from `parents`.
+#'   Listing parents in another order, or one of them twice, makes no new
+#'   version: each is recorded once, sorted by `source`, `table`, `version` and
+#'   `data_sha`. An empty list means none. A missing value (`NA`) in a field is
+#'   refused.
 #' @param .source_lineage Internal. Flat list of transitive non-derived
 #'   source descriptors (each with `project`, `table`, `version_sha`) for the
 #'   imported self-entry path, set by [datom_sync()]. Unused on the derived

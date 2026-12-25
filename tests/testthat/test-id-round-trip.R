@@ -117,6 +117,25 @@ test_that("a version id is the same from memory, clone, storage and git, in any 
   expect_identical(write_one_of_each(), utf8)
 })
 
+test_that("no id depends on how the session sorts", {
+  # testthat sorts as the C locale does, "B" before "a". Most sessions do not.
+  doc <- list(custom = list(alpha = 1, Beta = 2), version_algo = "datom-mv1")
+  tags <- list(alpha = c("a", "B"), Beta = list("a", "B"))
+  member <- function(name) {
+    list(id = list(project = "P", name = name, kind = "table", version = "v"))
+  }
+  made <- function() {
+    list(.datom_compute_metadata_sha(doc), .datom_sv1_map(tags),
+         .datom_tidy_tag_map(tags),
+         .datom_order_set_members(list(member("a"), member("B"))))
+  }
+  as_c <- withr::with_collate("C", made())
+  suppressWarnings(withr::local_collate("en_US.UTF-8"))
+  skip_if_not(identical(sort(c("B", "a")), c("a", "B")),
+              "no locale here sorts a before B")
+  expect_identical(made(), as_c)
+})
+
 # --- Generated values -----------------------------------------------------------
 
 random_text <- function() {

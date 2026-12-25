@@ -17,7 +17,8 @@ what text a write accepts. Spec-driven workflow, a stop after every chunk.
 
 **Status**: **approved by the owner on 2026-12-24**, with the changes of the review of the design at
 `db27820`, folded in that day. Point E settled by the owner the same day (decision 11), and R12.9
-widened by the review of the task list (`reviews.md`). Nothing open.
+widened by the review of the task list (`reviews.md`). R7.3 and AC14 reworded later that day to say
+which documents the write check covers (owner's ok, from the coverage review). Nothing open.
 
 **Test baseline**: 9956 expectations, 0 failed, 0 skipped (recorded by `publish-branch-and-notes` at
 `1f6a79a`; `dev` at `4932cd9` changes no code since).
@@ -221,11 +222,14 @@ From the review of the design (`research/design-review/`):
    readers ignore fields they do not know.
 2. A `dev` build from before this change meets `version_algo` as a field it cannot place, so its
    writes are refused by the vocabulary check, loudly. Nothing else is needed for it.
-3. **An unknown method is refused at the door.** The shared write check, which already reads each
-   metadata document for the vocabulary check, refuses a `version_algo` this build does not know,
-   with R2.2's class, naming the document and the installed version, before anything changes. It
-   runs again after a pull that brought commits in, as the other checks do. The writer floor stays
-   `0.3.0`. The error of R2.2 is the backstop for a document the door never saw.
+3. **An unknown method is refused at the door.** The shared write check, which already reads the
+   metadata documents it covers for the vocabulary check, refuses a `version_algo` this build does
+   not know, with R2.2's class, naming the document and the installed version, before the write
+   writes anything. It covers the metadata of what is being written. It runs again after a pull
+   that brought commits in, as the other checks do, and then covers every table's and set's
+   metadata. A newer document elsewhere in the clone does not stop a write whose pull brought
+   nothing in. The writer floor stays `0.3.0`. The error of R2.2 is the backstop for a document the
+   door never saw.
 4. **A refusal at the door reaches the caller with its own class.** Its two loops use `lapply()`,
    not `purrr`, which today turns `datom_vocabulary_unknown` and `datom_schema_unsupported` into
    `purrr_error_indexed`.
@@ -444,7 +448,7 @@ Nothing.
 | AC11 | The docs in R11 say what this spec does, with no citation of `dev/` or `.kiro/` in shipped docs | R11 |
 | AC12 | A write of text R cannot turn into UTF-8, at any place in R12.1, is refused with `datom_text_not_utf8`, naming the place, with nothing uploaded, committed or changed | R12.1, R12.3, R12.5, R12.6 |
 | AC13 | In a `C` session, text marked UTF-8 or Latin-1 is stored byte for byte as UTF-8, has the same ids as in a UTF-8 session from memory, clone, storage and git, and an identical write reports no change | R12.2, R12.4 |
-| AC14 | A write into a project holding an unknown method, an unknown field or a newer format is refused with that refusal's own class, before anything changes | R7.3, R7.4 |
+| AC14 | A write is refused, with that refusal's own class and before it writes anything, when a document it checks holds an unknown method, an unknown field or a newer format. It checks the project's manifest and the metadata of what it is writing; if its pull brought in any commit, it checks every table's and set's metadata | R7.3, R7.4 |
 | AC15 | A name, path or error text holding braces is shown in its message exactly as written, through `datom_sync()` too | R3.5, R12.9 |
 | AC16 | A git name or email that is not valid UTF-8 gives the stand-in and the note, and the write goes through; a UTF-8 one is stored as given in a `C` session | R12.10 |
 | AC17 | Parents in another order or repeated, and empty parents or metadata, make no new version; the lineage recompute still equals the record | R13 |

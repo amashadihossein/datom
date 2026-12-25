@@ -56,7 +56,7 @@ Three hashes describe a table version, each answering a different question. A fo
 | SHA | Question | Computed over |
 |-----|----------|---------------|
 | `data_sha` | Is this the same table content? | the table's values, canonically encoded (`datom-cv1`) |
-| `metadata_sha` | Is this the same version? | the table's semantic metadata, as canonical JSON |
+| `metadata_sha` | Is this the same version? | the values of the table's semantic metadata (`datom-mv1`) |
 | `parquet_sha` | Are the stored bytes intact? | the exact parquet object that was uploaded |
 
 Introduced by issue [#72](https://github.com/amashadihossein/datom/issues/72) (spec `.kiro/specs/datom-cv1-identity/`), pre-`0.1.0`. See `vignette("design-version-shas")` for the user-facing treatment.
@@ -179,25 +179,61 @@ One marker byte per constructor, so a collision across two positions reduces to 
 
 ### datom Version = metadata_sha
 
-The datom version is the **metadata_sha**, computed from byte-order-sorted metadata fields (which include `data_sha`). This uniquely identifies a (data, metadata) pair.
+The datom version is the **metadata_sha**: a hash of the identity fields of a table's or set's
+metadata document, `data_sha` among them. It identifies a (data, metadata) pair.
+
+**Method `datom-mv1`** (from 0.3.0; issues #98 and #157). The id is computed from the parsed
+**values** by fixed byte rules. No JSON text is in the path, so it does not depend on how a library
+writes a number, and memory, the clone's file, storage and git give one id:
 
 ```
-metadata fields (sorted, semantic only) → JSON canonical form → SHA-256 → metadata_sha
-       ↑                                         ↑
-   includes data_sha               jsonlite::toJSON(auto_unbox=TRUE)
+h(x)       = sha256(x)
+str(s)     = h(0x01 || utf8(s))
+num(x)     = h(0x02 || x as an IEEE-754 double, 8 bytes, little-endian)     -0 hashed as 0
+bool(b)    = h(0x03 || 0x01 for true, 0x00 for false)
+null       = h(0x04)
+array(v)   = h(0x05 || concat(value(e) for e in v))                          order counts
+object(m)  = h(0x06 || concat(str(k) || value(m[k]) for k in sort(keys(m))))  keys sorted by UTF-8 bytes
+version id = lowercase hex of h(0x07 || utf8("datom-mv1") || object(identity fields))
 ```
 
-**Field ordering is byte-wise, not locale-collated**: `sort(names(semantic), method = "radix")`. Plain `sort()` is `LC_COLLATE`-dependent, so two machines in different locales would order fields differently and mint different versions for identical metadata.
+A number is its double, so `1` and `1.0` are one number. `"a"` and `["a"]` differ, except in
+`colnames`, where a lone name counts as a list of one. Text is not Unicode-normalised.
+`dev/datom_mv1_reference.R` (with a Python copy) states the rules;
+`tests/testthat/fixtures/mv1_vectors.json` pins 35 documents and their ids.
 
-**Volatile fields excluded**: `created_at`, `datom_version`, `parquet_sha`, and `size_bytes` are stripped before hashing.
+**Each document names its method** in `version_algo`:
+
+| `version_algo` | How the id is computed |
+|---|---|
+| `"datom-mv1"` | the rules above |
+| absent (written before 0.3.0) | SHA-256 of the `jsonlite::toJSON(auto_unbox = TRUE)` text of the byte-order-sorted identity fields, unchanged |
+| anything else | error `datom_version_algo_unknown`; a write is refused before it writes anything |
+
+A different id for the same values is a new method under a new name, and raises the writer floor.
+
+**Identity fields** (`.datom_metadata_identity_fields`): `colnames`, `custom`, `data_sha`,
+`hash_algo`, `kind`, `ncol`, `nrow`, `original_file_sha`, `parents`, `source_lineage`,
+`table_type`. Fields are selected by name, so one this build does not know takes no part.
+
+**Volatile fields excluded**: `created_at`, `datom_version`, `parquet_sha`, and `size_bytes` are not hashed.
 
 - `created_at` / `datom_version` -- wall-clock and package facts.
 - `parquet_sha` / `size_bytes` -- both move with the arrow version for identical logical content; including them would re-import serializer drift into identity, undoing the point of hashing values. Excluding `parquet_sha` is also what lets `datom_write()` assign it *after* `metadata_sha` is computed (its value is unknown until change detection).
 - `column_hashes` -- retired, no longer written (see "No column index" above); it was never identity, so documents with and without it hash alike.
+- `schema_version` / `version_algo` -- the document's format and method, not its content.
 
 **Semantic, therefore included**: `original_file_sha` (a new source file is a new version of the table's provenance) and `hash_algo` (a new algorithm is a new identity regime).
 
-**JSON canonical form**: The SHA is computed over `jsonlite::toJSON()` output (with `serialize = FALSE`), not over the R object directly. This ensures that metadata built in-memory and metadata read back from JSON (e.g., from S3) always produce the same SHA, despite R type differences introduced by JSON round-tripping (integer vs double, character vector vs list).
+**One version for one meaning.** A write records `parents` sorted by `source`, `table`, `version`
+and `data_sha`, each once, and treats an empty `parents` or `metadata` as none.
+
+**Custom metadata** (`custom`) holds plain values only: text, numbers, `TRUE`/`FALSE`, `Date` and
+factor values (stored as text), and lists of these. Names are kept. Anything else is refused with
+`datom_custom_value_unstorable`, naming the place. Numbers are written to the file exactly.
+
+**Text** that R cannot turn into UTF-8 is refused by every write (`datom_text_not_utf8`); other
+text is stored as given, whatever the session's locale.
 
 **Routing is explicitly excluded** from version computation. Changing routing does not change any datom version.
 
@@ -457,6 +493,7 @@ Current state only — no history stored here:
   "kind": "table",
   "data_sha": "abc123...",
   "hash_algo": "datom-cv1",
+  "version_algo": "datom-mv1",
   "parquet_sha": "9f10a2...",
   "table_type": "derived",
   "parents": [
@@ -490,6 +527,7 @@ Current state only — no history stored here:
 | `kind` | Which kind of artifact this document describes: `"table"` here, `"set"` in a set's own document. **Identity** (participates in `metadata_sha`), so a table and a set can never share a version string. A document written before the field existed is read as `"table"`, which is what every such document described. It is not a parameter anywhere -- each builder stamps its own literal, because a table write and a set write reach different builders. |
 | `data_sha` | Canonical `datom-cv1` hash of the table's **values** (not of the parquet file -- see "Table Identity = data_sha"). Doubles as the content address: `{table}/{data_sha}.parquet`. |
 | `hash_algo` | Identity algorithm that produced `data_sha`. Always `"datom-cv1"` for tables written by this version. **Semantic** (participates in `metadata_sha`): a new algorithm is a new identity regime. |
+| `version_algo` | The method that computes this document's version id: `"datom-mv1"`. Absent in a document written before 0.3.0. Not identity. See "datom Version = metadata_sha". |
 | `parquet_sha` | SHA-256 of the stored parquet object's bytes. Integrity, **not** identity: verified on read before parsing; carried forward unchanged on a `metadata_only` write; reused (never overwritten) when a write reverts to content already in history. Excluded from `metadata_sha`, which is what allows `datom_write()` to set it after `metadata_sha` is computed. `null` for pre-`datom-cv1` metadata, in which case the read-time check is skipped rather than failed. |
 | `column_hashes` | **Retired -- no longer written.** Per-column digests persisted by 0.1.1 and 0.1.2; still recognised so those files classify, and dropped when the document is next rebuilt. Never identity. See "No column index" under Table Identity for why it was removed. |
 | `table_type` | `"imported"` (from source file via `datom_sync`) or `"derived"` (from data frame via `datom_write`) |
@@ -503,7 +541,7 @@ Current state only — no history stored here:
 | `colnames` | Column names array |
 | `created_at` | ISO timestamp of creation |
 | `datom_version` | Version of datom that created this |
-| `custom` | User-defined metadata (description, tags, etc.) |
+| `custom` | User-defined metadata (description, tags, etc.): plain values only, numbers kept exactly. Identity |
 
 #### The Two-SHA Design: parents vs source_lineage
 
@@ -562,6 +600,7 @@ A set's per-artifact metadata is a collapsed version of a table's:
   "kind": "set",
   "data_sha": "5c9e21...",
   "hash_algo": "datom-sv1",
+  "version_algo": "datom-mv1",
   "document_sha": "77af03...",
   "project": "STUDY_001",
   "created_at": "2024-01-15T10:30:00Z",
@@ -1202,6 +1241,9 @@ datom_write(
   parents = NULL
 )
 ```
+
+Refused before anything changes: text R cannot turn into UTF-8, a column named `NA`, `NA` in a
+parent or lineage field, and a `metadata` value that is not a plain one.
 
 Flexible write operations:
 
@@ -2630,7 +2672,7 @@ datom provides robust data versioning optimized for clinical data science workfl
 5. Storage agnostic design (S3 + local filesystem, extensible via `.datom_storage_*()` dispatch)
 6. Optimized for clinical/scientific workflows with many tables
 7. One repository per project with optional bucket prefix support
-8. Deterministic SHA computation via alphabetical field sorting
+8. Version ids computed from values (`datom-mv1`), with keys in byte order
 9. Manual conflict resolution for rare concurrent write scenarios
 10. Explicit data location via ref.json at governance store
 11. project.yaml authoritative; dispatch.json and S3 metadata derived

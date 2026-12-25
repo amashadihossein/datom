@@ -115,3 +115,27 @@ version of the R1 rules agrees on 4,800 generated documents and on both new buil
 The owner added two cases to task 6: an earlier build's half-done write is finished under its
 old id and then recorded once more; and a write into a 0.2.0 project is refused with
 `datom_no_publish_branch`, changing nothing.
+
+## Review of `e087aad` (task 6)
+
+**Reported by the owner** (2026-12-24): reviewed and approved.
+
+## Purity audit after task 6, and test coverage review before task 7
+
+**Reviewer**: Claude Code, relayed by the owner (2026-12-24). Both are done. **Verdict**: no package
+behaviour needs to change. Its points are tests, one script and wording, folded into task 7's commit.
+
+**Re-run here** (2026-12-24, R 4.5.2, testthat 3.3.2, macOS), in temporary copies of the tree: the
+suite in an `en_US.ISO8859-15` session with `NOT_CRAN=false`, before (7 tests red) and after
+(none); each probe the review names, before and after its test; writes and reads in the Latin-1 and
+UTF-8 sessions, comparing stored bytes and ids; the AC14 cases on this branch and on `4932cd9`.
+
+| # | Point | Outcome | Differs from the review |
+|---|---|---|---|
+| 1 | Seven tests fail in a Latin-1 session: they expect the byte `e9` to be unreadable | Accepted: a skip line in each, and the run added to `dev/releasing.md`. A test problem only: in that session datom stores valid UTF-8 and gets the ids a UTF-8 session gets. CRAN's check flavours all list a UTF-8 locale today | No |
+| 2 | No test notices if names stop being sorted by their bytes | Accepted. Each of the seven sorts removed alone left the tests green; with the new test each goes red, and it is not skipped here. The other two sorts that reach an id (parents, and the earlier recipe's field names) already had tests that go red | No |
+| 3 | No test notices a set label stored damaged from a `C` session | Accepted. With either branch's check removed the whole suite stayed green (10524); each now goes red | No |
+| 4 | No test covers text marked UTF-8 that is not valid UTF-8 | Accepted. `read.csv(encoding = "UTF-8")` gives it for a Latin-1 file. The probe goes red only with the new case | No |
+| 5 | Only mocks have run the new S3 writer and reader | Accepted: `dev/e2e-solo-s3.R` writes custom metadata and reads it back from S3. CI has no AWS keys | No |
+| 6 | AC14 says more than the check does | Accepted, with other wording (owner's ok). The review's "a write whose pull brings one in" was still too narrow: after a pull that brings **any** commit, every table's and set's metadata is checked, so a write of `b` is refused over a newer `a` already in the clone when the pull brought only `c`. AC14 and R7.3 reworded | Yes |
+| -- | The comment in `R/publish-branch.R` still describes #166's earlier plan | Done | No |

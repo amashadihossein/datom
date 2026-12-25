@@ -17,6 +17,9 @@ after 0.2.0 shipped.
      GitHub's Windows runners set `core.autocrlf=true` while CRAN's and win-builder's do not, so
      `R-CMD-check.yaml` pins `core.autocrlf false` on its Windows leg; before that pin, the 0.2.0
      win-builder run caught 3 test failures CI had hidden.
+   - Also run the tests in a Latin-1 session, as CRAN runs them (`locale -a` gives the exact name):
+     `LC_ALL=en_US.ISO8859-15 NOT_CRAN=false Rscript -e 'devtools::test()'`. No CI leg has such a
+     session, and a test that expects a lone `e9` byte to be unreadable is wrong there.
    - PR `dev` -> `main`, merged with a **merge commit, not a squash**. A squash leaves `main` with a
      commit `dev` lacks, so the next `dev` -> `main` PR shows hundreds of already-merged commits as
      new.

@@ -29,8 +29,9 @@ Loaded when one of the block's `R/` files is open (`.kiro/steering/notes-documen
   written `{"a":1,"2":2}`; two `a`s become `a` and `a.1`), so memory and file differ and say
   nothing. Refuse such names in anything a document records from the user.
 
-- **metadata SHA uses JSON canonical form** (only for a document with no `version_algo`; one that
-  names `datom-mv1` is hashed from its values, see identity.md): `.datom_compute_metadata_sha()` hashes `jsonlite::toJSON()` output with `serialize = FALSE`, not the R object. This is critical — R's `serialize()` is type-sensitive (`10L` ≠ `10`), so metadata round-tripped through JSON would produce a different SHA. Always test SHA stability with a JSON round-trip.
+- **A document with no `version_algo` is hashed as JSON text** (one that names `datom-mv1`, as
+  every document written from 0.3.0 does, is hashed from its values, see identity.md). For the
+  older kind `.datom_compute_metadata_sha()` hashes `jsonlite::toJSON()` output with `serialize = FALSE`, not the R object. This is critical — R's `serialize()` is type-sensitive (`10L` ≠ `10`), so metadata round-tripped through JSON would produce a different SHA. Test id stability with a JSON round-trip, for either kind.
 
 - **metadata SHA selects fields by ALLOWLIST, and the obligation runs the other way from what you
   would guess.** `.datom_compute_metadata_sha()` hashes exactly the fields named in

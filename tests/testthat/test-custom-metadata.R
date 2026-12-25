@@ -238,6 +238,7 @@ test_that("a name holding braces is shown as written", {
 })
 
 test_that("a value or name that is not UTF-8 is refused, with both classes", {
+  skip_if_not(isTRUE(l10n_info()[["UTF-8"]]), "needs a UTF-8 session")
   skip_if_no_git2r()
   fx <- local_interrupt_project()
   lost <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xe9)))

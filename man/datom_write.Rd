@@ -25,7 +25,8 @@ datom_write(
 committed for that table (its metadata and history, then the manifest),
 pushing first when GitHub lacks the commit; it commits nothing, and stops
 on an uncommitted change to that table's datom files. To change custom
-metadata, write the data again with \verb{metadata =}.}
+metadata, write the data again with \verb{metadata =}. A column named \code{NA} is
+refused; \code{\link[=datom_check_hashable]{datom_check_hashable()}} checks a table before you write it.}
 
 \item{name}{Table name. If NULL with NULL data, runs the repair of
 \code{datom_validate(fix = TRUE)} after asking: it puts back datom's files an
@@ -35,9 +36,8 @@ artifact of either kind from the clone (its current version snapshot,
 history and metadata), then the manifest. See \code{\link[=datom_validate]{datom_validate()}} for the
 details.}
 
-\item{metadata}{Optional named list of custom metadata. A missing value
-(\code{NA}), \code{NaN} or \code{Inf} anywhere in it is refused, because it cannot be
-read back as written: leave the field out instead.}
+\item{metadata}{Optional named list of custom metadata, stored as you give
+it; see "Custom metadata" below. An empty list means none.}
 
 \item{message}{Optional commit message.}
 
@@ -47,7 +47,11 @@ read back as written: leave the field out instead.}
 \code{source_lineage} is derived as the deduplicated union of the parents'
 \code{source_lineage} and each parent is recorded lean (\code{source}, \code{table},
 \code{version}, \code{data_sha}). NULL if no lineage is recorded. There is no
-public \code{source_lineage} parameter; it is always derived from \code{parents}.}
+public \code{source_lineage} parameter; it is always derived from \code{parents}.
+Listing parents in another order, or one of them twice, makes no new
+version: each is recorded once, sorted by \code{source}, \code{table}, \code{version} and
+\code{data_sha}. An empty list means none. A missing value (\code{NA}) in a field is
+refused.}
 
 \item{.source_lineage}{Internal. Flat list of transitive non-derived
 source descriptors (each with \code{project}, \code{table}, \code{version_sha}) for the
@@ -98,6 +102,37 @@ undoes it, and other writes stop on it. Commit your own
 files with \code{\link[=datom_repo_commit]{datom_repo_commit()}} rather than a plain \verb{git commit}, which can
 capture a datom write halfway through. Two R sessions writing through one
 clone at the same time are not supported.
+}
+
+\section{Custom metadata}{
+
+\code{metadata} takes text, numbers, \code{TRUE}/\code{FALSE}, dates (class \code{Date}, in the
+years 1000 to 9999, stored as \code{YYYY-MM-DD}), factors (stored as their labels),
+and vectors or lists of these. Numbers are kept exactly. Names are kept, and
+they are part of the value: a named value such as \code{tools::md5sum(path)}
+carries the path, so the same file in two folders gives two versions. Use
+\code{unname()} to store the value alone.
+
+Anything else stops the write, changing nothing, with one message naming every
+such place: a missing value (\code{NA}), \code{NaN}, \code{Inf} or \code{NULL} (leave the field out
+instead); a blank, missing or repeated name; a matrix or a function; and a
+value of any other class or type.
+Write a date-time as text, \code{format(x, "\%Y-\%m-\%dT\%H:\%M:\%SZ", tz = "UTC")}.
+Convert classed text (a \code{glue} string, an \code{fs::path()}) with \code{as.character()}.
+For an \code{integer64}, run \code{library(bit64)} first and then \code{as.numeric()}; without
+bit64 loaded that gives a wrong number.
+}
+
+\section{Text}{
+
+Text that R cannot turn into UTF-8 stops the write, changing nothing, whether
+it sits in the table (values, factor labels or column names), in \code{metadata},
+\code{message} or \code{parents}; \code{\link[=datom_write_set]{datom_write_set()}} does the same for its tags and
+\code{message}. All other text is stored as given, in any session. The usual cause
+is a Latin-1 file read without naming its encoding: read it with
+\code{read.csv(file, fileEncoding = "latin1")}, or convert the text with \code{iconv()}.
+In a session without a UTF-8 locale (some servers and containers), restart R
+with one.
 }
 
 \section{Which datom may write to a repo}{

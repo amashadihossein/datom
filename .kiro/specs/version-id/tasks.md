@@ -23,18 +23,18 @@ message of tasks 3, 4 and 6 carries `[skip ci]`, so CI runs at tasks 2, 5 and 7.
 **Test baseline**: 9956 expectations, 0 failed, 0 skipped (`dev` at `4932cd9`, re-measured at the
 start of task 1).
 
-**Test count**: 10524 expectations, 0 failed, 0 skipped, after task 6 (10445 after task 5).
+**Test count**: 10531 expectations, 0 failed, 0 skipped, at task 7's commit (10524 after task 6).
 
 **Status**: requirements and design approved by the owner on 2026-12-24; task list approved the
-same day with the changes of its review (`reviews.md`). Tasks 1-5 done, reviewed and approved.
-Task 6 done (`e087aad`); no review of it is recorded yet. Its commit skipped CI.
+same day with the changes of its review (`reviews.md`). Tasks 1-6 done, reviewed and approved.
+Purity audit and test coverage review done on 2026-12-24 and recorded in `reviews.md`; no package
+behaviour changed.
 
-**Purity audit**: done by Claude Code (the owner, 2026-12-24). He holds the results; none of them
-is recorded or acted on yet.
-
-**Next**: the owner gives the audit's results. Check each finding against the code, say which
-hold and what would change, and wait for his go-ahead. Record them in `reviews.md`. Task 7 comes
-after. **Open with the owner**: whether task 6 has been reviewed.
+**Task 7**: docs, NEWS and the two reviews' points are committed. The offline end-to-end scripts
+and `devtools::check()` passed. **Open**: CI on that commit; the three S3 scripts, which the owner
+runs (`dev/e2e-solo-s3.R` in both modes, `dev/e2e-sets-s3.R`, `dev/e2e-vignettes-s3.R`). Then spec
+completion in a second commit: `dev/history.md`, `dev/README.md`, this task ticked, the PR marked
+ready.
 
 **Tools**: the full-suite runner and the guard-probe harness are in `research/tools/`. Review
 handoffs marked private are not copied into this repo.
@@ -208,3 +208,10 @@ validator accepts `NA`), 5 (the field lists in `test-read-write.R`, `test-write-
   - The `dev/e2e-*.R` scripts (the S3 ones with the owner's credentials); `devtools::check()`.
   - Spec completion: `dev/history.md`, `dev/README.md`, the PR marked ready.
   - Acceptance: AC10, AC11.
+  - From the coverage review: skips for a Latin-1 session and that run in `dev/releasing.md`;
+    tests for the byte order of names, a `C` session's set labels and wrongly marked text;
+    `dev/e2e-solo-s3.R` reads custom metadata back from S3; R7.3 and AC14 reworded.
+  - Found while writing the docs: the version ids printed in `vignette("start-on-s3")`,
+    `vignette("citable-sets")` and `vignette("serve-set-python")` were those of the earlier
+    method; replaced with the ones an offline run of the two articles prints.
+  - No pathway impact (`dev/datom_pathways.md`): a field is added, no route changes.

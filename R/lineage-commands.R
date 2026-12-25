@@ -192,7 +192,10 @@ datom_parent <- function(conn, table, version = NULL, x = NULL, tags = NULL) {
 #'   `data_sha`), or `NULL` if no lineage is recorded. The `data_sha` field
 #'   is the parent's authoritative data SHA recorded via [datom_parent()],
 #'   and together with `source` and `version` is sufficient to select the
-#'   parent's project connection and its pinned version.
+#'   parent's project connection and its pinned version. The entries are sorted
+#'   by `source`, `table`, `version` and `data_sha`, each listed once, whatever
+#'   order [datom_write()] was given them in; a version written before datom
+#'   0.3.0 keeps the order given.
 #' @seealso [datom_get_lineage()] for a unified interface that also exposes
 #'   the transitive `source_lineage` field via `depth = "source"`.
 #' @export

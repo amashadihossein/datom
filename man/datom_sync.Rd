@@ -73,6 +73,11 @@ Rows flagged \code{"unsupported_format"} by \code{\link[=datom_sync_manifest]{da
 as \code{result = "error"} with the recourse in the \code{error} column; the rest of
 the batch still processes.
 
+A file holding text that R cannot turn into UTF-8 (a Latin-1 CSV, say) is not
+imported: its row comes back \code{"error"}, naming the column, and with
+\code{continue_on_error = TRUE}, the default, the other files still sync. Save the
+file as UTF-8 and sync again; see "Text" in \code{\link[=datom_write]{datom_write()}}.
+
 \strong{A sync that stops partway finishes when run again.} Before the first
 table it brings the clone up to date with GitHub, and finishes any table in
 the preview that an earlier run left unfinished: it pushes and publishes a

@@ -271,6 +271,11 @@
 #' `POSIXlt`), `complex`, `raw`, `sf` geometry, `units`, and `zoo`/`chron`
 #' columns are refused with specific advice.
 #'
+#' A column is also `"unsupported"` when its name is `NA`, or when its name, its
+#' values or its factor labels hold text R cannot turn into UTF-8 (a Latin-1
+#' file read without naming its encoding, say). `datom_write()` refuses those
+#' too.
+#'
 #' The advice printed here is the same single-source recourse text
 #' `datom_write()` would abort with, so the two can never disagree.
 #'

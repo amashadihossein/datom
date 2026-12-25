@@ -20,7 +20,10 @@ List of parent entries (each with \code{source}, \code{table}, \code{version},
 \code{data_sha}), or \code{NULL} if no lineage is recorded. The \code{data_sha} field
 is the parent's authoritative data SHA recorded via \code{\link[=datom_parent]{datom_parent()}},
 and together with \code{source} and \code{version} is sufficient to select the
-parent's project connection and its pinned version.
+parent's project connection and its pinned version. The entries are sorted
+by \code{source}, \code{table}, \code{version} and \code{data_sha}, each listed once, whatever
+order \code{\link[=datom_write]{datom_write()}} was given them in; a version written before datom
+0.3.0 keeps the order given.
 }
 \description{
 Reads the \code{parents} field from a table's metadata. Returns the lineage

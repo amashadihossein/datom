@@ -62,6 +62,8 @@ commit with `git log --oneline -1 -- R/ man/ tests/ vignettes/`.
 
 - sandbox_store_local() / sandbox_store() accept attach_gov = TRUE (default)
 - A test file cannot see setup.R's namespace swaps by calling them directly (under R CMD check)
+- testthat sorts as the C locale does, so it hides a sort that follows the session
+- A test that expects unreadable bytes needs a UTF-8 session
 - Run new test files under BOTH run modes before declaring them green
 - Testing storage side effects without mocking storage
 - conditionMessage() on a cli error carries terminal escape codes; also relevant to `dev/notes/rules.md`
@@ -134,7 +136,7 @@ commit with `git log --oneline -1 -- R/ man/ tests/ vignettes/`.
 - A metadata field name that is CLASSIFIED but not yet WRITTEN is invisible to carry-forward, so classifying one early is not free
 - Write a document that can hold custom with .datom_to_json(), never toJSON() or write_json()
 - jsonlite renames a list element with no name, or a repeated one
-- metadata SHA uses JSON canonical form
+- A document with no version_algo is hashed as JSON text
 - metadata SHA selects fields by ALLOWLIST, and the obligation runs the other way from what you would guess
 - The exclusion list is not the same idea as "volatile"
 - Retiring a metadata field means: stop writing it, keep classifying it

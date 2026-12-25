@@ -54,12 +54,14 @@ test_that("only text R cannot turn into UTF-8 counts as lost", {
   skip_if_not(isTRUE(l10n_info()[["UTF-8"]]), "needs a UTF-8 session")
   marked_bytes <- latin1_bytes()
   Encoding(marked_bytes) <- "bytes"
-  x <- c("a", NA, cafe, latin1_marked(), utf8_bytes(), latin1_bytes(), marked_bytes)
+  wrongly_marked <- latin1_bytes()
+  Encoding(wrongly_marked) <- "UTF-8"
+  x <- c("a", NA, cafe, latin1_marked(), utf8_bytes(), latin1_bytes(), marked_bytes, wrongly_marked)
 
-  expect_identical(.datom_text_lost(x), c(FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, TRUE))
+  expect_identical(.datom_text_lost(x), c(FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, TRUE, TRUE))
   withr::with_locale(c(LC_CTYPE = "C"), {
     # Unmarked bytes cannot be read as anything here.
-    expect_identical(.datom_text_lost(x), c(FALSE, FALSE, FALSE, FALSE, TRUE, TRUE, TRUE))
+    expect_identical(.datom_text_lost(x), c(FALSE, FALSE, FALSE, FALSE, TRUE, TRUE, TRUE, TRUE))
   })
   expect_identical(.datom_text_lost(factor("a", levels = c("a", latin1_bytes()))),
                    c(FALSE, TRUE))
@@ -78,6 +80,7 @@ test_that("the way out depends on the session's locale", {
 # --- Refused before anything changes -------------------------------------------
 
 test_that("a table holding text that is not UTF-8 is refused, naming the place", {
+  skip_if_not(isTRUE(l10n_info()[["UTF-8"]]), "needs a UTF-8 session")
   skip_if_no_git2r()
   fx <- local_interrupt_project()
 
@@ -97,6 +100,7 @@ test_that("a table holding text that is not UTF-8 is refused, naming the place",
 })
 
 test_that("datom_check_hashable() reports text that is not UTF-8", {
+  skip_if_not(isTRUE(l10n_info()[["UTF-8"]]), "needs a UTF-8 session")
   d <- data.frame(v = c("ok", latin1_bytes()), w = factor("a", levels = c("a", latin1_bytes())),
                   stringsAsFactors = FALSE)
   d$x <- 1
@@ -108,6 +112,7 @@ test_that("datom_check_hashable() reports text that is not UTF-8", {
 })
 
 test_that("a message that is not UTF-8 is refused", {
+  skip_if_not(isTRUE(l10n_info()[["UTF-8"]]), "needs a UTF-8 session")
   skip_if_no_git2r()
   fx <- local_interrupt_project()
   expect_text_refused(
@@ -117,6 +122,7 @@ test_that("a message that is not UTF-8 is refused", {
 })
 
 test_that("a parent or lineage field that is not UTF-8 is refused", {
+  skip_if_not(isTRUE(l10n_info()[["UTF-8"]]), "needs a UTF-8 session")
   skip_if_no_git2r()
   fx <- local_interrupt_project()
   parent <- list(source = "P", table = "p", version = "abc123", data_sha = "d")
@@ -136,6 +142,7 @@ test_that("a parent or lineage field that is not UTF-8 is refused", {
 })
 
 test_that("set tags, member records and filters that are not UTF-8 are refused", {
+  skip_if_not(isTRUE(l10n_info()[["UTF-8"]]), "needs a UTF-8 session")
   skip_if_no_git2r()
   fx <- local_interrupt_project(mode = "product", set = "s")
   suppressMessages(datom_write(fx$conn, data.frame(a = 1), "a"))
@@ -168,9 +175,16 @@ test_that("set tags, member records and filters that are not UTF-8 are refused",
   set <- datom_get_set(fx$conn, "s")
   expect_text_refused(fx, datom_find_member(set, "a", tags = list(type = latin1_bytes())),
                       "tags$type holds text")
+
+  # A C session cannot read unmarked text at all. Converted before the check, it
+  # would be stored as "caf<c3><a9>".
+  local_c_locale()
+  expect_text_refused(fx, write(tags = list(k = utf8_bytes())), "tags$k holds text")
+  expect_text_refused(fx, write(tags = list(k = list("a", utf8_bytes()))), "tags$k holds text")
 })
 
 test_that("datom_sync() reports a CSV that is not UTF-8, naming the column", {
+  skip_if_not(isTRUE(l10n_info()[["UTF-8"]]), "needs a UTF-8 session")
   skip_if_no_git2r()
   skip_if_not_installed("rio")
   fx <- local_interrupt_project()

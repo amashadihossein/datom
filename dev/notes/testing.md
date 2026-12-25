@@ -35,6 +35,22 @@ Loaded when a file under `tests/testthat/` is open (`.kiro/steering/notes-testin
   box without covr installed -- run it with `_R_CHECK_FORCE_SUGGESTS_=false` (environmental, not
   a package defect).
 
+### testthat sorts as the C locale does, so it hides a sort that follows the session
+
+`test_that()` collates in the C locale, where `"B"` comes before `"a"`; most sessions put `"a"`
+first. A sort that lost `method = "radix"` therefore passes every test that does not change the
+collation: removing it from each of the seven sorts behind a version id or a set's `data_sha` left
+them all green (coverage review of the `version-id` spec). Set
+`withr::local_collate("en_US.UTF-8")`, skip if no locale sorts `"a"` first, and compare with what
+`withr::with_collate("C", ...)` gives.
+
+### A test that expects unreadable bytes needs a UTF-8 session
+
+In a Latin-1 session the byte `e9` is a perfectly good e-acute, so a test that writes it and
+expects a refusal fails there. Such a test starts with
+`skip_if_not(isTRUE(l10n_info()[["UTF-8"]]), "needs a UTF-8 session")`. No CI leg has a Latin-1
+session; the run that shows it is in `dev/releasing.md`.
+
 ### Testing storage side effects without mocking storage
 
 Techniques from the S1-S6 integration suite (`tests/testthat/test-identity-contract.R`). They

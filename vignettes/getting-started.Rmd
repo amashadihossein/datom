@@ -466,9 +466,14 @@ encode: `logical`, `integer`, `double`, `character`, `factor`, `Date`,
 `POSIXct`, `difftime`/`hms`, `data.table::ITime`/`IDate`,
 `bit64::integer64`, or a labelled vector over one of those.
 
-Files onboarded through `datom_sync()` land inside that set by construction.
-It is derived tables -- the `datom_write()` path above -- where a column can
-fall outside it: a `tidyr::nest()` result carries a list column, `strptime()`
+Text in a table has to be text R can turn into UTF-8, and a column name cannot
+be `NA`. A Latin-1 file read without naming its encoding is refused, by
+`datom_sync()` too: save it as UTF-8, or read it with
+`fileEncoding = "latin1"`.
+
+Files onboarded through `datom_sync()` otherwise land inside that set of types
+by construction. It is derived tables -- the `datom_write()` path above -- where
+a column can fall outside it: a `tidyr::nest()` result carries a list column, `strptime()`
 returns `POSIXlt`, an `sf` table carries geometry, a database round-trip can
 bring back a blob.
 
