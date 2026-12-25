@@ -8,7 +8,8 @@
 [#171](https://github.com/amashadihossein/datom/issues/171).
 
 **Branch**: `spec/version-id`, cut from `dev` at `4932cd9`. One PR into `dev`, merged with a merge
-commit (task commits are cited here). For 0.3.0, before its release.
+commit (task commits are cited here): draft
+[#172](https://github.com/amashadihossein/datom/pull/172). For 0.3.0, before its release.
 
 **Tier**: 3. One commit per task. **Full suite before every commit**, count in the message; the
 count must not drop unless the message names each removed or changed test and why. Each new guard is
@@ -28,7 +29,14 @@ start of task 1).
 same day with the changes of its review (`reviews.md`). Tasks 1 and 2 done 2026-12-24; task 1
 reviewed, nothing to fix.
 
-**Next task**: 3. **Open with the owner**: nothing.
+**Task 2** is `c35f8a1` and `c1a64ed` (the second fixes what CI's Windows job found); CI passed on
+`c1a64ed`, all jobs. **It has not been reviewed yet.**
+
+**Next task**: 3, after the owner's go-ahead. Push it when done and stop. **Open with the owner**:
+nothing.
+
+**Tools**: the full-suite runner and the guard-probe harness are in `research/tools/`. Review
+handoffs marked private are not copied into this repo.
 
 ## The yardstick for every review
 
