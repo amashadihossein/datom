@@ -27,10 +27,14 @@ start of task 1).
 
 **Status**: requirements and design approved by the owner on 2026-12-24; task list approved the
 same day with the changes of its review (`reviews.md`). Tasks 1-5 done, reviewed and approved.
-Task 6 done, **not reviewed yet**.
+Task 6 done (`e087aad`); no review of it is recorded yet. Its commit skipped CI.
 
-**Next**: the review of task 6, then the purity audit, then task 7, each on the owner's go-ahead.
-**Open with the owner**: nothing.
+**Purity audit**: done by Claude Code (the owner, 2026-12-24). He holds the results; none of them
+is recorded or acted on yet.
+
+**Next**: the owner gives the audit's results. Check each finding against the code, say which
+hold and what would change, and wait for his go-ahead. Record them in `reviews.md`. Task 7 comes
+after. **Open with the owner**: whether task 6 has been reviewed.
 
 **Tools**: the full-suite runner and the guard-probe harness are in `research/tools/`. Review
 handoffs marked private are not copied into this repo.
@@ -199,6 +203,8 @@ validator accepts `NA`), 5 (the field lists in `test-read-write.R`, `test-write-
 - [ ] **7. Docs, end to end, and completion** (R11)
   - `?datom_write`, `?datom_sync`, `?datom_check_hashable`, `?datom_get_parents` (sorted order); the vignettes R11 names; `NEWS.md`;
     `dev/datom_specification.md`; the notes in `dev/notes/` and their index; "no pathway impact".
+  - NEWS, found in task 6: a set moves to its members' new versions with `datom_sync()` followed
+    by `datom_write_set()`; the sync alone saves nothing.
   - The `dev/e2e-*.R` scripts (the S3 ones with the owner's credentials); `devtools::check()`.
   - Spec completion: `dev/history.md`, `dev/README.md`, the PR marked ready.
   - Acceptance: AC10, AC11.
