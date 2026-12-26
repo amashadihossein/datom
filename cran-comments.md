@@ -1,48 +1,50 @@
 ## Submission
 
-This is a feature release, 0.1.2 -> 0.2.0.
+This is a feature release, 0.2.0 -> 0.3.0.
 
-It adds a second kind of artifact, a "set": a named, versioned, citable list of
-exact versions of other tables, which stores no data of its own. To make room
-for it, one key in the package's own manifest file is renamed (`tables` ->
-`artifacts`); existing repositories are converted automatically, with no manual
-migration. Every manifest and metadata document now also records a format
-number, so a version of the package that meets a repository it cannot fully
-account for refuses to write rather than writing a file it does not understand.
+A command that stops partway now finishes when run again; a project can be
+written without a GitHub token, with a folder as its git remote; and S3 keys can
+come from a function, for credentials that expire.
 
-This submission follows 0.1.2 (published 2026-09-08) by less than a month,
-sooner than the usual interval between updates. The reason: this release
-changes the format of the package's manifest file, and the package is being
-presented publicly for the first time on 2026-10-20. Having 0.2.0 on CRAN
-before then means the first wave of new users does not start on a version they
-would then need to migrate away from. 0.1.2 was a patch release that only fixed
-check failures.
+It has breaking changes, listed first in `NEWS.md`. The largest: this version
+reads projects made with earlier releases but does not write to them. The package
+is marked experimental and has no reverse dependencies.
+
+Minimum versions rise: `arrow (>= 17.0.0)` and `paws.storage (>= 0.8.0)` in
+Imports, `git2r (>= 0.33.0)` and `testthat (>= 3.3.0)` in Suggests.
 
 ## R CMD check results
 
-win-builder, R-devel: `Status: OK` -- 0 errors, 0 warnings, 0 notes.
+Local, `--as-cran` with the incoming checks and the PDF manual: 0 errors,
+0 warnings, 1 note.
 
-Local `--as-cran`: 0 errors, 0 warnings, 0 notes.
+The note is from "checking CRAN incoming feasibility". One address in
+`README.md`, `https://amashadihossein.github.io/datom/articles/try-offline.html`,
+returns 404. The article is new in this release and the site is published from
+the release branch, so the address should resolve once the release is merged
+(to re-check before submitting).
 
-Test suite: `[ FAIL 0 | WARN 0 | SKIP 2 | PASS 4687 ]`. Both skips are
-golden-vector parity checks whose reference script lives in `dev/`, which is
-`.Rbuildignore`d and therefore absent from the tarball; the checks skip cleanly
-when it is not present.
+Test suite:
+
+* in that check, as CRAN runs it: `[ FAIL 0 | WARN 0 | SKIP 44 | PASS 9847 ]`.
+  40 tests skip on CRAN; 4 need files that are not in the tarball.
+* in a Latin-1 session (`en_US.ISO8859-15`), from the source tree: 9802 passed,
+  0 failed; 49 tests skipped (40 on CRAN, 9 need a UTF-8 session).
+* the full suite from the source tree (`NOT_CRAN=true`): 10552 passed, 0 failed,
+  0 skipped.
 
 ## Test environments
 
-* win-builder, R-devel (2026-09-30 r90605 ucrt), x86_64-w64-mingw32 -- Status: OK
-* local macOS Tahoe 26.6.2, aarch64-apple-darwin24.4.0, R 4.5.2 (2025-10-31)
-* GitHub Actions, all passing on the submitted source:
+* local macOS Tahoe 26.7.3, aarch64-apple-darwin24.4.0, R 4.5.2 (2025-10-31)
+* GitHub Actions, all passing on commit `90457c9`, whose R code and tests are
+  those of this release (to run again on the release pull request):
   * macos-latest, R release
   * windows-latest, R release
   * ubuntu-latest, R release
   * ubuntu-latest, R oldrel-1
   * ubuntu-latest, R devel
-
-The `ubuntu-latest` release job sets `init.defaultBranch` to `main` before
-running the suite, so the class of failure fixed in 0.1.2 stays exercised on
-Linux in CI.
+  * ubuntu-latest, R release, without the suggested packages
+* win-builder, R-devel: to run
 
 ## Spelling
 
