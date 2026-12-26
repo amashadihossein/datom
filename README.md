@@ -133,7 +133,7 @@ Or install the development version from GitHub:
 
 ``` r
 # install.packages("pak")
-pak::pak("amashadihossein/datom")
+pak::pak("amashadihossein/datom@dev")
 ```
 
 ## A two-minute tour

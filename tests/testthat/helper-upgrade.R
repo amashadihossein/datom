@@ -5,7 +5,7 @@
 expect_upgrade_hint <- function(msg, schema_pointer) {
   msg <- cli::ansi_strip(paste(msg, collapse = "\n"))
   expect_match(msg, 'install.packages("datom")', fixed = TRUE)
-  expect_match(msg, 'remotes::install_github("amashadihossein/datom")', fixed = TRUE)
+  expect_match(msg, 'remotes::install_github("amashadihossein/datom@dev")', fixed = TRUE)
   if (schema_pointer) {
     expect_match(msg, "?datom_schema", fixed = TRUE)
   } else {

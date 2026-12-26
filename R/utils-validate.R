@@ -288,7 +288,7 @@ NULL
 .datom_upgrade_bullets <- function(schema_pointer = TRUE) {
   c(
     "i" = "Upgrade with {.code install.packages(\"datom\")}, or \\
-           {.code remotes::install_github(\"amashadihossein/datom\")} for a \\
+           {.code remotes::install_github(\"amashadihossein/datom@dev\")} for a \\
            development build.",
     if (schema_pointer) {
       c("i" = "See {.code ?datom_schema} for which datom version reads this repo.")
