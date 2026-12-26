@@ -5,7 +5,8 @@ inclusion: always
 
 Applies to chat responses, checkpoint messages, and design proposals. It does **not** apply to
 `R/` code comments, roxygen, spec documents, or commit messages -- those keep the existing
-conventions in `.github/copilot-instructions.md`.
+conventions in `.github/copilot-instructions.md`. One exception: the opening of a spec's
+`design.md` follows "Show me where we are".
 
 ## The core rule
 
@@ -15,20 +16,24 @@ the decision it refers to. Explain the thing, then name it -- never the reverse.
 ## Show me where we are
 
 I want to take part as a design partner, not only approve. **Open every design, decision,
-checkpoint and review by placing it**, in three lines at most:
+checkpoint and review by placing it**, in three lines at most, above the TLDR:
 
 - **Where:** the block the work sits in, what that block is for, and which blocks it touches.
-- **What changes there:** above all, what one block now asks of another that it did not before.
-- **How far along:** this step, and what it leads to.
+- **Between blocks:** what changes there, above all what one block now asks of another that it did
+  not before.
+- **Step:** how far along this is, and what it leads to.
 
-> **Where we are:** *documents*, the block that decides a version's id; *tables* and *sets* use it
-> when they write.
-> **What changes:** the id will come from the values, not from the file's text. No block asks
+> **Where:** *documents*, the block that decides a version's id; *tables* and *sets* use it when
+> they write.
+> **Between blocks:** the id will come from the values, not from the file's text. No block asks
 > anything new of another.
 > **Step:** the second of three choices in this design. Next: what happens to existing projects.
 
 Say it once per discussion, and again when we move to another block. When a change touches more
 than two blocks, or how they connect, draw it small: before and after.
+
+Docs, CI and release work sit in no block: write "Where: no block (docs only)", leave out "Between
+blocks", and keep "Step".
 
 ### The blocks serve the design
 

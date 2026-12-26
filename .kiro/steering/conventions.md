@@ -12,5 +12,6 @@ matching files are open (the `notes-*` steering rules); `dev/engineering-notes.m
 and loads with any R file (the `engineering-notes` steering rule). This keeps the always-on context
 small.
 
+The development hub, `dev/README.md`, loads with its own steering rule, `dev-hub.md`.
+
 #[[file:.github/copilot-instructions.md]]
-#[[file:dev/README.md]]

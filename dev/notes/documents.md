@@ -137,7 +137,7 @@ which one a new field lands on decides whether the release is free or costs ever
 
 - **Adding either kind still forces every writer in the fleet to upgrade**, through the vocabulary
   check rather than through identity, so "additive is free" is only ever free *for readers*. See the
-  forward-compatibility rules in `dev/schema-evolution.md`.
+  forward-compatibility section of `.github/copilot-instructions.md`.
 
 - **Both lists are guarded by tests that fail when a builder gains a field, in both directions**
   (`test-utils-sha.R`): every field a builder emits must be classified, and nothing may be classified

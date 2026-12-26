@@ -16,7 +16,7 @@ section can begin mid-sentence.
 
 ## Schema evolution
 
-Where the rules in `dev/schema-evolution.md` came from (until 2026-12 a section of the instructions).
+Where the section "Schema Evolution and Forward Compatibility" came from.
 
 Added 2026-08-23, from the datom-sets spec. The goal this serves: **code that worked once keeps
 working.** A pinned analysis should not stop reading a repo because someone else upgraded datom.
