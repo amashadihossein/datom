@@ -369,8 +369,9 @@ in Kiro (native specs) and Copilot (read/maintain the same `.kiro/specs/` files)
    a. Read `dev/README.md` and relevant dev docs (spec, architecture) to understand current state.
    b. Create a feature branch off `dev`: `git checkout -b spec/{feature} dev`.
    c. The plan lives in the spec under `.kiro/specs/{feature}/`: `requirements.md` (goal +
-      acceptance criteria), `design.md` (context, design, invariants, correctness
-      properties), `tasks.md` (the state block at the top, then the chunk breakdown + status),
+      acceptance criteria), `design.md` (first where it sits among the blocks and what changes
+      there, as in `.kiro/steering/communication.md`, "Show me where we are"; then context,
+      design, invariants, correctness properties), `tasks.md` (the state block at the top, then the chunk breakdown + status),
       `reviews.md` (review rounds: each finding, whether it was verified, the outcome, and where
       the outcome differs from the review; never in `tasks.md`). If the spec does not yet exist,
       create it (requirements → design → tasks) — do NOT create a `dev/phase_*.md`. Flag any
@@ -403,7 +404,7 @@ in Kiro (native specs) and Copilot (read/maintain the same `.kiro/specs/` files)
 5e. **Approval signals are explicit, not contextual**: The following are NOT approval to proceed: silence, a question about the work just done, a comment about model behavior, a request to "queue" a model switch, or any message that does not directly address the next action. Explicit approval looks like: "go ahead", "yes", "do it", "proceed", "continue", or equivalent affirmatives directed at the next step.
 5c. **Before retrying any remote-mutating action, verify remote state first**: Before a second attempt at `gh issue create`, `git push`, `gh pr create`, etc., run a read-only check (`gh issue list`, `git log --remotes`, `gh pr list`) to confirm whether the first attempt already succeeded. Acting on stale local evidence is how duplicates happen.
 7. **Spec completion is mandatory**: When all tasks are done, harvest durable learnings (API/design → `dev/datom_specification.md`; lookup/traversal routes → `dev/datom_pathways.md`; gotchas/pitfalls → `dev/engineering-notes.md`; conventions → these instructions; ecosystem → `dev/daapr_architecture.md`; deferrals → `dev/backlog.md`), add a row at the top of `dev/history.md` (date, test count, summary, link to the spec), update the `dev/README.md` Active Specs table, and commit. **Specs persist — do NOT delete them** (this replaces the old "delete the phase doc" rule). Then PR into `dev` + merge + delete the branch (remote and local). Squash or merge, but **a merge commit when the branch's commit ids are cited elsewhere** (a spec's `tasks.md`, `.git-blame-ignore-revs`): a squash or rebase leaves those ids pointing at nothing on `dev`. Do NOT start the next spec until this is done.
-7a. **`NEWS.md` states what changed, whether it breaks, and what to do — reasoning goes elsewhere.** One or two lines per change, with the upgrade-critical items first, because a reader who stops after two items must have hit the two that can cost them data or discovery. Detail belongs in roxygen (per-verb behaviour, refusals, return shape) or a vignette (cross-cutting narrative), and NEWS points at it: `?verb`, `vignette("name")`. **Never cite `dev/` or `.kiro/` from NEWS, a vignette, or roxygen** — both are `.Rbuildignore`d, so from an installed package those paths do not exist. (Background: "Why NEWS never cites dev/ or .kiro/".) **Do not delete an explanation that has nowhere to go** — verbose beats lost, so move the destination first and cut second. (Background: "The NEWS slimming precedent", which names the record format to reuse.)
+7a. **Before editing `NEWS.md`, read "Writing NEWS" in `dev/notes/docs.md`.** Never cite `dev/` or `.kiro/` from NEWS, a vignette or roxygen.
 
 ## Model Escalation
 

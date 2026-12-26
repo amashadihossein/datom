@@ -83,6 +83,7 @@ commit with `git log --oneline -1 -- R/ man/ tests/ vignettes/`.
 
 ### `dev/notes/docs.md`
 
+- Writing NEWS
 - _pkgdown.yml index must be kept in sync
 - pkgdown renders every vignettes/*.Rmd, regardless of the _pkgdown.yml index
 - Deferred vignette suite lives in dev/vignettes-deferred/

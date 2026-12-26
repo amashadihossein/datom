@@ -1,5 +1,7 @@
 # datom's blocks, bottom to top. A function may call functions in its own block
 # and in blocks listed earlier in this file, never in a block listed later.
+# The list follows the design: when a better design wants other blocks, agree the
+# change with the owner and edit this file, rather than bend the code to fit it.
 #
 # [name] starts a block; the files below it belong to it. Lines starting with >
 # straight after a block name hold its purpose. Blank lines and # lines are

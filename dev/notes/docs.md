@@ -3,6 +3,12 @@
 Vignettes, pkgdown and the documentation build.
 Loaded when a vignette, `_pkgdown.yml` or `NEWS.md` is open (`.kiro/steering/notes-docs.md`). Every note, and where it lives: `dev/engineering-notes.md`.
 
+### Writing NEWS
+
+**`NEWS.md` states what changed, whether it breaks, and what to do — reasoning goes elsewhere.** One or two lines per change, with the upgrade-critical items first, because a reader who stops after two items must have hit the two that can cost them data or discovery. Detail belongs in roxygen (per-verb behaviour, refusals, return shape) or a vignette (cross-cutting narrative), and NEWS points at it: `?verb`, `vignette("name")`. **Never cite `dev/` or `.kiro/` from NEWS, a vignette, or roxygen** — both are `.Rbuildignore`d, so from an installed package those paths do not exist. (Background: "Why NEWS never cites dev/ or .kiro/".) **Do not delete an explanation that has nowhere to go** — verbose beats lost, so move the destination first and cut second. (Background: "The NEWS slimming precedent", which names the record format to reuse.) "Background" is `dev/conventions-background.md`.
+
+### Vignettes and pkgdown
+
 - **`_pkgdown.yml` index must be kept in sync**: Adding a new exported symbol requires a matching entry in `_pkgdown.yml`. `pkgdown::build_site()` errors with "N topics missing from index" otherwise. Check after every phase that adds exports.
 
 - **pkgdown renders every `vignettes/*.Rmd`, regardless of the `_pkgdown.yml` index**: to *exclude* an article from the built site you must physically relocate the `.Rmd` out of `vignettes/` (e.g. into build-ignored `dev/`), not just drop it from the `articles:` index. Conversely, every `.Rmd` left in `vignettes/` MUST appear in exactly one `articles:` group or `pkgdown::build_site()` is noisy/incomplete. Verify the index matches disk: parse `_pkgdown.yml`, `setdiff()` the indexed basenames against `basename(Sys.glob("vignettes/*.Rmd"))` both ways -- both must be empty. (The earlier index gotcha below is the `reference:`/exports analogue of this.)

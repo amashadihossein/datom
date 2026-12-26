@@ -48,3 +48,9 @@ Added 2026-09-20, from Task 17 of the datom-sets spec. Before it, four of roughl
 rows carried an issue and all four had been filed in one batch out of a single design audit — so
 what existed was a habit rather than a rule, and a row's persistence depended on which week it was
 discovered.
+
+## Drafts (queued, not active)
+
+| Draft | Doc | Captured | Notes |
+|-------|-----|----------|-------|
+| datomanager Phase 19: gov_migrate_data() | [draft_managed_migration.md](draft_managed_migration.md) | 2026-05-02 | Governed migration verb. Requires gov; atomic copy + `ref.json` switch + `migration_history.json` record; cross-backend s3<->local. datom Phase 22 (storage extension API) shipped 2026-06-10 -- the six `datom_storage_*` / `datom_repo_*` exports are the stable platform surface Phase 19 calls into. datomanager package scaffold is the remaining prerequisite. See draft for Phase 19 spec and acceptance criteria. |
