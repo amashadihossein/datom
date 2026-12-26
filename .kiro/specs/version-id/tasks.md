@@ -31,10 +31,12 @@ Purity audit and test coverage review done on 2026-12-24 and recorded in `review
 behaviour changed.
 
 **Task 7**: docs, NEWS and the two reviews' points are committed. The offline end-to-end scripts
-and `devtools::check()` passed. **Open**: CI on that commit; the three S3 scripts, which the owner
-runs (`dev/e2e-solo-s3.R` in both modes, `dev/e2e-sets-s3.R`, `dev/e2e-vignettes-s3.R`). Then spec
-completion in a second commit: `dev/history.md`, `dev/README.md`, this task ticked, the PR marked
-ready.
+and `devtools::check()` passed. CI passed on `9bf9c42`, every job. Of the S3 scripts, the owner
+reports `dev/e2e-solo-s3.R` (both modes) and `dev/e2e-sets-s3.R` passed (2026-12-25).
+`dev/e2e-vignettes-s3.R` stopped on an article's company-GitHub example, which it now skips.
+**Open**: the owner re-runs that script, which also confirms the articles' version ids on S3. Then
+spec completion in a further commit: `dev/history.md`, `dev/README.md`, this task ticked, the PR
+marked ready.
 
 **Tools**: the full-suite runner and the guard-probe harness are in `research/tools/`. Review
 handoffs marked private are not copied into this repo.
