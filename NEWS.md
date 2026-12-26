@@ -10,6 +10,11 @@
   still work. Keep writing it with the release it was made with, or create a
   new project and write its tables into it; version history is not carried
   over (#156, `?datom_write`).
+* **A push the git remote refuses now stops the command**
+  (`datom_push_not_allowed`), for example on a protected branch you may not push
+  to. Before, `datom_write()` reported success and readers got a version the
+  remote never received. Now nothing is published. Whoever writes data must be
+  allowed to push to the publish branch (`?datom_write`).
 * **Breaking:** text R cannot turn into UTF-8 stops a write, naming the place,
   with nothing changed. A Latin-1 CSV that imports today is refused:
   `datom_sync()` reports the file and imports the others. Stored tables read as
@@ -178,6 +183,10 @@
   `datom_repo_push()`, `datom_repo_commit()`, `datom_repo_attach_governance()`
   and `datom_repo_set_data_store()` say when the commits they push hold a datom
   version readers cannot see yet (#155).
+
+* `datom_repo_push()` and `datom_repo_commit()` no longer stop with "a character
+  vector argument expected" when the commits to push cancel each other out, for
+  example one adding a file and the next removing it.
 
 * Requires `paws.storage` 0.8.0 or later. Data files are uploaded only if
   absent, with a checksum; an S3-compatible service that rejects either stops
