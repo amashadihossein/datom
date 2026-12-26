@@ -305,10 +305,10 @@
     {
       blob <- git2r::revparse_single(repo, paste0(sha, ":", rel))
       text <- paste(git2r::content(blob), collapse = "\n")
-      # `fromJSON()`'s defaults, matching every other site that hashes a
-      # metadata document read off disk -- the canonical form is type-agnostic,
-      # but reading it two ways in two places invites the drift anyway.
-      doc <- jsonlite::fromJSON(text)
+      Encoding(text) <- "UTF-8"
+      # simplifyVector = FALSE, as every site that computes an id over a parsed
+      # document: an array of one string must not become the string.
+      doc <- jsonlite::fromJSON(text, simplifyVector = FALSE)
       if (!is.list(doc) || is.null(names(doc))) NULL else doc
     },
     error = function(e) NULL

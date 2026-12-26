@@ -5,7 +5,8 @@
 # Confirms datom is fully functional standalone on S3 after the gov-seam
 # lift-out:
 #   init -> write -> read -> derived table (parents + source_lineage) ->
-#   validate / status -> datom_repo_delete (via sandbox_down)
+#   custom metadata read back from S3 -> validate / status ->
+#   datom_repo_delete (via sandbox_down)
 #
 # Mirrors the data-side feature coverage of the old gov-attached dev/e2e-test.R,
 # minus everything that now lives in datomanager (datom_init_gov,
@@ -210,6 +211,29 @@ tryCatch({
   stopifnot("recomputed union matches recorded source_lineage" =
               identical(sort(vapply(recomputed, key3, character(1))),
                         sort(vapply(src, key3, character(1)))))
+
+  # ---- CUSTOM METADATA through the S3 writer and reader ----
+  # A number that needs 17 digits and accented text, which the unit tests only
+  # send to a mocked S3 client.
+  cat("\n=== WRITE custom metadata, read it back from S3 ===\n")
+  custom <- list(alpha = 0.05, dose = 0.1 + 0.2, site = "caf\u00e9")
+  write_custom <- function() {
+    datom_write(conn, data = summary_trt_by_sex, name = "custom_meta",
+                metadata = custom)
+  }
+  write_custom()
+  stored <- .datom_storage_read_json(
+    conn, .datom_artifact_meta_key("custom_meta", "metadata")
+  )
+  recorded <- datom_history(conn, "custom_meta", short_hash = FALSE)$version[[1L]]
+  stopifnot(
+    "custom metadata read from S3 is not what was written" =
+      identical(stored$custom, custom),
+    "the document in S3 does not give the recorded version id" =
+      identical(.datom_compute_metadata_sha(stored), recorded),
+    "the same write again should record nothing" =
+      identical(write_custom()$action, "none")
+  )
 
   # ---- KEY RENEWAL (function mode) ----
   # The function's keys are due for renewal 10 s after each call; wait until

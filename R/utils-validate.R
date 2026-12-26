@@ -467,10 +467,9 @@ NULL
 
 #' Is a Value a Single Non-Empty, Non-Missing String?
 #'
-#' The field test used by the member validator. Deliberately **stricter than
-#' `.datom_validate_parents()`'s equivalent**, which accepts `NA_character_`:
-#' that value is character, has length 1, and `nzchar(NA_character_)` is `TRUE`,
-#' so the obvious three-part test lets it through. A missing value in a member's
+#' The field test used by the member validator. `NA` is asked about by itself:
+#' `NA_character_` is character, has length 1, and `nzchar(NA_character_)` is
+#' `TRUE`, so a three-part test lets it through. A missing value in a member's
 #' `id` would be spliced into a storage key or written into a citable payload,
 #' so it is refused here.
 #'
@@ -565,6 +564,18 @@ NULL
       "i" = "An unnamed or blank key has no meaning as a tag."
     ))
   }
+  lost_keys <- .datom_text_lost(keys)
+  if (any(lost_keys)) {
+    key <- .datom_readable(keys[lost_keys][[1L]])
+    cli::cli_abort(
+      bullets(
+        "The key {.val {key}} in {.field {what}} holds text R cannot turn into \\
+         UTF-8.",
+        "i" = .datom_text_way_out()
+      ),
+      class = "datom_text_not_utf8"
+    )
+  }
   if (anyDuplicated(keys) > 0L) {
     dup <- unique(keys[duplicated(keys)])
     cli::cli_abort(bullets(
@@ -577,6 +588,15 @@ NULL
   for (k in keys) {
     label <- paste0(what, "$", k)
     vals <- .datom_sv1_as_strings(tags[[k]], label)
+    if (any(.datom_text_lost(vals))) {
+      cli::cli_abort(
+        bullets(
+          "{.field {label}} holds text R cannot turn into UTF-8.",
+          "i" = .datom_text_way_out()
+        ),
+        class = "datom_text_not_utf8"
+      )
+    }
     if (length(vals) > 0L && !all(nzchar(vals))) {
       cli::cli_abort(bullets(
         "{.field {label}} contains an empty label.",

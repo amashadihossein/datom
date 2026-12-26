@@ -41,12 +41,14 @@ commit with `git log --oneline -1 -- R/ man/ tests/ vignettes/`.
 - A cli::cli_alert_warning() is a MESSAGE, not a condition of class warning; also relevant to `dev/notes/testing.md`
 - cli pluralization
 - cli dot-literals
+- Text datom did not write goes into a cli message as data, never pasted into its text
 - glue + cli markup incompatibility
 - NA-safe optional-string guards
 - Interpolating two values into one {.code ...} span splits it
 - Validate SHA-like inputs before splicing into a storage key; also relevant to `dev/notes/storage.md`
 - A compatibility check must sit OUTSIDE any handler that softens read errors; also relevant to `dev/notes/documents.md`
 - {.datom_supported_schema} is cli markup, not a value
+- In a session without a UTF-8 locale, R rewrites good text on the way out, and reads unmarked bytes as something else
 - Non-ASCII characters in R source and vignettes; also relevant to `dev/notes/docs.md`
 - The ASCII-only rule for R/ is currently aspirational, not enforced -- 22 pre-existing non-ASCII characters live in 7 files
 - In roxygen, a paragraph after the last @param belongs to that @param
@@ -60,6 +62,8 @@ commit with `git log --oneline -1 -- R/ man/ tests/ vignettes/`.
 
 - sandbox_store_local() / sandbox_store() accept attach_gov = TRUE (default)
 - A test file cannot see setup.R's namespace swaps by calling them directly (under R CMD check)
+- testthat sorts as the C locale does, so it hides a sort that follows the session
+- A test that expects unreadable bytes needs a UTF-8 session
 - Run new test files under BOTH run modes before declaring them green
 - Testing storage side effects without mocking storage
 - conditionMessage() on a cli error carries terminal escape codes; also relevant to `dev/notes/rules.md`
@@ -71,6 +75,7 @@ commit with `git log --oneline -1 -- R/ man/ tests/ vignettes/`.
 - A criterion that names a mechanism needs an assertion for the mechanism
 - Probing a guard: the procedure, and the two ways a probe lies
 - An offline stand-in cannot test the configuration it stands in for
+- A mocked requireNamespace() can hide cli from every later test
 - Timestamped test resources trade a loud failure for a quiet one
 - Keychain prompts are per-binary on macOS, so a script that reads one will nag
 - Tests without suggested packages: which tests need a guard, and where it goes
@@ -85,6 +90,9 @@ commit with `git log --oneline -1 -- R/ man/ tests/ vignettes/`.
 
 ### `dev/notes/identity.md`
 
+- writeBin() on text converts to the session's encoding
+- datom-mv1: the version id, from values
+- A radix sort compares a Latin-1 string by its Latin-1 bytes
 - datom-cv1 identity (issue #72, landed pre-0.1.0)
 - datom-sv1 set identity (issue #89, spec .kiro/specs/datom-sets/)
 
@@ -127,7 +135,9 @@ commit with `git log --oneline -1 -- R/ man/ tests/ vignettes/`.
 ### `dev/notes/documents.md`
 
 - A metadata field name that is CLASSIFIED but not yet WRITTEN is invisible to carry-forward, so classifying one early is not free
-- metadata SHA uses JSON canonical form
+- Write a document that can hold custom with .datom_to_json(), never toJSON() or write_json()
+- jsonlite renames a list element with no name, or a repeated one
+- A document with no version_algo is hashed as JSON text
 - metadata SHA selects fields by ALLOWLIST, and the obligation runs the other way from what you would guess
 - The exclusion list is not the same idea as "volatile"
 - Retiring a metadata field means: stop writing it, keep classifying it

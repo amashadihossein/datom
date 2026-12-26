@@ -19,7 +19,19 @@ Loaded when one of the block's `R/` files is open (`.kiro/steering/notes-documen
   (`test-utils-sha.R`) with the reason, which is what makes the next person meet the decision instead
   of inheriting it.
 
-- **metadata SHA uses JSON canonical form**: `.datom_compute_metadata_sha()` hashes `jsonlite::toJSON()` output with `serialize = FALSE`, not the R object. This is critical — R's `serialize()` is type-sensitive (`10L` ≠ `10`), so metadata round-tripped through JSON would produce a different SHA. Always test SHA stability with a JSON round-trip.
+- **Write a document that can hold `custom` with `.datom_to_json()`, never `toJSON()` or
+  `write_json()`.** Both round to four decimals, so `4e-05` is stored as `0`. The three writers
+  that can hold it are the clone's `metadata.json` and the two storage JSON writers. It writes
+  numbers only under `custom` in full; every other byte is what `toJSON()` writes.
+  `write_json()` passes `useBytes = TRUE`, so whatever replaces it must too.
+
+- **jsonlite renames a list element with no name, or a repeated one** (`list(a = 1, 2)` is
+  written `{"a":1,"2":2}`; two `a`s become `a` and `a.1`), so memory and file differ and say
+  nothing. Refuse such names in anything a document records from the user.
+
+- **A document with no `version_algo` is hashed as JSON text** (one that names `datom-mv1`, as
+  every document written from 0.3.0 does, is hashed from its values, see identity.md). For the
+  older kind `.datom_compute_metadata_sha()` hashes `jsonlite::toJSON()` output with `serialize = FALSE`, not the R object. This is critical — R's `serialize()` is type-sensitive (`10L` ≠ `10`), so metadata round-tripped through JSON would produce a different SHA. Test id stability with a JSON round-trip, for either kind.
 
 - **metadata SHA selects fields by ALLOWLIST, and the obligation runs the other way from what you
   would guess.** `.datom_compute_metadata_sha()` hashes exactly the fields named in

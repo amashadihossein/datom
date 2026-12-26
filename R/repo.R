@@ -480,7 +480,7 @@ datom_repo_attach_governance <- function(conn, gov_repo_url, gov_store,
       .datom_pass_credentials(e)
       cli::cli_warn(c(
         "governance.json storage upload failed.",
-        "x" = conditionMessage(e),
+        "x" = "{conditionMessage(e)}",
         "i" = "Local copy is intact. Readers with gov access resolve location from gov."
       ))
     }
@@ -1299,7 +1299,7 @@ datom_init_repo <- function(path = ".",
   # place rather than spelled out again here: a repo declares its format from
   # the moment it is created, before it holds a single artifact.
   manifest <- .datom_manifest_skeleton(project_name)
-  manifest$updated_at <- format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ")
+  manifest$updated_at <- format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
   manifest$summary <- list(
     total_tables = 0L,
     total_size_bytes = 0L,
@@ -1555,7 +1555,7 @@ datom_clone <- function(path, store, ...) {
     error = function(e) {
       cli::cli_abort(c(
         "Failed to clone {.url {remote_url}}.",
-        "x" = conditionMessage(e)
+        "x" = "{conditionMessage(e)}"
       ))
     }
   )

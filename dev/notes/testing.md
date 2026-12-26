@@ -35,6 +35,22 @@ Loaded when a file under `tests/testthat/` is open (`.kiro/steering/notes-testin
   box without covr installed -- run it with `_R_CHECK_FORCE_SUGGESTS_=false` (environmental, not
   a package defect).
 
+### testthat sorts as the C locale does, so it hides a sort that follows the session
+
+`test_that()` collates in the C locale, where `"B"` comes before `"a"`; most sessions put `"a"`
+first. A sort that lost `method = "radix"` therefore passes every test that does not change the
+collation: removing it from each of the seven sorts behind a version id or a set's `data_sha` left
+them all green (coverage review of the `version-id` spec). Set
+`withr::local_collate("en_US.UTF-8")`, skip if no locale sorts `"a"` first, and compare with what
+`withr::with_collate("C", ...)` gives.
+
+### A test that expects unreadable bytes needs a UTF-8 session
+
+In a Latin-1 session the byte `e9` is a perfectly good e-acute, so a test that writes it and
+expects a refusal fails there. Such a test starts with
+`skip_if_not(isTRUE(l10n_info()[["UTF-8"]]), "needs a UTF-8 session")`. No CI leg has a Latin-1
+session; the run that shows it is in `dev/releasing.md`.
+
 ### Testing storage side effects without mocking storage
 
 Techniques from the S1-S6 integration suite (`tests/testthat/test-identity-contract.R`). They
@@ -351,6 +367,18 @@ after a stand-in: anything the stand-in itself had to change.
 The fix in that case was to stop building a second store and reuse the component
 the run already had, dropping only the PAT -- so there is one credential path
 rather than two that can drift.
+
+The article runner's offline backend (`dev/e2e-vignettes-s3.R`) swallows whatever extra settings a
+chunk passes to its stand-in store. An example chunk with a made-up organisation and server
+therefore passed offline and stopped the real run (2026-12-25). When a chunk is added to those two
+articles, decide whether the script should skip it.
+
+### A mocked `requireNamespace()` can hide `cli` from every later test
+
+rlang remembers, from the first error message it formats, whether `cli` is there. A test that mocks
+`requireNamespace()` and runs first makes it decide there is none, and later tests that read message
+text fail (33 of them, with one file run first). `tests/testthat/setup.R` formats one `cli` error
+before any test for that reason.
 
 ### Timestamped test resources trade a loud failure for a quiet one
 

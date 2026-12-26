@@ -7,7 +7,7 @@
 # stored manifest, and a deleted branch would leave stored versions no commit on
 # the main line explains.
 #
-# One helper decides it, so the private lanes of #166 (a write off the publish
+# One helper decides it, so code-tracked mode (#166: a write off the publish
 # branch goes to that branch's own store) can replace the refusal in one place.
 #
 # Where it runs: inside the shared write check (`.datom_check_write_entry()`),

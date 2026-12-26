@@ -165,10 +165,10 @@ x <- datom_sync(
 )
 #> v Applied 4 rows: 4 added, 0 repointed.
 #> project study001-imported:
-#>   ae  added at 075773e9
-#>   dm  added at 773e6862
-#>   ex  added at 8dbcc9a7
-#>   lb  added at 435bccb0
+#>   ae  added at 642882e5
+#>   dm  added at 02584a9e
+#>   ex  added at b3d7ef5f
+#>   lb  added at 7dc162e5
 #> i Nothing has been written. Write the set with `datom_write_set(conn, x)`.
 
 v1 <- datom_write_set(
@@ -176,7 +176,7 @@ v1 <- datom_write_set(
   members = x,
   tags    = list(description = "Liver safety, study001")
 )
-#> v Wrote set "study001-liver-safety" (4 members): "d2d0456b"
+#> v Wrote set "study001-liver-safety" (4 members): "8d8585f9"
 ```
 
 `datom_sync()` adds one member per `new` row, labelled `type = "input"` unless
@@ -193,7 +193,7 @@ The write returns the new version invisibly:
 
 ```{r v1-version}
 v1$metadata_sha
-#> [1] "d2d0456b719244fe18d01f74a59b4e77637108405b716037c8e8b960dc15d786"
+#> [1] "8d8585f9404dd1905321d70531f7c48120e16c03980b6f84ca2d6c0d9d5db6ec"
 ```
 
 That string is the citation. Put it in a report and it resolves to these four
@@ -258,7 +258,7 @@ liver_flags_written <- datom_write(
     x     = x
   )
 )
-#> v Wrote "liver_flags" (full): "dafdb954"
+#> v Wrote "liver_flags" (full): "c4bae5f4"
 
 x <- datom_add_member(
   x       = x,
@@ -274,7 +274,7 @@ v2 <- datom_write_set(
   members       = x,
   include_paths = "R"
 )
-#> v Wrote set "study001-liver-safety" (5 members): "66d721f3"
+#> v Wrote set "study001-liver-safety" (5 members): "17085825"
 ```
 
 `datom_parent()` with `x` records each input as a parent of `liver_flags`, at
@@ -304,7 +304,7 @@ print(x)
 #> 
 #> -- datom set: "study001-liver-safety"
 #> * Project: "study001-liver-safety"
-#> * Version: "66d721f34ab2d8419b952fc267560218b06df6ea065669206277c1a1aa0a21ad"
+#> * Version: "17085825d5647fa245090886218558abeb477840e642e23cefb456fbfa36d9c9"
 #> * Members: 5
 #> * Tags: description=Liver safety, study001
 #>   * ae (table) type=input
@@ -355,8 +355,8 @@ set_history <- datom_history(conn = conn_read_liver_safety,
                              name = set_liver_safety, short_hash = TRUE)
 set_history[, c("version", "commit_message")]
 #>    version                              commit_message
-#> 1 66d721f3  Update study001-liver-safety: add 1 member
-#> 2 d2d0456b Update study001-liver-safety: add 4 members
+#> 1 17085825  Update study001-liver-safety: add 1 member
+#> 2 8d8585f9 Update study001-liver-safety: add 4 members
 
 datom_get_set(
   conn    = conn_read_liver_safety,
@@ -366,7 +366,7 @@ datom_get_set(
 #> 
 #> -- datom set: "study001-liver-safety"
 #> * Project: "study001-liver-safety"
-#> * Version: "d2d0456b719244fe18d01f74a59b4e77637108405b716037c8e8b960dc15d786"
+#> * Version: "8d8585f9404dd1905321d70531f7c48120e16c03980b6f84ca2d6c0d9d5db6ec"
 #> * Members: 4
 #> * Tags: description=Liver safety, study001
 #>   * ae (table) type=input
@@ -391,15 +391,15 @@ manifest <- datom_sync_manifest(conn = conn_write_imported)
 
 synced <- datom_sync(conn = conn_write_imported, manifest = manifest)
 #> i Syncing 5 tables...
-#> v Wrote "ae" (full): "97e2a95a"
+#> v Wrote "ae" (full): "611e8e95"
 #> v "ae" synced (changed).
-#> v Wrote "dm" (full): "a87789e0"
+#> v Wrote "dm" (full): "495fb901"
 #> v "dm" synced (changed).
-#> v Wrote "ex" (full): "b59939d6"
+#> v Wrote "ex" (full): "27c3128c"
 #> v "ex" synced (changed).
-#> v Wrote "lb" (full): "dc682195"
+#> v Wrote "lb" (full): "50ce5673"
 #> v "lb" synced (changed).
-#> v Wrote "vs" (full): "28c748b0"
+#> v Wrote "vs" (full): "02575181"
 #> v "vs" synced (new).
 #> i Sync complete: 5 succeeded, 0 failed, 0 skipped.
 ```
@@ -432,11 +432,11 @@ x <- datom_sync(
 )
 #> v Applied 5 rows: 1 added, 4 repointed.
 #> project study001-imported:
-#>   ae  075773e9 -> 97e2a95a
-#>   dm  773e6862 -> a87789e0
-#>   ex  8dbcc9a7 -> b59939d6
-#>   lb  435bccb0 -> dc682195
-#>   vs  added at 28c748b0
+#>   ae  642882e5 -> 611e8e95
+#>   dm  02584a9e -> 495fb901
+#>   ex  b3d7ef5f -> 27c3128c
+#>   lb  7dc162e5 -> 50ce5673
+#>   vs  added at 02575181
 #> i Nothing has been written. Write the set with `datom_write_set(conn, x)`.
 ```
 
@@ -460,7 +460,7 @@ liver_flags_written <- datom_write(
     x     = x
   )
 )
-#> v Wrote "liver_flags" (full): "0f89dd1b"
+#> v Wrote "liver_flags" (full): "18d4ccf6"
 
 x <- datom_update_members(
   x    = x,
@@ -469,7 +469,7 @@ x <- datom_update_members(
 )
 #> v Repointed 1 member, of 1 selected.
 #> project study001-liver-safety:
-#>   liver_flags  dafdb954 -> 0f89dd1b
+#>   liver_flags  c4bae5f4 -> 18d4ccf6
 #> i Nothing has been written. Write the set with `datom_write_set(conn, x)`.
 
 v3 <- datom_write_set(
@@ -477,7 +477,7 @@ v3 <- datom_write_set(
   members       = x,
   include_paths = "R"
 )
-#> v Wrote set "study001-liver-safety" (6 members): "35e39f62"
+#> v Wrote set "study001-liver-safety" (6 members): "670b6728"
 ```
 
 `datom_update_members()` moves the selected members to their project's current

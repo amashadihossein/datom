@@ -1,6 +1,6 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: ['**/R/utils-sha.R', '**/R/version-commit.R', '**/R/forward-compat.R', '**/R/manifest-rebuild.R', '**/R/manifest.R', '**/R/conn-class.R', '**/R/version-notes.R']
+fileMatchPattern: ['**/R/utils-sha.R', '**/R/custom-metadata.R', '**/R/version-commit.R', '**/R/forward-compat.R', '**/R/manifest-rebuild.R', '**/R/manifest.R', '**/R/conn-class.R', '**/R/version-notes.R']
 ---
 
 # datom -- engineering notes: documents block (on demand)

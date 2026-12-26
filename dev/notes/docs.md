@@ -17,6 +17,8 @@ nothing checks their `#>` blocks, and the last hand-edited transcript shipped be
 headers, knit one chunk at a time into a transcript, then replace each chunk body mechanically,
 refusing if the recorded code differs from the vignette's. Five things it taught:
 
+- **A change to how version ids are computed leaves every saved `#>` version stale, and nothing
+  fails.** Run the script (its offline backend prints the same ids) and compare.
 - **Label every chunk.** The runner finds chunks to skip or special-case by label. The
   unlabelled setup chunk purls as `## ----include = FALSE----`; read naively that is a chunk
   called `include`, and running it sets `eval = FALSE` for everything after.

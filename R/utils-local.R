@@ -232,8 +232,10 @@
   dest <- .datom_local_path(conn, key)
   fs::dir_create(fs::path_dir(dest))
 
-  json_text <- jsonlite::toJSON(data, auto_unbox = TRUE, pretty = TRUE)
-  writeLines(json_text, dest)
+  json_text <- .datom_to_json(data)
+  # The bytes as they are: without useBytes, a session without a UTF-8 locale
+  # rewrites accented text on the way to the file.
+  writeLines(json_text, dest, useBytes = TRUE)
   invisible(TRUE)
 }
 

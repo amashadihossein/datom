@@ -196,6 +196,16 @@
           "i" = remedy
         ))
       }
+      if (any(.datom_text_lost(id[[field]]))) {
+        fld <- paste0("id$", field)
+        cli::cli_abort(
+          c(
+            "Member {i}: {.field {fld}} holds text R cannot turn into UTF-8.",
+            "i" = .datom_text_way_out()
+          ),
+          class = "datom_text_not_utf8"
+        )
+      }
     }
 
     if (!id$kind %in% .datom_artifact_kinds) {

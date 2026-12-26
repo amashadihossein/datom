@@ -18,8 +18,8 @@
 #     sits, so the encoder never asks "what type is this?" and cannot have an
 #     unhandled answer.
 #   * EVERY COLLECTION IS SORTED AND DEDUPED -- tag keys, tag values, members.
-#     No carve-out. Sorting is method = "radix", i.e. C-locale byte order, so
-#     it is locale-independent.
+#     No carve-out. Sorting is method = "radix" over the UTF-8 bytes, so it is
+#     independent of the locale and of how a string's encoding is marked.
 #   * NO UNICODE NORMALIZATION. NFC and NFD are different tags. Normalization
 #     tables are versioned Unicode data, and nothing versioned belongs in an
 #     identity path -- that is the failure this whole regime exists to avoid.
@@ -34,9 +34,9 @@
 #   h(x)       = sha256(x)
 #
 #   str(s)     = h( 0x01 || utf8(s) )
-#   strset(v)  = h( 0x02 || concat( str(e) for e in sort(unique(v), radix) ) )
+#   strset(v)  = h( 0x02 || concat( str(e) for e in sort(unique(utf8(v)), radix) ) )
 #   map(m)     = h( 0x03 || concat( str(k) || strset(m[k])
-#                                   for k in sort(keys(m), radix) ) )
+#                                   for k in sort(keys(m), radix, by utf8(k)) ) )
 #
 #   member(x)  = h( 0x04 || map(x.id) || map(x.tags) )
 #   set(p)     = h( 0x05 || map(p.tags) || concat( sort(unique(
@@ -131,7 +131,9 @@
   vals <- .sv1_strings(v, what)
   body <- raw()
   if (length(vals) > 0L) {
-    body <- unlist(lapply(sort(unique(vals), method = "radix"),
+    # Converted first: a radix sort compares a Latin-1 string by its Latin-1
+    # bytes, and the order is that of the UTF-8 bytes hashed.
+    body <- unlist(lapply(sort(unique(enc2utf8(vals)), method = "radix"),
                           function(e) .sv1_str(e, what)),
                    use.names = FALSE)
   }
@@ -155,9 +157,9 @@
     stop(sprintf("datom-sv1: '%s' has a duplicate key; a repeated key has no single encoding.",
                  what), call. = FALSE)
   }
-  body <- unlist(lapply(sort(keys, method = "radix"), function(k) {
-    c(.sv1_str(k, paste0(what, " key")),
-      .sv1_strset(m[[k]], paste0(what, "$", k)))
+  body <- unlist(lapply(order(enc2utf8(keys), method = "radix"), function(i) {
+    c(.sv1_str(keys[[i]], paste0(what, " key")),
+      .sv1_strset(m[[i]], paste0(what, "$", keys[[i]])))
   }), use.names = FALSE)
   .sv1_h(c(as.raw(0x03L), body))
 }
@@ -314,6 +316,17 @@ check("MEMBER ORDER -> equal (arrangement is presentation, not content)",
 md <- list(members = list(mem("dm", "d0922fc7"), mem("dm", "d0922fc7")))
 check("MEMBER DUPLICATION -> equal to one entry",
       h(md) == h(list(members = list(mem("dm", "d0922fc7")))))
+
+# e-acute marked Latin-1 is one byte, e9, which compares after the UTF-8 bytes
+# of e-circumflex, c3 aa. Its own UTF-8 bytes compare before them.
+acute_latin1 <- iconv("\u00e9", "UTF-8", "latin1")
+marked <- function(x) list(members = list(mem("dm", "d0922fc7", tags = x)))
+check("tag value marked Latin-1 among UTF-8 ones -> equal",
+      h(marked(list(k = c("\u00ea", acute_latin1)))) ==
+        h(marked(list(k = c("\u00ea", "\u00e9")))))
+check("tag key marked Latin-1 among UTF-8 ones -> equal",
+      h(marked(stats::setNames(list("a", "b"), c("\u00ea", acute_latin1)))) ==
+        h(marked(stats::setNames(list("a", "b"), c("\u00ea", "\u00e9")))))
 
 # --- 3. what IS identity --------------------------------------------------------
 check("member VERSION advanced -> DIFFER",

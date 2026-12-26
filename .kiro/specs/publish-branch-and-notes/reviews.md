@@ -316,3 +316,30 @@ results, and the notes code stops with "input string 2 is invalid UTF-8"), and
 | 1 | A note holding an unpaired low surrogate escape (`\udc00`, or a reversed pair) is read by jsonlite as invalid UTF-8, and the cleaning step's `gsub(perl = TRUE)` then fails, so `datom_read()` fails on every read of that data file (breaks R8.4) | Fixed in task 10's commit: `.datom_version_note_lines()` converts the texts to UTF-8 and drops any that is not valid; R8.4 gains the case; a test through `datom_read()` and an invalid-UTF-8 atom in P7. Owner, on the other reader: **decision 39**, the recommendation. A text holding an unpaired surrogate is outside the shared rule, since JSON leaves it undefined; the cases README says R skips a text that is not valid UTF-8 once read and Python should skip one holding any code point in U+D800-U+DFFF; no shared case | No |
 | 2 | Nit: NEWS and `?datom_write` say the six commands "stop before changing anything" off the publish branch, but decision 36 lets the two repo commands first finish a pull's manifest-only merge | Fixed in task 10's commit: "stop before writing to storage or pushing" | No |
 | For task 10 | Re-run the purity audit; the #166 and datom-py#10 comments are with the owner | Done in task 10 | No |
+
+## Review of `1f6a79a` (task 10)
+
+**Reviewer**: Claude Code, handoff `claudecode_office/inbox-kiro/2026-12-20-review-publish-branch-task-10/`
+(2026-12-20). **Verdict: right, nothing to fix.** It checked decision 39 (the UTF-8 check sits in
+`.datom_clean_note_text()`, after `enc2utf8()`, rather than in `.datom_version_note_lines()` as the
+review of tasks 8 and 9 suggested and as row 1 above records; the cleaner then cannot fail on any
+input), its probes of tasks 7-9 in a UTF-8 and a C locale, the cases README sentence on unpaired
+surrogates, the NEWS and `?datom_write` wording, the writer-floor text (0.3.0 never writes to a
+repo made before it, so it never raises that repo's floor; `.datom_floor_raised()` stays for the
+next raise), the two end-to-end scripts' hand-written `project.yaml`, the harvest into
+`dev/datom_specification.md`, and that #164 already records why notes must be committed to git.
+CI 11 of 11 green on `1f6a79a`.
+
+**Re-run here** (2026-12-23, on `dev` at `4932cd9`, whose code matches `1f6a79a`): the purity
+audit, `research/purity-audit.R`; its output is byte-identical to `purity-audit-task-10.txt`.
+
+**Recorded late**: the review asked for this record to ride in the next commit needed anyway. None
+came on this branch: PR #167 was merged into `dev` on 2026-12-20 with a merge commit (`4932cd9`),
+so the record rides in the first commit of `spec/version-id`. The review's "with the owner before
+merge" list (`dev/e2e-solo-s3.R` in both credential modes; the comments on #143, #166 and
+datom-py#10; marking the PR ready) was with the owner; the comments are recorded as posted in
+`395c18b`.
+
+| # | Point | Outcome | Differs from the review |
+|---|---|---|---|
+| -- | No findings | -- | No |

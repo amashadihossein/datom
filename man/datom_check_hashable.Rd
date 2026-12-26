@@ -35,6 +35,11 @@ one of those. List columns (including nested data frames, blobs, and
 \code{POSIXlt}), \code{complex}, \code{raw}, \code{sf} geometry, \code{units}, and \code{zoo}/\code{chron}
 columns are refused with specific advice.
 
+A column is also \code{"unsupported"} when its name is \code{NA}, or when its name, its
+values or its factor labels hold text R cannot turn into UTF-8 (a Latin-1
+file read without naming its encoding, say). \code{datom_write()} refuses those
+too.
+
 The advice printed here is the same single-source recourse text
 \code{datom_write()} would abort with, so the two can never disagree.
 }

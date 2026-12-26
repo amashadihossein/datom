@@ -448,3 +448,44 @@
 }
 
 
+#' Refuse a Version-Id Method This Build Does Not Know
+#'
+#' Part of the write check, so a write stops before anything changes rather than
+#' where it first computes an id over the document.
+#'
+#' @param doc Parsed `metadata.json`.
+#' @param source Its path, for the message.
+#' @return Invisibly `NULL`. Aborts with class `datom_version_algo_unknown`.
+#' @keywords internal
+.datom_check_version_algo <- function(doc, source) {
+  if (!is.list(doc)) return(invisible(NULL))
+  algo <- doc[["version_algo"]]
+  if (is.null(algo) || identical(algo, .datom_version_algo)) {
+    return(invisible(NULL))
+  }
+  .datom_stop_version_algo_unknown(algo, source)
+}
+
+
+#' Stop on a Version-Id Method This Build Does Not Know
+#'
+#' @param algo The `version_algo` a document names.
+#' @param source The document's path, or `NULL` where only its contents are at
+#'   hand.
+#' @return Aborts with class `datom_version_algo_unknown`.
+#' @keywords internal
+.datom_stop_version_algo_unknown <- function(algo, source = NULL) {
+  document <- if (is.null(source)) "A metadata document" else source
+  named <- .datom_readable(paste(unlist(algo), collapse = ", "))
+  installed <- as.character(utils::packageVersion("datom"))
+  cli::cli_abort(
+    c(
+      "{document} names the version id method {.val {named}}, which this build \\
+       of datom does not know.",
+      "x" = "Installed datom is {installed}.",
+      "i" = "A newer datom wrote it.",
+      .datom_upgrade_bullets()
+    ),
+    class = "datom_version_algo_unknown"
+  )
+}

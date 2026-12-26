@@ -240,6 +240,7 @@
     kind = "set",
     data_sha = .datom_canonical_set_hash(payload),
     hash_algo = "datom-sv1",
+    version_algo = .datom_version_algo,
     document_sha = document_sha,
     created_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
     datom_version = as.character(utils::packageVersion("datom"))
@@ -529,7 +530,9 @@
 
   # metadata.json — current state
   metadata_path <- fs::path(table_dir, "metadata.json")
-  jsonlite::write_json(metadata, metadata_path, auto_unbox = TRUE, pretty = TRUE)
+  # Custom numbers in full. useBytes, as write_json() passes it: without it a
+  # session without a UTF-8 locale rewrites accented text.
+  writeLines(.datom_to_json(metadata), metadata_path, useBytes = TRUE)
 
   # version_history.json — append new entry
 
@@ -934,7 +937,7 @@
     )
   })
   bullets <- purrr::set_names(
-    lines,
+    .datom_cli_literal(lines),
     ifelse(purrr::map_chr(results, "action") == "error", "x", "*")
   )
 
@@ -1294,9 +1297,13 @@
       read$manifest, .datom_manifest_known_fields, ".datom/manifest.json"
     )
 
-    purrr::iwalk(read$manifest$artifacts %||% list(), function(entry, nm) {
+    # lapply() here and below, not purrr: purrr re-signals a refusal as its own
+    # error, and a caller matching the refusal's class would miss it.
+    entries <- read$manifest$artifacts %||% list()
+    lapply(seq_along(entries), function(i) {
+      nm <- names(entries)[i] %||% i
       .datom_check_document_vocabulary(
-        entry, .datom_manifest_entry_known_fields,
+        entries[[i]], .datom_manifest_entry_known_fields,
         paste0(".datom/manifest.json (artifact ", nm, ")")
       )
     })
@@ -1308,7 +1315,7 @@
     artifact
   }
 
-  purrr::walk(to_check, function(nm) {
+  lapply(to_check, function(nm) {
     doc <- .datom_prior_metadata(conn, nm)
     if (is.null(doc)) return(invisible(NULL))
 
@@ -1324,6 +1331,7 @@
     .datom_check_document_vocabulary(
       doc, .datom_metadata_known_fields(), source
     )
+    .datom_check_version_algo(doc, source)
   })
 
   invisible(NULL)

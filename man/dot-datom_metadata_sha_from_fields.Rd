@@ -14,9 +14,11 @@ set by \code{\link[=.datom_compute_metadata_sha]{.datom_compute_metadata_sha()}}
 Character SHA-256 hash.
 }
 \description{
-The canonical-form half of \code{metadata_sha}, split from field selection so that
-each half is testable on its own: this function decides how a chosen set of
-fields becomes bytes and knows nothing about which fields are identity.
+The canonical-form half of \code{metadata_sha} for a document with no
+\code{version_algo}, split from field selection so that each half is testable on
+its own: this function decides how a chosen set of fields becomes bytes and
+knows nothing about which fields are identity. Kept unchanged, so that a
+version recorded before \code{datom-mv1} is still the one computed.
 }
 \details{
 Sorts field names by C-locale byte order (\code{method = "radix"}) before hashing

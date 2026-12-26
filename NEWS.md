@@ -10,6 +10,40 @@
   still work. Keep writing it with the release it was made with, or create a
   new project and write its tables into it; version history is not carried
   over (#156, `?datom_write`).
+* **Breaking:** text R cannot turn into UTF-8 stops a write, naming the place,
+  with nothing changed. A Latin-1 CSV that imports today is refused:
+  `datom_sync()` reports the file and imports the others. Stored tables read as
+  before; the next write of one holding such text is refused until the text is
+  fixed (#169, "Text" in `?datom_write`).
+* **Breaking:** `metadata` takes only text, numbers, `TRUE`/`FALSE`, `Date` and
+  factor values, and lists of these. Write a date-time with `format()` and
+  classed text with `as.character()`. An `integer64`, which 0.2.0 accepted,
+  needs `library(bit64)` and then `as.numeric()`. `NULL`, a matrix and a blank
+  or repeated name are refused too (#98, #157, `?datom_write`).
+* **Breaking:** a column named `NA`, an `NA` in a parent or lineage field, and a
+  lineage field with no name or a repeated one are refused (#98, `?datom_write`).
+* **Custom metadata is kept as given.** Numbers are no longer rounded to four
+  decimal places, and names on a vector are kept. A name is part of the value:
+  `tools::md5sum(path)` carries the path, so the same file in another folder
+  gives another version; `unname()` drops it (#157, `?datom_write`).
+* **A version id is now computed from the values** (`datom-mv1`), not from JSON
+  text, so the same content gets the same id on any machine (#98,
+  `vignette("design-version-shas")`). In a project written by an earlier
+  development build, each table and set gets one new version at its next write,
+  with no change in content; older versions still read. A set then moves to its
+  members' new versions with `datom_sync()` followed by `datom_write_set()`;
+  the sync alone saves nothing.
+* The order of `parents`, listing one twice, and an empty `parents` or
+  `metadata` no longer make a new version. `datom_get_parents()` returns the
+  sorted order (#98, `?datom_get_parents`).
+* In an R session without a UTF-8 locale, accented text is now stored as given
+  instead of damaged. A table with accented values written from such a session
+  gets a new `data_sha`, and so one new version, at its next write. Text already
+  stored damaged is not repaired (#169).
+* A set whose tags mix Latin-1 and UTF-8 text has one `data_sha` however the
+  text is marked (#169).
+* A git `user.name` or email that is not UTF-8 no longer stops a write: datom
+  uses its stand-in identity and says so (#169).
 * `datom_repo_switch()` moves a clone to another branch, for example back to
   the publish branch after one of those stops (#156, `?datom_repo_switch`).
 * `datom_init_repo(publish_branch = "main")` names the publish branch. Init
@@ -149,6 +183,7 @@
   absent, with a checksum; an S3-compatible service that rejects either stops
   every write at its first step (#155, `endpoint` in `?datom_store_s3`).
 
+* Requires `arrow` 17.0.0 or later.
 * **Breaking:** `datom_store()` with an `https://` `data_repo_url` and no
   `github_pat` now stops; it used to make a read-only store. Leave out
   `data_repo_url` for a reader. SSH addresses (`git@host:...`, `ssh://`) and
@@ -206,6 +241,11 @@
   point at the new `?datom_schema`, which lists the datom release that reads
   each format (#103).
 
+* Messages show names and error text that contain braces as written.
+* A write refused because a document holds a field or a format this datom does
+  not know now raises that refusal's class (`datom_vocabulary_unknown`,
+  `datom_schema_unsupported`), so code can catch it.
+* A new project's first manifest is stamped in UTC, as its `Z` says.
 * When creating the GitHub repo fails, the error now includes GitHub's own
   explanation. A 403 or 404 adds a hint about the token permissions creation
   needs (classic token: `repo`; fine-grained: Administration, write), except

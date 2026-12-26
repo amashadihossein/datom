@@ -70,8 +70,9 @@ data-file upload, or a test that breaks a write partway.
 - **A value in custom metadata must read back from JSON as written**, because every publish reads
   `metadata.json` back from the clone and keys the snapshot by the document's own version. `NA` is
   saved as `null` and reads back as nothing; `NA_integer_`, `NaN` and `Inf` come back as text.
-  `datom_write()` refuses them (`.datom_check_custom_storable()`). Decimals past four places are
-  rounded in storage and in the version id alike (#157).
+  `datom_write()` refuses them (`.datom_plain_custom()`). Numbers are written in full
+  (`.datom_to_json()`), but the version id of a document with no `version_algo` still rounds them
+  to four decimals (#157).
 - **Which version stored files describe**: the document's own version only when every field is one
   this build can place and the history names it, else the version the history records
   (`.datom_documents_version()`). The history alone names the wrong version after custom metadata
@@ -128,6 +129,6 @@ References such as D13, P10 or "section 6" are to that spec. The completeness ch
 | A file put at a data address by hand, adopted by a re-run | Its content is read without a content check | Documented in `dev/engineering-notes.md`; not checked |
 | A teammate still on a released datom (D11) | An upgraded teammate's write can publish their data-less version | Documented in `NEWS.md` |
 | GitHub unreachable at the start of a command (DD1) | The command stops with a message and changes nothing; the user re-runs when online | Guarded (P9); documented in `?datom_write` |
-| A table whose committed `metadata.json` holds a `null` for an `NA` in custom metadata, written by an earlier datom (review of `5bdb7da`) | A write now refuses `NA`, so no new version can hold one. For an existing one, heal's publish after an interrupted write by that earlier build re-reads the file, and the document then hashes to a version id no history names: its snapshot is filed under that id, a lookup of the recorded version fails, and the stored `metadata.json` says `{}` where it said `null`. The commit-by-version lookup already missed such versions before this spec | Documented only (D7: a state an earlier release created). `.datom_check_custom_storable()` guards new writes |
-| Custom metadata decimals past four places (found in the same review) | Stored rounded (`0.123456` as `0.1235`), and two values differing only past the fourth decimal get one version id, because the version hash uses `jsonlite`'s default of four digits too | Not this spec's: fixing it changes existing version ids. Filed as [#157](https://github.com/amashadihossein/datom/issues/157) (2026-11-06) |
+| A table whose committed `metadata.json` holds a `null` for an `NA` in custom metadata, written by an earlier datom (review of `5bdb7da`) | A write now refuses `NA`, so no new version can hold one. For an existing one, heal's publish after an interrupted write by that earlier build re-reads the file, and the document then hashes to a version id no history names: its snapshot is filed under that id, a lookup of the recorded version fails, and the stored `metadata.json` says `{}` where it said `null`. The commit-by-version lookup already missed such versions before this spec | Documented only (D7: a state an earlier release created). `.datom_plain_custom()` guards new writes |
+| Custom metadata decimals past four places in a document written before 0.3.0 | It was stored rounded (`0.123456` as `0.1235`), and two values differing only past the fourth decimal share one version id. From 0.3.0 numbers are stored and hashed exactly ([#157](https://github.com/amashadihossein/datom/issues/157)) | Guarded for new writes (`test-custom-metadata.R`); older documents keep their ids |
 

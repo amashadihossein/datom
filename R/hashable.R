@@ -93,7 +93,17 @@
 #' @return `NULL` when `x` is hashable, otherwise a canonical recourse string.
 #' @keywords internal
 .datom_hash_recourse <- function(x) {
-  if (!is.null(.datom_column_kind(x))) return(NULL)
+  if (!is.null(.datom_column_kind(x))) {
+    lost <- .datom_text_lost(x)
+    if (!any(lost)) return(NULL)
+    where <- if (is.factor(x)) {
+      "A label of this factor"
+    } else {
+      paste("Row", which(lost)[[1L]])
+    }
+    return(paste(where, "holds text R cannot turn into UTF-8.",
+                 .datom_text_way_out()))
+  }
 
   # POSIXlt is a list under the hood -- match it before the generic list rows.
   if (inherits(x, "POSIXlt")) {
@@ -197,6 +207,55 @@
 }
 
 
+#' Why Each Column of a Table Cannot Be Hashed
+#'
+#' The column's name is checked first -- missing, then unreadable -- then its
+#' values ([.datom_hash_recourse()]). Shared by [datom_check_hashable()] and
+#' `.datom_canonical_hash()`, so the two give the same answer.
+#'
+#' @param data A data frame.
+#' @return One entry per column: advice, or `NULL` when the column is fine.
+#' @keywords internal
+.datom_table_recourse <- function(data) {
+  nms <- names(data)
+  name_lost <- .datom_text_lost(nms)
+  lapply(seq_along(data), function(i) {
+    # A missing name would be recorded as the text "NA", and the table would
+    # never be seen as unchanged.
+    if (is.na(nms[[i]])) {
+      return(paste0(
+        "The name of column ", i, " is missing (NA). Give it a name, e.g. ",
+        "names(data)[", i, "] <- \"x\"."
+      ))
+    }
+    if (name_lost[[i]]) {
+      return(paste("Its name holds text R cannot turn into UTF-8.",
+                   .datom_text_way_out()))
+    }
+    .datom_hash_recourse(data[[i]])
+  })
+}
+
+
+#' The Refusal Line for One Unhashable Column
+#'
+#' Shared by [datom_check_hashable()] and `.datom_canonical_hash()`. The name
+#' and the class come from the data, so both are shown as written.
+#'
+#' @param name The column name.
+#' @param label Its [.datom_class_label()].
+#' @param advice Its [.datom_hash_recourse()].
+#' @return One line, ready for a cli bullet.
+#' @keywords internal
+.datom_column_bullet <- function(name, label, advice) {
+  name <- .datom_readable(name)
+  label <- .datom_readable(label)
+  .datom_cli_literal(
+    cli::format_inline("Column {.field {name}} ({.cls {label}}): {advice}")
+  )
+}
+
+
 #' Check Whether a Table Can Be Hashed by datom
 #'
 #' Pre-flight check for the datom table contract. Reports, per column, whether
@@ -211,6 +270,11 @@
 #' one of those. List columns (including nested data frames, blobs, and
 #' `POSIXlt`), `complex`, `raw`, `sf` geometry, `units`, and `zoo`/`chron`
 #' columns are refused with specific advice.
+#'
+#' A column is also `"unsupported"` when its name is `NA`, or when its name, its
+#' values or its factor labels hold text R cannot turn into UTF-8 (a Latin-1
+#' file read without naming its encoding, say). `datom_write()` refuses those
+#' too.
 #'
 #' The advice printed here is the same single-source recourse text
 #' `datom_write()` would abort with, so the two can never disagree.
@@ -265,7 +329,7 @@ datom_check_hashable <- function(data) {
     class = vapply(data, .datom_class_label, character(1L), USE.NAMES = FALSE),
     stringsAsFactors = FALSE
   )
-  recourse <- lapply(data, .datom_hash_recourse)
+  recourse <- .datom_table_recourse(data)
   report$recourse <- vapply(
     recourse,
     function(r) if (is.null(r)) NA_character_ else r,
@@ -285,11 +349,7 @@ datom_check_hashable <- function(data) {
   }
 
   bullets <- vapply(which(!ok), function(i) {
-    paste0(
-      "Column {.field ", nms[[i]], "} ",
-      "({.cls ", report$class[[i]], "}): ",
-      report$recourse[[i]]
-    )
+    .datom_column_bullet(nms[[i]], report$class[[i]], report$recourse[[i]])
   }, character(1L), USE.NAMES = FALSE)
   names(bullets) <- rep("x", n_bad)
 

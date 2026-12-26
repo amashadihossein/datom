@@ -13,9 +13,12 @@
 > deciding what may be hashed, and merging lineage lists. Knows nothing about storage, git or a
 > project.
 utils-validate.R
+utf8-text.R
+json-write.R
 utils-path.R
 hashable.R
 hashable-set.R
+hashable-metadata.R
 manifest-upgrade.R
 lineage.R
 example-data.R
@@ -40,6 +43,7 @@ utils-git.R
 > manifest, the checks that a file's format is one this datom understands, and the shape of a
 > connection object.
 utils-sha.R
+custom-metadata.R
 version-commit.R
 forward-compat.R
 manifest-rebuild.R

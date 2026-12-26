@@ -294,8 +294,11 @@ datom_repo_switch <- function(conn, branch, create = FALSE) {
 .datom_stop_switch_would_overwrite <- function(branch, files) {
   n <- length(files)
   shown <- utils::head(files, 10L)
-  bullets <- stats::setNames(vapply(shown, function(f) cli::format_inline("{.file {f}}"), ""),
-                             rep("*", length(shown)))
+  lines <- vapply(shown, function(f) {
+    f <- .datom_readable(f)
+    cli::format_inline("{.file {f}}")
+  }, "")
+  bullets <- stats::setNames(.datom_cli_literal(lines), rep("*", length(shown)))
   more <- if (n > 10L) c("*" = paste0("... and ", n - 10L, " more")) else character()
   cli::cli_abort(
     c(

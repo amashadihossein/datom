@@ -4,9 +4,10 @@
 #' Validate source_lineage Field Structure
 #'
 #' Checks that `source_lineage` is either NULL or a list of entries each
-#' containing non-empty string fields `project`, `table`, and `version_sha`.
-#' Extra fields are allowed (pass-through). Aborts with a cli error pointing
-#' to the first invalid entry.
+#' containing the fields `project`, `table`, and `version_sha`. Extra fields are
+#' allowed. Every field of an entry, an extra one included, has a name that is
+#' not empty, not `NA` and not used twice, and holds one non-empty string that
+#' is not `NA`. Aborts with a cli error pointing to the first invalid entry.
 #'
 #' @param x Value to validate.
 #' @return Invisibly TRUE if valid.
@@ -35,11 +36,41 @@
         "Entry {i} of {.arg source_lineage} is missing required field{?s}: {.val {missing}}."
       )
     }
-    for (field in required_fields) {
-      val <- entry[[field]]
-      if (!is.character(val) || length(val) != 1L || !nzchar(val)) {
+    # jsonlite renames a field with no name, or with another's, so the file
+    # would not hold what was given.
+    nms <- names(entry)
+    unnamed <- which(is.na(nms) | !nzchar(nms))
+    if (length(unnamed) > 0L) {
+      cli::cli_abort(
+        "Entry {i} of {.arg source_lineage}: field {unnamed[[1L]]} has no name."
+      )
+    }
+    if (anyDuplicated(nms) > 0L) {
+      field <- .datom_readable(nms[[anyDuplicated(nms)]])
+      cli::cli_abort(
+        "Entry {i} of {.arg source_lineage}: field {.field {field}} is named \\
+         more than once."
+      )
+    }
+    # Every field is stored and is part of the version id, the extra ones
+    # included, so each is held to the same rule.
+    for (k in seq_along(entry)) {
+      name <- nms[[k]]
+      field <- .datom_readable(name)
+      val <- entry[[k]]
+      if (!is.character(val) || length(val) != 1L || is.na(val) || !nzchar(val)) {
         cli::cli_abort(
           "Entry {i} of {.arg source_lineage}: field {.field {field}} must be a non-empty string."
+        )
+      }
+      if (any(.datom_text_lost(name)) || any(.datom_text_lost(val))) {
+        cli::cli_abort(
+          c(
+            "Entry {i} of {.arg source_lineage}: field {.field {field}} holds \\
+             text R cannot turn into UTF-8.",
+            "i" = .datom_text_way_out()
+          ),
+          class = "datom_text_not_utf8"
         )
       }
     }
@@ -53,7 +84,7 @@
 #'
 #' Checks that `parents` is either NULL or a list of entries each
 #' containing non-empty string fields `source`, `table`, `version`, and
-#' `data_sha`. WHERE an entry carries a non-NULL, non-empty
+#' `data_sha`, none of them `NA`. WHERE an entry carries a non-NULL, non-empty
 #' `source_lineage` field, it is validated via
 #' `.datom_validate_source_lineage()`. Aborts with a cli error pointing to
 #' the first invalid entry.
@@ -100,12 +131,22 @@
     }
     for (field in required_fields) {
       val <- entry[[field]]
-      if (!is.character(val) || length(val) != 1L || !nzchar(val)) {
+      if (!is.character(val) || length(val) != 1L || is.na(val) || !nzchar(val)) {
         cli::cli_abort(c(
           paste0("Entry {i} of {.arg parents}: field ",
                  "{.field {field}} must be a non-empty string."),
           "i" = remedy
         ))
+      }
+      if (any(.datom_text_lost(val))) {
+        cli::cli_abort(
+          c(
+            "Entry {i} of {.arg parents}: field {.field {field}} holds text R \\
+             cannot turn into UTF-8.",
+            "i" = .datom_text_way_out()
+          ),
+          class = "datom_text_not_utf8"
+        )
       }
     }
     lineage <- entry$source_lineage
@@ -219,9 +260,10 @@
   vals <- enc2utf8(vals)
 
   # writeBin() on a character vector writes each element as a C string: its
-  # bytes followed by a terminating NUL. Since vals is UTF-8, these are the
-  # UTF-8 bytes.
-  c(mask, writeBin(vals, raw()))
+  # bytes followed by a terminating NUL. useBytes keeps them the UTF-8 bytes:
+  # without it, writeBin() converts to the session's encoding first, and a
+  # session without a UTF-8 locale hashes "caf<U+00E9>" for an accented value.
+  c(mask, writeBin(vals, raw(), useBytes = TRUE))
 }
 
 
@@ -318,27 +360,29 @@
 
   # All-offenders pre-scan: identify every unsupported column before encoding
   # anything, so a refusal names all offenders at once and leaves no state.
-  recourse <- lapply(data, .datom_hash_recourse)
+  recourse <- .datom_table_recourse(data)
   offenders <- which(!vapply(recourse, is.null, logical(1)))
   if (length(offenders) > 0L) {
     n <- length(offenders)
     bullets <- vapply(offenders, function(i) {
-      paste0(
-        "Column {.field ", nms[[i]], "} ",
-        "({.cls ", .datom_class_label(data[[i]]), "}): ",
-        recourse[[i]]
-      )
+      .datom_column_bullet(nms[[i]], .datom_class_label(data[[i]]), recourse[[i]])
     }, character(1L))
     names(bullets) <- rep("x", n)
-    cli::cli_abort(c(
-      "Cannot compute {.field data_sha}: {n} column{?s} {?is/are} not hashable.",
-      bullets,
-      "i" = paste0(
-        "Run {.run datom_check_hashable(data)} or see ",
-        "{.code vignette('design-version-shas')} -- ",
-        "\"The datom table contract\"."
-      )
-    ))
+    text <- any(.datom_text_lost(nms)) ||
+      any(vapply(data[offenders], function(x) any(.datom_text_lost(x)),
+                 logical(1)))
+    cli::cli_abort(
+      c(
+        "Cannot compute {.field data_sha}: {n} column{?s} {?is/are} not hashable.",
+        bullets,
+        "i" = paste0(
+          "Run {.run datom_check_hashable(data)} or see ",
+          "{.code vignette('design-version-shas')} -- ",
+          "\"The datom table contract\"."
+        )
+      ),
+      class = if (text) "datom_text_not_utf8"
+    )
   }
 
   # Per-column digests: the input to data_sha, and deliberately nothing else.
@@ -436,6 +480,12 @@
   "original_file_sha", "parents", "source_lineage", "table_type"
 )
 
+
+# The method new documents name for their version id (`version_algo`). Changing
+# it changes the id every new write records, so it raises the writer floor
+# (`.datom_min_writer_version`).
+.datom_version_algo <- "datom-mv1"
+
 # Fields datom knows about and deliberately does NOT hash, so that identical
 # semantic content produces the same SHA regardless of when or how it was
 # serialized. Being listed here is a classification, not an oversight -- which is
@@ -488,9 +538,14 @@
 #                                field arrives -- unlike `kind`, which did, and
 #                                which this looks exactly like from the shape of
 #                                the edit alone.
+#   version_algo                 the name of the method that turns the identity
+#                                fields into the id, not content: a document is
+#                                hashed by the method it names. A new method
+#                                moves the ids by itself.
 .datom_metadata_excluded_fields <- c(
   "column_hashes", "created_at", "datom_version", "document_sha",
-  "original_format", "parquet_sha", "project", "schema_version", "size_bytes"
+  "original_format", "parquet_sha", "project", "schema_version", "size_bytes",
+  "version_algo"
 )
 
 
@@ -501,17 +556,19 @@
 #' classification, for why selection is an allowlist rather than an exclusion
 #' list, and for the obligation that comes with adding a field to a builder.
 #'
-#' Hashes a JSON canonical form rather than the R object directly. This
-#' ensures that metadata read back from JSON (e.g., from S3) produces the
-#' same SHA as metadata built in-memory, despite R type differences
-#' (integer vs double, character vector vs list) introduced by JSON
-#' round-tripping.
+#' The method is the one the document names in `version_algo`. Every document
+#' datom writes names `datom-mv1`, which hashes the values themselves
+#' (`.datom_mv1_id()`). A document with no `version_algo` was written before it
+#' and is hashed as it was then, over a JSON canonical form. Any other name is
+#' refused. Each method gives one id for a document in memory and as a JSON
+#' reader gives it back.
 #'
 #' @param metadata Named list of metadata fields. An unrecognised field is
 #'   **ignored, not refused** -- that is what lets this build read a document
 #'   written by a newer datom without reporting a change on content that did not
 #'   move. Refusing such a document is a separate, write-side concern.
-#' @return Character SHA-256 hash.
+#' @return Character SHA-256 hash. Aborts with class `datom_version_algo_unknown`
+#'   for a method this build does not know.
 #' @keywords internal
 .datom_compute_metadata_sha <- function(metadata) {
   if (!is.list(metadata) || is.null(names(metadata))) {
@@ -522,15 +579,22 @@
     names(metadata), .datom_metadata_identity_fields
   )
 
-  .datom_metadata_sha_from_fields(metadata[identity_fields])
+  fields <- metadata[identity_fields]
+
+  algo <- metadata[["version_algo"]]
+  if (is.null(algo)) return(.datom_metadata_sha_from_fields(fields))
+  if (identical(algo, .datom_version_algo)) return(.datom_mv1_id(fields))
+  .datom_stop_version_algo_unknown(algo)
 }
 
 
 #' Hash an Already-Selected Set of Metadata Fields
 #'
-#' The canonical-form half of `metadata_sha`, split from field selection so that
-#' each half is testable on its own: this function decides how a chosen set of
-#' fields becomes bytes and knows nothing about which fields are identity.
+#' The canonical-form half of `metadata_sha` for a document with no
+#' `version_algo`, split from field selection so that each half is testable on
+#' its own: this function decides how a chosen set of fields becomes bytes and
+#' knows nothing about which fields are identity. Kept unchanged, so that a
+#' version recorded before `datom-mv1` is still the one computed.
 #'
 #' Sorts field names by C-locale byte order (`method = "radix"`) before hashing
 #' so the result is deterministic regardless of field insertion order **and**
@@ -727,7 +791,7 @@
       cli::cli_abort(
         c(
           "Could not check whether the {label} namespace is already in use.",
-          "x" = conditionMessage(e),
+          "x" = "{conditionMessage(e)}",
           "i" = "Refusing rather than assuming it is free: another project's \\
                  manifest would be overwritten, and nothing downstream checks \\
                  again.",

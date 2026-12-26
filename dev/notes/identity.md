@@ -3,6 +3,45 @@
 Version identity: how table versions (cv1) and set versions (sv1) are hashed. Read before touching the hashing code.
 Loaded when `hashable.R`, `hashable-set.R` or `utils-sha.R` is open (`.kiro/steering/notes-identity.md`). Every note, and where it lives: `dev/engineering-notes.md`.
 
+### `writeBin()` on text converts to the session's encoding
+
+`writeBin(x, raw())` on a character vector converts each string to the session's encoding before
+writing it, unless `useBytes = TRUE`. In a session without a UTF-8 locale an accented value became
+`caf<U+00E9>` on its way into `data_sha`, although it was marked UTF-8 and the stored Parquet held
+it correctly. `charToRaw(enc2utf8(x))` does not convert, so column names, factor labels read
+through it and `datom-sv1` were right. Anything hashed or stored takes the bytes as they are.
+Found by writing the same table in a UTF-8 and a `C` session and comparing the ids (#169).
+
+### datom-mv1: the version id, from values
+
+A metadata document that names `version_algo: "datom-mv1"` is hashed from its parsed values
+(`R/hashable-metadata.R`); one with no `version_algo` by the earlier JSON-text recipe
+(`.datom_metadata_sha_from_fields()`), which stays unchanged.
+
+- `dev/datom_mv1_reference.R` states the byte rules, and
+  `tests/testthat/fixtures/mv1_vectors.json` pins 35 ids. Neither is edited: a mismatch is a bug
+  in the package. A different id for the same values is a new method with a new name, and
+  raises the writer floor.
+- The encoder takes a document in memory as well as parsed, so both must give one id: a vector of
+  length other than one is an array, a named vector is a programming error, and `colnames` alone
+  turns a lone string into a list of one. A classed or named scalar is refused, which is why
+  parent and lineage values are made plain strings before they are recorded.
+- Anything that computes an id over a stored document must parse it with
+  `simplifyVector = FALSE`: otherwise `["a"]` becomes `"a"`, another id.
+
+### A radix sort compares a Latin-1 string by its Latin-1 bytes
+
+`order(method = "radix")` and `sort(method = "radix")` do not convert to UTF-8 first. A string
+marked Latin-1 (e-acute, one byte `e9`) sorts after a UTF-8 e-circumflex (`c3 aa`); written in
+UTF-8 it sorts before it. Call `enc2utf8()` on the keys before ordering anything that is hashed or
+stored in that order, as `.datom_record_parents()` does. Text all in one encoding orders the same
+either way, so a test needs both marks in one collection.
+
+`datom-sv1` did not convert before 0.3.0, so a set whose tags mixed the two marks got another
+`data_sha` than the same set read back. `.datom_sv1_strset()`, `.datom_sv1_map()`, the reference
+script and the tag tidy steps in `set.R` now do. The tidy steps matter as much as the hash: they
+decide the order in the file, and one `data_sha` must have one spelling there.
+
 ### datom-cv1 identity (issue #72, landed pre-0.1.0)
 
 Harvested from the spec's work-handoff at completion. The *design* lives in
@@ -187,9 +226,7 @@ implementation traps.
 - **Sorting is `method = "radix"` everywhere**, i.e. C-locale byte order, for the same
   locale-independence reason `.datom_compute_metadata_sha()` uses it. No Unicode normalization is
   applied anywhere in the identity path: NFC and NFD are different tags, deliberately, because
-  normalization tables are versioned Unicode data. Note the sort runs *before* `enc2utf8()` (which
-  happens inside `str()`), which looks like an encoding hazard and is not: checked on a
-  latin1-marked string against its UTF-8 twin, radix sort produces the same order and the digests
-  agree, because R translates for the comparison. In practice the hash domain is a parsed JSON
-  payload, so it is UTF-8 anyway.
+  normalization tables are versioned Unicode data. The bytes sorted are the ones the string is
+  marked with, so sv1 converts first (see "A radix sort compares a Latin-1 string by its Latin-1
+  bytes" above).
 

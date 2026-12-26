@@ -26,7 +26,7 @@ question:
 | SHA | Question it answers | Computed over |
 |---|---|---|
 | `data_sha` | *Is this the same table content?* | the table's values, canonically encoded (`datom-cv1`) |
-| `metadata_sha` | *Is this the same version?* | the table's semantic metadata, as canonical JSON |
+| `metadata_sha` | *Is this the same version?* | the values of the table's semantic metadata (`datom-mv1`) |
 | `parquet_sha` | *Are the stored bytes intact?* | the exact parquet object that was uploaded |
 
 A fourth hash, `original_file_sha`, is recorded for tables onboarded from a
@@ -82,6 +82,15 @@ Supported: `logical`, `integer`, `double`, `character`, `factor`, `Date`
 (including `data.table::IDate`), `POSIXct`, `difftime`/`hms`,
 `data.table::ITime`, `bit64::integer64`, and labelled vectors
 (`haven_labelled`, `labelled`, `labelled_spss`) over any of those.
+
+### Text
+
+Text in a table -- values, factor labels and column names -- has to be text R
+can turn into UTF-8, and a column name cannot be `NA`. The usual offender is a
+Latin-1 file read without naming its encoding:
+`read.csv(file, fileEncoding = "latin1")` reads it correctly. Text that does
+convert is stored as given, in any session locale. The same rule covers
+`metadata`, `message`, `parents` and a set's labels.
 
 ### Where this bites
 
@@ -232,28 +241,36 @@ datom picked would be wrong for someone.
 ## `metadata_sha`: the version
 
 `metadata_sha` is what `datom_history()` calls `version` and what you pass to
-`datom_read(version = ...)`. It hashes the table's semantic metadata:
+`datom_read(version = ...)`. It is a hash of the table's semantic metadata,
+taken from the **values** by fixed byte rules, `datom-mv1`:
 
 ```r
-identity  <- c("colnames", "custom", "data_sha", "hash_algo", "ncol", "nrow",
-               "original_file_sha", "parents", "source_lineage", "table_type")
-semantic  <- metadata[intersect(names(metadata), identity)]
-sorted    <- semantic[sort(names(semantic), method = "radix")]
-canonical <- jsonlite::toJSON(sorted, auto_unbox = TRUE)
-digest::digest(canonical, algo = "sha256", serialize = FALSE)
+h(x)      = sha256(x)
+str(s)    = h(0x01 || utf8(s))
+num(x)    = h(0x02 || x as an 8-byte little-endian IEEE-754 double)  # -0 as 0
+bool(b)   = h(0x03 || 0x01 for TRUE, 0x00 for FALSE)
+null      = h(0x04)
+array(v)  = h(0x05 || value(v1) || value(v2) || ...)                 # order counts
+object(m) = h(0x06 || str(k1) || value(m[k1]) || ...)                # keys by UTF-8 bytes
+
+metadata_sha = h(0x07 || utf8("datom-mv1") || object(identity fields))
 ```
+
+The identity fields are `colnames`, `custom`, `data_sha`, `hash_algo`, `kind`,
+`ncol`, `nrow`, `original_file_sha`, `parents`, `source_lineage` and
+`table_type`, those of them that the document holds.
 
 Four details are load-bearing:
 
-1. **The JSON canonical form is hashed, not the R object.** R's `serialize()`
-   is type-sensitive (`10L` and `10` differ); JSON-parsed metadata has lost
-   that distinction. A reader pulling metadata from storage must compute the
-   same `metadata_sha` as the writer who built it in memory, so the shared
-   representation is the JSON text. `serialize = FALSE` is what makes
-   `digest()` hash those bytes.
-2. **`method = "radix"` sorts field names by byte value.** Plain `sort()` is
-   locale-collated, so two machines with different `LC_COLLATE` would order
-   fields differently and produce different versions for identical metadata.
+1. **No JSON text is hashed.** The version depends on the values, not on how a
+   library writes a number, so a laptop and a CI job that build the same content
+   get the same version. A number is its value: `1L` and `1` are the same. A
+   single string and a one-element list are different, except in `colnames`.
+   Text is not Unicode-normalized.
+2. **Each document names its method**, in `version_algo`. A document without one
+   was written before datom 0.3.0, when the id was a hash of the JSON text of
+   the same fields, and keeps the id that rule gives it. A build that meets a
+   method it does not know refuses to write and says to upgrade.
 3. **The fields are chosen by name, and anything else in the document is
    ignored.** This is the part that keeps a pinned analysis working. The
    alternative -- hash everything except a list of known exceptions -- cannot
@@ -270,7 +287,8 @@ Four details are load-bearing:
    point of hashing values; `document_sha` is the same kind of fact for a stored
    JSON payload; `column_hashes` is no longer written (see "What metadata
    reveals about your data" below) and stays listed only so that files written
-   by earlier releases still classify; and `schema_version` describes the file's format rather than its content -- in
+   by earlier releases still classify; and `schema_version` and `version_algo`
+   describe the file's format and method rather than its content -- in
    identity, a format change would mint a new version for every table in every
    repo while the data stood still.
 
@@ -282,6 +300,12 @@ The two lists together are also datom's record of every field name it
 recognises. Keeping them complete is a maintenance obligation on datom, not on
 you: the test suite derives the field list from the metadata builders and fails
 if one of them emits something neither list mentions.
+
+Your own `metadata =` fields are `custom`, so they are part of the version.
+Numbers are kept exactly and names are kept, so a value that differs in either
+is another version. The order of `parents`, and listing one twice, make no
+difference: datom records each once, in a fixed order. `?datom_write` lists
+what `metadata` accepts.
 
 ### The dedup guard is full-history
 
@@ -364,7 +388,8 @@ arrangement -- none of this changes anything.
   pin the byte layout across the supported platform matrix.
 - **The specification is language-implementable.** `datom-cv1` is defined in
   terms of bytes -- UTF-8 tags, little-endian IEEE-754 doubles, NUL-terminated
-  strings, SHA-256 -- not R semantics.
+  strings, SHA-256 -- not R semantics. So is `datom-mv1`, which has reference
+  implementations in R and Python in the source repository.
   [`datom_cv1_reference.R`](https://github.com/amashadihossein/datom/blob/main/dev/datom_cv1_reference.R),
   in the package's source repository rather than the installed package, is a
   standalone base-R + `digest` reference implementation that the package is

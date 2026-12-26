@@ -64,10 +64,10 @@ conn_liver_safety = datom.get_conn(store_liver_safety, project_name="study001-li
 
 x = datom.get_set(conn_liver_safety, "study001-liver-safety")
 x
-#> DatomSet(name='study001-liver-safety', project='study001-liver-safety', version='35e39f62', members=6)
+#> DatomSet(name='study001-liver-safety', project='study001-liver-safety', version='670b6728', members=6)
 ```
 
-That is version 3, written after the refresh. `version="d2d0456b"` reads version
+That is version 3, written after the refresh. `version="8d8585f9"` reads version
 1. Reading a set fetches no member data.
 
 ## Fetch a member
@@ -76,7 +76,7 @@ That is version 3, written after the refresh. `version="d2d0456b"` reads version
 liver_flags = datom.fetch_member(conn_liver_safety, x, "liver_flags")
 ```
 
-`liver_flags` is a pandas data frame at the version the set pins, `0f89dd1b`,
+`liver_flags` is a pandas data frame at the version the set pins, `18d4ccf6`,
 not whatever is current.
 
 The inputs live in the imported project, so they need their own connection, as
@@ -101,7 +101,7 @@ A small [FastAPI](https://fastapi.tiangolo.com/) app serving `liver_flags`:
 ```python
 from fastapi import FastAPI, Response
 
-SET_VERSION = "35e39f62"   # the version your report cites
+SET_VERSION = "670b6728"   # the version your report cites
 
 x = datom.get_set(conn_liver_safety, "study001-liver-safety", version=SET_VERSION)
 liver_flags = datom.fetch_member(conn_liver_safety, x, "liver_flags")

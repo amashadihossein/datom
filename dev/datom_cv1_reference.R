@@ -60,8 +60,9 @@
   x <- enc2utf8(as.character(x))
   na <- is.na(x)
   x[na] <- ""
+  # useBytes: the UTF-8 bytes themselves, whatever the session's locale.
   c(writeBin(as.integer(na), raw(), size = 1L),
-    writeBin(x, raw()))
+    writeBin(x, raw(), useBytes = TRUE))
 }
 
 # Per-column digest: sha256( tag || utf8(name) || 0x00 || payload ).

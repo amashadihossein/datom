@@ -239,7 +239,7 @@ manifest <- datom_sync_manifest(conn = conn_write_imported)
 
 synced <- datom_sync(conn = conn_write_imported, manifest = manifest)
 #> i Syncing 1 table...
-#> v Wrote "dm" (full): "153bff41"
+#> v Wrote "dm" (full): "38e08ebe"
 #> v "dm" synced (new).
 #> i Sync complete: 1 succeeded, 0 failed, 0 skipped.
 ```
@@ -251,13 +251,13 @@ returns the manifest with a `result` for each file, kept here as `synced`.
 ```{r step1-list}
 datom_list(conn = conn_write_imported)
 #>   name  kind current_version current_data_sha         last_updated
-#> 1   dm table        153bff41         decbafd2 2026-09-27T05:58:03Z
+#> 1   dm table        38e08ebe         decbafd2 2026-09-27T05:58:03Z
 
 dm_history <- datom_history(conn = conn_write_imported, name = "dm",
                             short_hash = TRUE)
 dm_history[, c("version", "timestamp", "commit_message")]
 #>    version            timestamp commit_message
-#> 1 153bff41 2026-09-27T05:58:03Z  Sync dm (new)
+#> 1 38e08ebe 2026-09-27T05:58:03Z  Sync dm (new)
 ```
 
 The input file is no longer needed. The table reads from S3:
@@ -280,7 +280,7 @@ manifest <- datom_sync_manifest(conn = conn_write_imported)
 
 synced <- datom_sync(conn = conn_write_imported, manifest = manifest)
 #> i Syncing 1 table...
-#> v Wrote "dm" (full): "0fac26cd"
+#> v Wrote "dm" (full): "25073b4d"
 #> v "dm" synced (changed).
 #> i Sync complete: 1 succeeded, 0 failed, 0 skipped.
 ```
@@ -294,8 +294,8 @@ dm_history <- datom_history(conn = conn_write_imported, name = "dm",
                             short_hash = TRUE)
 dm_history[, c("version", "timestamp", "commit_message")]
 #>    version            timestamp    commit_message
-#> 1 0fac26cd 2026-09-27T05:58:10Z Sync dm (changed)
-#> 2 153bff41 2026-09-27T05:58:03Z     Sync dm (new)
+#> 1 25073b4d 2026-09-27T05:58:10Z Sync dm (changed)
+#> 2 38e08ebe 2026-09-27T05:58:03Z     Sync dm (new)
 
 nrow(datom_read(conn = conn_write_imported, name = "dm"))
 #> [1] 16
@@ -333,13 +333,13 @@ manifest <- datom_sync_manifest(conn = conn_write_imported)
 
 synced <- datom_sync(conn = conn_write_imported, manifest = manifest)
 #> i Syncing 4 tables...
-#> v Wrote "ae" (full): "075773e9"
+#> v Wrote "ae" (full): "642882e5"
 #> v "ae" synced (new).
-#> v Wrote "dm" (full): "773e6862"
+#> v Wrote "dm" (full): "02584a9e"
 #> v "dm" synced (changed).
-#> v Wrote "ex" (full): "8dbcc9a7"
+#> v Wrote "ex" (full): "b3d7ef5f"
 #> v "ex" synced (new).
-#> v Wrote "lb" (full): "435bccb0"
+#> v Wrote "lb" (full): "7dc162e5"
 #> v "lb" synced (new).
 #> i Sync complete: 4 succeeded, 0 failed, 0 skipped.
 ```
@@ -349,10 +349,10 @@ All four tables are now versioned in S3:
 ```{r step4-list}
 datom_list(conn = conn_write_imported)
 #>   name  kind current_version current_data_sha         last_updated
-#> 1   dm table        773e6862         e547f03d 2026-09-27T05:58:22Z
-#> 2   ae table        075773e9         d5f8dd5a 2026-09-27T05:58:17Z
-#> 3   ex table        8dbcc9a7         ab96afc3 2026-09-27T05:58:26Z
-#> 4   lb table        435bccb0         5d419c60 2026-09-27T05:58:31Z
+#> 1   dm table        02584a9e         e547f03d 2026-09-27T05:58:22Z
+#> 2   ae table        642882e5         d5f8dd5a 2026-09-27T05:58:17Z
+#> 3   ex table        b3d7ef5f         ab96afc3 2026-09-27T05:58:26Z
+#> 4   lb table        7dc162e5         5d419c60 2026-09-27T05:58:31Z
 ```
 
 ## Reading as a reader

@@ -17,6 +17,6 @@
 Invisible \code{TRUE} on success.
 }
 \description{
-Serializes \code{data} to JSON via \code{jsonlite::toJSON()} and uploads to S3.
+Serializes \code{data} to JSON via \code{.datom_to_json()} and uploads to S3.
 }
 \keyword{internal}

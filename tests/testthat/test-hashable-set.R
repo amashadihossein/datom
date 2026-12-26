@@ -493,6 +493,28 @@ test_that("structural malformations are refused with a usable message", {
 
 # --- Reference parity (P12) --------------------------------------------------
 
+# e-acute marked Latin-1 is the one byte e9, which compares after the UTF-8
+# bytes of e-circumflex, c3 aa. Its own UTF-8 bytes compare before them.
+acute_latin1 <- function() iconv("\u00e9", "UTF-8", "latin1")
+
+mixed_marks <- function(acute) {
+  list(
+    list(members = list(mem("dm", "d0922fc7",
+                            tags = list(k = c("\u00ea", acute))))),
+    list(members = list(mem("dm", "d0922fc7", tags = stats::setNames(
+      list("a", "b"), c("\u00ea", acute)
+    ))))
+  )
+}
+
+test_that("how a tag's encoding is marked is not identity", {
+  expect_identical(Encoding(acute_latin1()), "latin1")
+  marked <- mixed_marks(acute_latin1())
+  utf8 <- mixed_marks("\u00e9")
+  expect_identical(sv1(marked[[1L]]), sv1(utf8[[1L]]))
+  expect_identical(sv1(marked[[2L]]), sv1(utf8[[2L]]))
+})
+
 test_that("P12: package hash matches the standalone sv1 reference", {
   candidates <- c(
     file.path("dev", "datom_sv1_reference.R"),
@@ -520,6 +542,7 @@ test_that("P12: package hash matches the standalone sv1 reference", {
     list(members = list(mem("dm", "d0922fc7", project = "OTHER",
                            kind = "set")))
   )
+  fixtures <- c(fixtures, mixed_marks(acute_latin1()))
   for (fx in fixtures) {
     expect_identical(sv1(fx), ref(fx))
   }

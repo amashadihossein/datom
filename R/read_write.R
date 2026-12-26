@@ -158,6 +158,42 @@ datom_read <- function(conn,
 # --- Write infrastructure -----------------------------------------------------
 
 
+#' The Parents and Source Lineage a Table Write Records
+#'
+#' One version for one meaning: the order the parents were given in, and a
+#' parent listed twice, change nothing. The records are sorted by `source`,
+#' `table`, `version` and `data_sha` in C-locale byte order, the same in every
+#' session; the lineage is derived from them in that order; then each is reduced
+#' to those four fields and repeats are dropped. A repeat is equal in all four.
+#'
+#' Every value recorded is a plain string. A name or a class on one (a version
+#' taken from a named vector, `I()`) would be kept in memory and not come back
+#' from the file as it was.
+#'
+#' @param parents A non-empty list of parent records that passed
+#'   `.datom_validate_parents()`.
+#' @return A list of `parents` and `source_lineage`, as the metadata records
+#'   them.
+#' @keywords internal
+.datom_record_parents <- function(parents) {
+  sort_key <- function(field) {
+    vapply(parents, function(p) enc2utf8(as.character(p[[field]])), character(1L))
+  }
+  parents <- parents[order(sort_key("source"), sort_key("table"),
+                           sort_key("version"), sort_key("data_sha"),
+                           method = "radix")]
+  lineage <- datom_lineage_union(lapply(parents, function(p) p$source_lineage))
+
+  plain <- function(record) lapply(record, as.character)
+  list(
+    parents = unique(lapply(parents, function(p) {
+      plain(p[c("source", "table", "version", "data_sha")])
+    })),
+    source_lineage = lapply(lineage, plain)
+  )
+}
+
+
 #' Build Metadata Object
 #'
 #' Constructs the metadata list for a table write, including auto-computed
@@ -166,7 +202,8 @@ datom_read <- function(conn,
 #'
 #' @param data Data frame being written.
 #' @param data_sha datom-cv1 canonical content hash of the data.
-#' @param custom Optional named list of user-supplied custom metadata.
+#' @param custom Optional named list of user-supplied custom metadata, turned
+#'   into plain values or refused by `.datom_plain_custom()`.
 #' @param table_type `"derived"` (default, from `datom_write`) or `"imported"` (from `datom_sync`).
 #' @param size_bytes Size of the parquet file in bytes. NULL if not yet computed.
 #' @param parents Lineage list of parent entries (each with source, table, version),
@@ -232,6 +269,7 @@ datom_read <- function(conn,
     kind = "table",
     data_sha = data_sha,
     hash_algo = "datom-cv1",
+    version_algo = .datom_version_algo,
     parquet_sha = NULL,
     table_type = table_type,
     nrow = nrow(data),
@@ -255,76 +293,17 @@ datom_read <- function(conn,
   if (!is.null(source_lineage)) meta$source_lineage <- source_lineage
   if (!is.null(size_bytes)) meta$size_bytes <- size_bytes
 
+  # An empty list, named or not, is no custom metadata.
+  if (is.list(custom) && length(custom) == 0L) custom <- NULL
+
   if (!is.null(custom)) {
     if (!is.list(custom) || is.null(names(custom))) {
       cli::cli_abort("{.arg metadata} must be a named list.")
     }
-    .datom_check_custom_storable(custom)
-    meta$custom <- custom
+    meta$custom <- .datom_plain_custom(custom)
   }
 
   meta
-}
-
-
-#' Refuse Custom Metadata That Cannot Survive Storage
-#'
-#' A missing value (`NA` of any type), `NaN` or `Inf`, anywhere in the user's
-#' metadata, is refused. None of them comes back from the JSON file as it went
-#' in: `NA` and `NA_character_` are saved as `null`, which reads back as
-#' nothing, and the others as the text `"NA"`, `"NaN"` or `"Inf"`. The first
-#' kind also changes the version id the document hashes to once it has been
-#' read back, so every lookup of that version by id fails. Absence is spelled
-#' by leaving the field out, as a set's tags already require.
-#'
-#' Runs while the metadata is built, before any hashing of it, any heal and any
-#' file write, so a refusal changes nothing.
-#'
-#' @param custom The user's named list.
-#' @return Invisibly `NULL`. Aborts naming every place such a value sits.
-#' @keywords internal
-.datom_check_custom_storable <- function(custom) {
-  paths <- .datom_unstorable_paths(custom, "metadata")
-  if (length(paths) == 0L) return(invisible(NULL))
-
-  cli::cli_abort(
-    c(
-      "{.arg metadata} holds {cli::qty(length(paths))}{?a value/values} datom \\
-       cannot store: a missing value ({.code NA}), {.code NaN} or {.code Inf}.",
-      "x" = "At {.field {paths}}.",
-      "i" = "Leave the field out instead. A missing value would be saved as \\
-             nothing, or as the text {.val NA}, so it could not be read back as \\
-             written. Nothing was written."
-    ),
-    class = "datom_custom_value_unstorable"
-  )
-}
-
-
-#' Where a Value Datom Cannot Store Sits in a Nested List
-#'
-#' @param x A value from the user's metadata.
-#' @param path Its place, as `metadata$a$b` (or `[[i]]` for an unnamed element).
-#' @return The places of every `NA`, `NaN` or `Inf`, possibly none.
-#' @keywords internal
-.datom_unstorable_paths <- function(x, path) {
-  if (is.list(x)) {
-    nms <- names(x)
-    places <- purrr::imap(unname(x), function(el, i) {
-      key <- if (!is.null(nms) && nzchar(nms[[i]])) {
-        paste0(path, "$", nms[[i]])
-      } else {
-        paste0(path, "[[", i, "]]")
-      }
-      .datom_unstorable_paths(el, key)
-    })
-    return(unlist(places, use.names = FALSE) %||% character())
-  }
-  if (!is.atomic(x) || length(x) == 0L) return(character())
-
-  bad <- is.na(x)
-  if (is.double(x)) bad <- bad | is.infinite(x)
-  if (any(bad)) path else character()
 }
 
 
@@ -518,6 +497,33 @@ datom_read <- function(conn,
 #' capture a datom write halfway through. Two R sessions writing through one
 #' clone at the same time are not supported.
 #'
+#' @section Custom metadata:
+#' `metadata` takes text, numbers, `TRUE`/`FALSE`, dates (class `Date`, in the
+#' years 1000 to 9999, stored as `YYYY-MM-DD`), factors (stored as their labels),
+#' and vectors or lists of these. Numbers are kept exactly. Names are kept, and
+#' they are part of the value: a named value such as `tools::md5sum(path)`
+#' carries the path, so the same file in two folders gives two versions. Use
+#' `unname()` to store the value alone.
+#'
+#' Anything else stops the write, changing nothing, with one message naming every
+#' such place: a missing value (`NA`), `NaN`, `Inf` or `NULL` (leave the field out
+#' instead); a blank, missing or repeated name; a matrix or a function; and a
+#' value of any other class or type.
+#' Write a date-time as text, `format(x, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")`.
+#' Convert classed text (a `glue` string, an `fs::path()`) with `as.character()`.
+#' For an `integer64`, run `library(bit64)` first and then `as.numeric()`; without
+#' bit64 loaded that gives a wrong number.
+#'
+#' @section Text:
+#' Text that R cannot turn into UTF-8 stops the write, changing nothing, whether
+#' it sits in the table (values, factor labels or column names), in `metadata`,
+#' `message` or `parents`; [datom_write_set()] does the same for its tags and
+#' `message`. All other text is stored as given, in any session. The usual cause
+#' is a Latin-1 file read without naming its encoding: read it with
+#' `read.csv(file, fileEncoding = "latin1")`, or convert the text with `iconv()`.
+#' In a session without a UTF-8 locale (some servers and containers), restart R
+#' with one.
+#'
 #' @section Which datom may write to a repo:
 #' A repo records the oldest datom that may write to it, as `min_writer_version`
 #' in `.datom/project.yaml`. From 0.3.0, [datom_init_repo()] sets it to 0.3.0,
@@ -557,7 +563,8 @@ datom_read <- function(conn,
 #'   committed for that table (its metadata and history, then the manifest),
 #'   pushing first when GitHub lacks the commit; it commits nothing, and stops
 #'   on an uncommitted change to that table's datom files. To change custom
-#'   metadata, write the data again with `metadata =`.
+#'   metadata, write the data again with `metadata =`. A column named `NA` is
+#'   refused; [datom_check_hashable()] checks a table before you write it.
 #' @param name Table name. If NULL with NULL data, runs the repair of
 #'   `datom_validate(fix = TRUE)` after asking: it puts back datom's files an
 #'   interrupted write left uncommitted, pulls, puts back a **set**'s missing
@@ -565,9 +572,8 @@ datom_read <- function(conn,
 #'   artifact of either kind from the clone (its current version snapshot,
 #'   history and metadata), then the manifest. See [datom_validate()] for the
 #'   details.
-#' @param metadata Optional named list of custom metadata. A missing value
-#'   (`NA`), `NaN` or `Inf` anywhere in it is refused, because it cannot be
-#'   read back as written: leave the field out instead.
+#' @param metadata Optional named list of custom metadata, stored as you give
+#'   it; see "Custom metadata" below. An empty list means none.
 #' @param message Optional commit message.
 #' @param parents Optional list of parent records produced by
 #'   [datom_parent()], each carrying `source`, `table`, `version`,
@@ -576,6 +582,10 @@ datom_read <- function(conn,
 #'   `source_lineage` and each parent is recorded lean (`source`, `table`,
 #'   `version`, `data_sha`). NULL if no lineage is recorded. There is no
 #'   public `source_lineage` parameter; it is always derived from `parents`.
+#'   Listing parents in another order, or one of them twice, makes no new
+#'   version: each is recorded once, sorted by `source`, `table`, `version` and
+#'   `data_sha`. An empty list means none. A missing value (`NA`) in a field is
+#'   refused.
 #' @param .source_lineage Internal. Flat list of transitive non-derived
 #'   source descriptors (each with `project`, `table`, `version_sha`) for the
 #'   imported self-entry path, set by [datom_sync()]. Unused on the derived
@@ -689,20 +699,17 @@ datom_write <- function(conn,
   }
 
   .datom_validate_name(name)
+  .datom_check_message_text(message)
 
-  # Parents must be resolved datom_parent() records. Derive the table's
-  # source_lineage from their union and record lean parent edges. When no
-  # parents are given, use the internal .source_lineage (imported path).
+  # Parents must be resolved datom_parent() records; an empty list means none.
+  # They are checked as given, then recorded in one order with their lineage.
+  # When there are none, use the internal .source_lineage (imported path).
+  if (is.list(parents) && length(parents) == 0L) parents <- NULL
   if (!is.null(parents)) {
     .datom_validate_parents(parents)
-    parent_lineages <- lapply(parents, function(p) p$source_lineage)
-    source_lineage <- datom_lineage_union(parent_lineages)
-    parents <- lapply(parents, function(p) list(
-      source   = p$source,
-      table    = p$table,
-      version  = p$version,
-      data_sha = p$data_sha
-    ))
+    recorded <- .datom_record_parents(parents)
+    parents <- recorded$parents
+    source_lineage <- recorded$source_lineage
   } else {
     source_lineage <- .source_lineage
     .datom_validate_source_lineage(source_lineage)

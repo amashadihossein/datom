@@ -155,21 +155,40 @@
   stale <- if (cleanup) character(0) else .datom_git_placeholder_keys(local_cfg)
   local_cfg[stale] <- NULL
 
+  # git keeps names as UTF-8 bytes whatever the session's locale. A half that is
+  # not valid UTF-8 cannot be read, so it counts as a missing one.
+  readable <- function(x) {
+    if (is.null(x) || !validUTF8(x)) return("")
+    Encoding(x) <- "UTF-8"
+    x
+  }
+
   # libgit2 refuses a missing or empty name or email, so this fails for those too.
   resolved <- if (length(stale) == 0L) {
     tryCatch(git2r::default_signature(repo), error = function(e) NULL)
   }
-  if (!is.null(resolved)) return(resolved)
+  if (!is.null(resolved) && nzchar(readable(resolved$name)) &&
+      nzchar(readable(resolved$email))) {
+    resolved$name <- readable(resolved$name)
+    resolved$email <- readable(resolved$email)
+    return(resolved)
+  }
 
   # The global level is read without the repo handle: git2r::config(repo)
   # lists it too, but this is the same file, read the same way.
   global_cfg <- git2r::config()$global %||% list()
   pick <- function(key) {
-    values <- c(local_cfg[[key]] %||% "", global_cfg[[key]] %||% "")
+    values <- c(readable(local_cfg[[key]]), readable(global_cfg[[key]]))
     values[nzchar(values)][1]
   }
-  name  <- pick("user.name")
-  email <- pick("user.email")
+  # Keep a half git resolved that can be read: it may come from a level only git
+  # reads, such as the system's.
+  half <- function(value, key) {
+    value <- readable(value)
+    if (nzchar(value)) value else pick(key)
+  }
+  name  <- half(resolved$name, "user.name")
+  email <- half(resolved$email, "user.email")
 
   # git2r's own shape for a signature: offset is minutes east of UTC. R
   # documents gmtoff as possibly NA where the platform does not know it;
@@ -256,7 +275,7 @@
     error = function(e) {
       cli::cli_warn(c(
         "Could not finish removing the placeholder git identity datom had saved in this repo's own git config ({.path {path}}).",
-        "x" = conditionMessage(e),
+        "x" = "{conditionMessage(e)}",
         "i" = "Part of it may already be gone. Commits go on with the identity git resolves."
       ))
       FALSE
@@ -450,7 +469,7 @@
     error = function(e) {
       cli::cli_abort(c(
         "Cannot determine branch.",
-        "x" = e$message
+        "x" = "{conditionMessage(e)}"
       ), call = call)
     }
   )
@@ -510,7 +529,7 @@
     if (length(missing) > 0L) {
       cli::cli_abort(c(
         "Cannot stage \u2014 files do not exist:",
-        purrr::set_names(missing, rep("x", length(missing)))
+        purrr::set_names(.datom_cli_literal(missing), rep("x", length(missing)))
       ))
     }
   }
@@ -1025,13 +1044,13 @@
               msg, ignore.case = TRUE)) {
       cli::cli_abort(c(
         "Git remote authentication failed for {.url {remote_url}}.",
-        "x" = msg,
+        "x" = "{msg}",
         "i" = "Check the PAT supplied to {.fn datom_store}({.arg github_pat} = ...)."
       ), parent = e)
     } else if (grepl("404|not found|repository not found", msg, ignore.case = TRUE)) {
       cli::cli_abort(c(
         "Git remote {.url {remote_url}} was not found.",
-        "x" = msg,
+        "x" = "{msg}",
         "i" = "Check that the repository exists and the URL is correct."
       ), parent = e)
     } else {

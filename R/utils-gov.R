@@ -48,7 +48,7 @@
     error = function(e) {
       cli::cli_abort(c(
         "Failed to open git repository at {.path {gov_local_path}}.",
-        "x" = conditionMessage(e)
+        "x" = "{conditionMessage(e)}"
       ))
     }
   )
@@ -95,7 +95,7 @@
       error = function(e) {
         cli::cli_abort(c(
           "Failed to clone governance repo {.url {gov_repo_url}}.",
-          "x" = conditionMessage(e)
+          "x" = "{conditionMessage(e)}"
         ))
       }
     )

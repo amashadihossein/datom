@@ -52,6 +52,15 @@ Full suite runs in ~13s. `R CMD check --as-cran` needs `_R_CHECK_FORCE_SUGGESTS_
 
 - **cli dot-literals**: In cli >= 3.4.0, `{.something}` inside any `cli_*()` call is interpreted as a cli style, not an expression. Wrap **any** function call or variable starting with `.` in parentheses: `{(.datom_build_storage_key(...))}`, `{(.sandbox_storage_label(store$data))}`. This applies to `cli_li`, `cli_alert_*`, `cli_abort`, etc. — not just `cli_abort`.
 
+- **Text datom did not write goes into a cli message as data, never pasted into its text.** cli reads
+  `{...}` in message text as R, so a pasted name or error loses its words or worse. Pass it as data
+  (`"x" = "{conditionMessage(e)}"`), or through `.datom_cli_literal()` for a list of names, paths or
+  finished lines. Doubling braces inside an inline tag does not work (`{.field dose{{mg}` stops):
+  format the line first with the values as data (`cli::format_inline()`), then pass the result
+  through `.datom_cli_literal()`, as `.datom_column_bullet()` does. `format_inline()` stops on text
+  that is not UTF-8, so call `.datom_readable()` on each value first. `test-message-text.R` has one
+  test per place.
+
 - **glue + cli markup incompatibility**: `glue::glue()` parses `{...}` itself, so passing a cli-markup string like `"Mismatch for {.val {name}}"` through `glue()` will fail or mangle output. Keep cli markup out of strings passed to `glue()`. For values stored in variables (e.g. a `message` field built in a helper) use `paste0()` to assemble the string; call `cli::cli_alert_*()` separately for display, passing the cli markup directly to the cli function rather than through a variable.
 
 - **NA-safe optional-string guards**: `nzchar(NA)` returns `NA`, which propagates into `if(...)` as "missing value where TRUE/FALSE needed". For optional fields that may round-trip through yaml/json (e.g. `conn$prefix`), guard with `!is.null(x) && !is.na(x) && nzchar(x)` and wrap the `if` predicate in `isTRUE(...)`. Pattern is in `.datom_local_delete_prefix` / `.datom_s3_delete_prefix`.
@@ -76,6 +85,18 @@ Full suite runs in ~13s. `R CMD check --as-cran` needs `_R_CHECK_FORCE_SUGGESTS_
   vanishes, so "supports up to v" reads as truncated). Splice it as
   `{(.datom_supported_schema)}`. A test asserts the rendered message contains `supports up to v2`
   precisely so this cannot regress into a silently incomplete abort.
+
+- **In a session without a UTF-8 locale, R rewrites good text on the way out, and reads bytes it
+  is not told are UTF-8 as something else.** `writeLines()` and `writeBin()` convert marked text to
+  the session's encoding (`caf<U+00E9>` on Linux, `caf'e` on macOS, which looks like ordinary
+  text), so writes of datom's files use `useBytes = TRUE`. `rawToChar()` and `git2r::content()`
+  return unmarked strings, so mark them UTF-8 before parsing. `enc2utf8()` never fails: it writes
+  `<c3><a9>` for bytes it cannot convert, which passes `validUTF8()`, so ask
+  `.datom_text_lost()` first. `sort(method = "radix")` stops on unmarked text that is not UTF-8,
+  and only for some orders of the values, so tidy steps leave such text for the check to refuse.
+  Test with `withr::local_locale(c(LC_CTYPE = "C"))` and compare bytes. Windows differs: there,
+  `iconv()` in the C locale does not return `NA` for non-ASCII bytes, as macOS and Linux do, so
+  `.datom_native_lost()` asks about the C locale directly. Only CI's Windows job shows this.
 
 - **Non-ASCII characters in R source and vignettes**: R CMD check warns on any non-ASCII character in `R/*.R` files (even in comments), and pkgdown/knitr can silently mangle them in `.Rmd` vignettes too. Use only ASCII everywhere -- `--` instead of em-dash, `->` instead of `->`, `...` instead of ellipsis (`\u2026`), straight quotes. Bulk-check with `LC_ALL=C grep -lr '[^[:print:][:space:]]' vignettes/*.Rmd R/*.R`. **Scope note:** the ASCII rule covers `R/*.R` and `vignettes/*.Rmd` *source* only. The generated `README.md` legitimately contains non-ASCII smart-typography (en-dashes, curly quotes) because `output: github_document` applies pandoc smart punctuation to the ASCII `README.Rmd` source. This is normal, pre-existing, present on `main`, and does **not** trip R CMD check -- do NOT "fix" it. Exclude `README.md` from ASCII sweeps.
 

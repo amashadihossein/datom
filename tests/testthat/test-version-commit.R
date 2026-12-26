@@ -245,9 +245,27 @@ test_that("the derivation names the FIRST commit that produced a version", {
 
   derived <- .datom_git_commit_shas_by_version(root, "dm")
   version_a <- .datom_compute_metadata_sha(
-    jsonlite::fromJSON(jsonlite::toJSON(doc_a, auto_unbox = TRUE))
+    jsonlite::fromJSON(jsonlite::toJSON(doc_a, auto_unbox = TRUE),
+                       simplifyVector = FALSE)
   )
   expect_identical(derived[[version_a]], first_a)
+})
+
+test_that("the commit lookup reads a one-element array as an array", {
+  root <- withr::local_tempdir()
+  repo <- git2r::init(root)
+  git2r::config(repo, user.name = "Walk Test", user.email = "walk@test.com")
+  fs::dir_create(fs::path(root, "dm"))
+  meta <- .datom_build_metadata(data.frame(id = 1), "aaa",
+                                custom = list(tags = list("safety")))
+  writeLines(.datom_to_json(meta), fs::path(root, "dm", "metadata.json"),
+             useBytes = TRUE)
+  git2r::add(repo, "dm/metadata.json")
+  sha <- as.character(git2r::commit(repo, "A")$sha)
+
+  derived <- .datom_git_commit_shas_by_version(root, "dm")
+
+  expect_identical(unname(derived[.datom_compute_metadata_sha(meta)]), sha)
 })
 test_that("a commit that cannot be worked out omits the field rather than writing an empty object", {
   # `jsonlite` writes a NULL element as `{}`, so "no commit id" has to be spelled

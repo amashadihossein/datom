@@ -21,6 +21,9 @@
 #   derive-script            written to workdir_liver_safety/R/derive_liver_flags.R
 #                            (the vignette tells the reader to save it there);
 #                            the next chunk source()s it.
+#   store-write-org          skipped: an example for a company GitHub, with a
+#                            made-up organisation and server. The offline run
+#                            cannot catch this: its store ignores both.
 #   teardown-imported        skipped: the walk continues into citable-sets.
 #   teardown                 (citable-sets, both projects) run last, and only when
 #                            the walk succeeded and DATOM_E2E_KEEP is unset.
@@ -183,7 +186,8 @@ vignettes <- list(
 )
 
 required <- list(
-  `start-on-s3`  = c("keyring-setup", "secrets", "settings", "teardown-imported"),
+  `start-on-s3`  = c("keyring-setup", "secrets", "settings", "store-write-org",
+                     "teardown-imported"),
   `citable-sets` = c("settings-liver-safety", "derive-script", "teardown")
 )
 for (v in names(required)) {
@@ -346,7 +350,8 @@ knit_chunk <- function(vignette, label, code, heading = TRUE) {
   append_md(md)
 }
 
-special_skip <- c("keyring-setup", "secrets", "teardown-imported", "teardown")
+special_skip <- c("keyring-setup", "secrets", "store-write-org",
+                  "teardown-imported", "teardown")
 
 plan <- list()
 for (v in names(vignettes)) {

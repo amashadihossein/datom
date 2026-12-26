@@ -411,7 +411,9 @@
 #' field this build cannot place, can hash (ignoring that field) to an older
 #' entry written before the field existed; such a document gets the recorded
 #' version. In the clone the format check has just passed, so this never
-#' applies there; in storage nothing has checked the document.
+#' applies there; in storage nothing has checked the document. A document
+#' naming a version id method this build does not know gets the recorded
+#' version for the same reason.
 #'
 #' **Why the history must name it.** A version named here is one the history
 #' records, never a manufactured one, which is the rule every rebuild keeps. A
@@ -425,8 +427,15 @@
 .datom_documents_version <- function(meta, history) {
   placeable <- all(names(meta) %in% .datom_metadata_known_fields())
   if (placeable) {
-    own <- .datom_compute_metadata_sha(meta)
-    if (own %in% .datom_history_versions(history %||% list())) return(own)
+    # A method this build does not know is as unplaceable as such a field.
+    own <- tryCatch(
+      .datom_compute_metadata_sha(meta),
+      datom_version_algo_unknown = function(e) NULL
+    )
+    if (!is.null(own) &&
+        own %in% .datom_history_versions(history %||% list())) {
+      return(own)
+    }
   }
   .datom_recorded_current_version(meta, history)
 }
@@ -821,7 +830,7 @@
     c(
       lead %||% "{.val {what}} {?has/have} unfinished work this command does \\
                  not finish.",
-      purrr::set_names(details, rep("*", length(details))),
+      purrr::set_names(.datom_cli_literal(details), rep("*", length(details))),
       "i" = "Nothing was published.",
       if (isTRUE(teammate)) {
         c("i" = "{cli::qty(n)}If a teammate has just written {?it/them}, a \\
@@ -1352,7 +1361,7 @@
 
   cli::cli_abort(
     c(
-      purrr::set_names(details, rep("x", length(details))),
+      purrr::set_names(.datom_cli_literal(details), rep("x", length(details))),
       "i" = "Nothing was published.",
       "i" = "Re-run: a write pulls first, which brings in a teammate's newer \\
              version. If this persists, run {.code datom_validate(fix = TRUE)}, \\
@@ -1452,7 +1461,7 @@
     c(
       "Could not finish publishing {.val {names_failed}}, committed by an \\
        earlier run.",
-      purrr::set_names(details, rep("x", length(details))),
+      purrr::set_names(.datom_cli_literal(details), rep("x", length(details))),
       "i" = "The manifest was not published, so readers still see the previous \\
              version.",
       "i" = "Re-run once storage is reachable."

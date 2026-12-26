@@ -321,7 +321,7 @@
       c(
         "{.arg include_paths} takes paths relative to the repo root, and these \\
          lead outside it:",
-        purrr::set_names(paths[outside], rep("x", sum(outside))),
+        purrr::set_names(.datom_cli_literal(paths[outside]), rep("x", sum(outside))),
         "i" = "The set's commit is made in {.path {conn$path}}; a path outside \\
                the clone cannot be part of it."
       ),
@@ -337,7 +337,7 @@
     cli::cli_abort(
       c(
         "{.arg include_paths} names paths datom owns:",
-        purrr::set_names(paths[is_owned], rep("x", sum(is_owned))),
+        purrr::set_names(.datom_cli_literal(paths[is_owned]), rep("x", sum(is_owned))),
         "i" = "The set's payload, its metadata and {.file .datom/manifest.json} \\
                are staged by the write itself.",
         "i" = "{.arg include_paths} is for content datom does not own -- code, \\
@@ -356,7 +356,7 @@
       c(
         "{.arg include_paths} names paths that do not exist in \\
          {.path {conn$path}}:",
-        purrr::set_names(paths[gone], rep("x", sum(gone))),
+        purrr::set_names(.datom_cli_literal(paths[gone]), rep("x", sum(gone))),
         "i" = "A joint commit is deterministic or it is refused, so a missing \\
                path is an error rather than a skipped entry."
       ),
@@ -376,7 +376,7 @@
     cli::cli_abort(
       c(
         "{.arg include_paths} names paths {.file .gitignore} excludes:",
-        purrr::set_names(paths[is_ignored], rep("x", sum(is_ignored))),
+        purrr::set_names(.datom_cli_literal(paths[is_ignored]), rep("x", sum(is_ignored))),
         "i" = "git stages an ignored path silently and reports nothing, so the \\
                set version would claim a commit that omits it.",
         "i" = "Un-ignore the path, or drop it from {.arg include_paths}."
@@ -438,15 +438,16 @@
 #' what you can, refuse the rest -- in that order, and never the reverse.
 #'
 #' A missing value is left alone for the same reason: `NA` has no text meaning, so
-#' it is a refusal rather than a tidy case.
+#' it is a refusal rather than a tidy case. So is text R cannot turn into UTF-8,
+#' which `sort()` cannot order either.
 #'
 #' @param v A tag value.
 #' @return A sorted, deduplicated character vector, or `v` unchanged.
 #' @keywords internal
 .datom_tidy_tag_value <- function(v) {
   if (is.character(v)) {
-    if (anyNA(v)) return(v)
-    return(sort(unique(v), method = "radix"))
+    if (anyNA(v) || any(.datom_text_lost(v))) return(v)
+    return(sort(unique(enc2utf8(v)), method = "radix"))
   }
 
   # The parsed-JSON spelling of an array of strings, which is what a payload read
@@ -457,8 +458,8 @@
       function(e) is.character(e) && length(e) == 1L && !is.na(e),
       logical(1L)
     )
-    if (all(strings)) {
-      return(sort(unique(unlist(v, use.names = FALSE)), method = "radix"))
+    if (all(strings) && !any(.datom_text_lost(unlist(v, use.names = FALSE)))) {
+      return(sort(unique(enc2utf8(unlist(v, use.names = FALSE))), method = "radix"))
     }
   }
 
@@ -471,9 +472,9 @@
 #' Radix-sorts the keys, drops a key whose value is empty, and tidies each value.
 #' Never aborts: a malformed map is passed through for the validator to report.
 #'
-#' Radix sort throughout, i.e. C-locale byte order, so the canonical form does not
-#' depend on the machine's collation -- the same reason the identity hash sorts
-#' that way.
+#' Radix sort throughout, of the UTF-8 bytes, so the canonical form depends
+#' neither on the machine's collation nor on how a string is marked -- the same
+#' order the identity hash uses, so one `data_sha` has one spelling in the file.
 #'
 #' @param tags A named list, or `NULL`.
 #' @return The tidied map, or `NULL` when nothing is left.
@@ -481,9 +482,9 @@
 .datom_tidy_tag_map <- function(tags) {
   tags <- .datom_drop_empty_tags(tags)
   if (is.null(tags) || !is.list(tags) || length(tags) == 0L) return(tags)
-  if (is.null(names(tags))) return(tags)
+  if (is.null(names(tags)) || any(.datom_text_lost(names(tags)))) return(tags)
 
-  tags <- tags[order(names(tags), method = "radix")]
+  tags <- tags[order(enc2utf8(names(tags)), method = "radix")]
   tags[] <- lapply(tags, .datom_tidy_tag_value)
 
   tags
@@ -799,7 +800,7 @@
       paste(substr(x$pinned, 1L, 8L), collapse = ", "), "."
     )
   }, character(1L))
-  names(lines) <- rep("x", length(lines))
+  lines <- stats::setNames(.datom_cli_literal(lines), rep("x", length(lines)))
 
   cli::cli_abort(
     c(
@@ -1194,6 +1195,7 @@ datom_write_set <- function(conn, members, tags = NULL, name = NULL,
   # writer floor, the format check and the vocabulary check for every set write.
   # Above all hashing and every local write, so a refusal leaves nothing behind.
   .datom_check_write_entry(conn, name)
+  .datom_check_message_text(message)
 
   # The caller's own paths, checked here rather than at the commit call, so every
   # refusal lands above the first hash and the first local write. After the gates
