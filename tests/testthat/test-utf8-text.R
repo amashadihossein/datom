@@ -345,7 +345,7 @@ test_that("a git name or email that is not UTF-8 counts as a missing one", {
     expect_identical(c(bytes_of(commit$name), bytes_of(commit$email)), want)
     history <- jsonlite::read_json(file.path(fx$repo, "t", "version_history.json"))[[1L]]$author
     expect_identical(c(bytes_of(history$name), bytes_of(history$email)), want)
-    expect_identical(any(grepl("git identity", said)),
+    expect_identical(any(grepl("so your changes will be recorded as", said, fixed = TRUE)),
                      !identical(case$want, c(case$name, case$email)))
   }
 
