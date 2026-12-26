@@ -86,3 +86,37 @@ test_that("a set's refused write keeps the caller's own files, edited and uncomm
   )
   expect_identical(snapshot_clone(fx$repo), before)
 })
+
+test_that("a refused write with a teammate's commit merged on top of it leaves both in the clone", {
+  fx <- local_interrupt_project()
+  datom_write(fx$conn, data.frame(x = 1), "dm")
+  mate <- local_second_clone(fx)
+  refuse <- FALSE
+  real_push <- git2r::push
+  testthat::local_mocked_bindings(
+    push = function(...) if (refuse) invisible(NULL) else real_push(...), .package = "git2r"
+  )
+  local_teammate_after_commit(function() {
+    writeLines("theirs", file.path(mate$repo, "theirs.R"))
+    git_commit_files(mate$repo, "theirs.R", "theirs")
+    refuse <<- TRUE
+  })
+
+  expect_error(datom_write(fx$conn, data.frame(x = 2), "dm"), class = "datom_push_not_allowed")
+  repo <- git2r::repository(fx$conn$path)
+  expect_true(file.exists(file.path(fx$conn$path, "theirs.R")))
+  expect_length(unlist(git2r::status(repo)), 0L)
+  messages <- vapply(git2r::commits(repo), function(x) trimws(x$message), "")
+  expect_true("theirs" %in% messages)
+})
+
+test_that("without a remote-tracking ref the remote is asked before a push counts as refused", {
+  fx <- local_interrupt_project()
+  repo <- git2r::repository(fx$conn$path)
+  testthat::local_mocked_bindings(branches = function(...) list(), .package = "git2r")
+
+  expect_true(.datom_push_taken(repo, "origin", "main", NULL))
+  writeLines("x", file.path(fx$conn$path, "code.R"))
+  datom_repo_commit(fx$conn, "code", push = FALSE)
+  expect_false(.datom_push_taken(repo, "origin", "main", NULL))
+})
