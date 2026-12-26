@@ -22,13 +22,12 @@ knitr::opts_chunk$set(
 <div class="datom-callout datom-callout-goal" markdown="1">
 **Goal:** Stand up a versioned datom project whose data lives in **Amazon S3**,
 and onboard a study's files with `datom_sync()`. The steps are the ones from
-[Getting Started](getting-started.html) -- one file, an update, a no-op, a
+[Work as a team on GitHub](team-on-github.html) -- one file, an update, a no-op, a
 batch -- and the only difference is the store you build.
 </div>
 
-> **Want to try datom locally first?** Start with
-> [Getting Started](getting-started.html). It uses a folder on your machine
-> instead of S3 and needs no AWS account. The functions are the same.
+> **Want to try datom locally first?** [Get Started](getting-started.html) uses
+> folders on your machine and needs no AWS or GitHub account.
 
 You look after the data for **study001**, a clinical trial, and your team
 already works in S3. You want the first extract to land in the shared bucket,

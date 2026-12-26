@@ -28,3 +28,37 @@
 .datom-callout-warn {
   border-color: var(--bs-warning, #ffc107);
 }
+
+/* The logo is drawn once, for a light page. A picture cannot see the site's
+ * light/dark switch, so the page turns its colors over in dark mode. */
+[data-bs-theme="dark"] img.logo {
+  filter: invert(0.9);
+}
+
+/* A <picture> has a light and a dark file, and the browser picks one from the
+ * computer's setting (GitHub works the same way). Where the site's own switch
+ * says otherwise, turn it over. */
+@media (prefers-color-scheme: light) {
+  [data-bs-theme="dark"] picture img {
+    filter: invert(1) hue-rotate(180deg);
+  }
+}
+@media (prefers-color-scheme: dark) {
+  [data-bs-theme="light"] picture img {
+    filter: invert(1) hue-rotate(180deg);
+  }
+}
+
+/* "What you get" on the front page. Knitting README.Rmd makes both columns
+ * equally wide, so let each take the width of its text. */
+.template-home main table col {
+  width: auto !important;
+}
+.template-home main table td:first-child {
+  white-space: nowrap;
+}
+@media (max-width: 575.98px) {
+  .template-home main table td:first-child {
+    white-space: normal;
+  }
+}

@@ -1,0 +1,37 @@
+---
+title: "datom for clinical data"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{datom for clinical data}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+Clinical data science is datom's main use today: statistical programmers and data
+managers producing the datasets behind regulatory submissions, where every number
+may have to be explained years later.
+
+## The problem
+
+In a typical trial, raw EDC extracts arrive in periodic cuts. Each cut leads to a
+new set of SDTM or ADaM tables. Derived datasets depend on earlier ones, and the
+derivations change as the study matures. At lock, the submission package must show
+which data was present at each milestone, which derivations produced it, and that
+nothing was edited silently between cuts.
+
+## What datom gives you
+
+- **Every cut is kept.** Each one is a version that cannot be overwritten, so a
+  reviewer or auditor can read exactly what existed at any earlier point.
+- **Every derived table can be traced.** Record its parents when you write it, and
+  it can be followed back to the raw source, version by version. See
+  [Tracing Data Lineage](source-lineage.html).
+- **A delivery is one version.** A [set](citable-sets.html) names the exact version
+  of every table in it, so a report can cite one string.
+- **Readers and writers are separate.** Statisticians read with access to storage
+  alone. Data managers write, and each change records who made it, when and why.
+- **Nothing to run.** There is no database, scheduler or platform to maintain. The
+  data sits in object storage or on a shared drive.
+
+As with any R package, validation is risk-based and done by each adopter for their
+intended use. datom runs inside your computing environment, not in place of it.

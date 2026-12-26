@@ -15,8 +15,8 @@ knitr::opts_chunk$set(
 )
 ```
 
-> **Companion to**: [Getting Started](getting-started.html). Read this when
-> you've noticed that `datom_history()` shows a `version` column and a
+> **Companion to**: [Work as a team on GitHub](team-on-github.html). Read this
+> when you've noticed that `datom_history()` shows a `version` column and a
 > `data_sha` column and want to know why there is more than one hash -- or
 > when `datom_write()` has told you a column is not hashable.
 

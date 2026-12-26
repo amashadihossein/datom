@@ -42,9 +42,10 @@ See *The ingestion allowlist* in [Version SHAs](design-version-shas.html).
 
 ## Setting up tokens and keys
 
-See *Configure your environment* in [Getting Started](getting-started.html)
-and *Load your secrets* in [Starting on S3](start-on-s3.html). To try datom
-with no token at all, see [Try datom without GitHub or AWS](try-offline.html).
+See *Configure your environment* in
+[Work as a team on GitHub](team-on-github.html) and *Load your secrets* in
+[Starting on S3](start-on-s3.html). To use datom with no token at all, see
+[Get Started](getting-started.html).
 
 ## `datom_store()` stops on my repo address
 

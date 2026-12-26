@@ -15,8 +15,8 @@ knitr::opts_chunk$set(
 )
 ```
 
-> **Companion to**: [Getting Started](getting-started.html). Read this when you
-> want to understand *why* datom split storage in two.
+> **Companion to**: [Work as a team on GitHub](team-on-github.html). Read this
+> when you want to understand *why* datom split storage in two.
 
 The single design decision that shapes everything else in datom is this:
 **metadata and data live in different places, and that's intentional.**

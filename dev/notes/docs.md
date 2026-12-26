@@ -15,6 +15,17 @@ Loaded when a vignette, `_pkgdown.yml` or `NEWS.md` is open (`.kiro/steering/not
 
 - **Deferred vignette suite lives in `dev/vignettes-deferred/`**: after the GOV_SEAM lift-out, the 9 gov-interface articles (S3 promotion, handoff, second-engineer, credentials, buckets/prefixes, and the `ref.json`/`governance.json`/`dispatch`/`two-repos` design notes) plus their `resume_article_4-8.R` scripts were parked there verbatim (build-ignored via `^dev$`), blocked on datomanager's gov API. Two pure-gov articles (`governing-a-portfolio`, `auditing-reproducibility`) were handed off entirely and live at `datomanager/dev/vignettes-from-datom/`. `dev/vignettes-deferred/README.md` holds the reassembly map (original `_pkgdown.yml` grouping, journey order, removed-export list). When datomanager's gov surface ships, rework those articles against it rather than rewriting from memory.
 
+### Pictures that follow the light/dark switch
+
+- **An SVG shown through `<img>` cannot see the page.** It does not know about the site's switch
+  (`data-bs-theme`), and browsers disagree about the computer's setting: Safari ignored it, Chrome
+  followed it even on a light site. So no colour rules for dark mode inside `logo.svg`; it is drawn
+  for a light page, and `pkgdown/extra.css` turns it over when the site is dark.
+- **The front page picture is two files in a `<picture>`**, because GitHub has no stylesheet of ours.
+  `extra.css` corrects it where the site's switch and the computer's setting differ. Both files come
+  from `data-raw/how-it-works.py`; change the script, not the files.
+- **Look at four combinations** after a change: computer light or dark, site light or dark.
+
 ### Vignette output comes from running the vignette's own chunks, not a copy
 
 From `vignettes-sets-arc` (2026-09-26). Vignettes that need credentials are `eval = FALSE`, so
