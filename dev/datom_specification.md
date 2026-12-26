@@ -763,7 +763,7 @@ The storage mirror allows readers who do not have the data clone to discover tha
 
 The guarantee this exists to protect: **code that worked once keeps working.** A pinned analysis must not stop reading a repo because somebody else upgraded datom.
 
-This section is the contract as a user meets it -- what datom refuses, what it tolerates, and what it promises about a field it has never seen. The contributor-facing form of the same rules, written as instructions for whoever adds a field next, is in `.github/copilot-instructions.md` under the same heading. Both must move together.
+This section is the contract as a user meets it -- what datom refuses, what it tolerates, and what it promises about a field it has never seen. The contributor-facing form of the same rules, written as instructions for whoever adds a field next, is in `dev/schema-evolution.md`. Both must move together.
 
 ### Reading and writing are separate guarantees, and only one survives an addition
 

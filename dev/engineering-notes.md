@@ -22,6 +22,7 @@ always sees that a note exists even when its file is not loaded. A citation of t
 | `dev/notes/inspect.md` | The inspect block: validate, query, summary. | one of the block's `R/` files |
 | `dev/notes/repo-admin.md` | The repo admin block: datom_init_repo(), datom_clone() and the datom_repo_* commands. | one of the block's `R/` files |
 | `dev/conventions-background.md` | The reasons behind rules in `.github/copilot-instructions.md` | on demand |
+| `dev/schema-evolution.md` | Rules for changing what datom's files hold | a request about the shape of datom's files (Kiro), or by hand |
 | `dev/releasing.md` | Release and CRAN steps | on demand |
 
 New notes go in the file for what they are about, with a line here.
@@ -83,6 +84,7 @@ commit with `git log --oneline -1 -- R/ man/ tests/ vignettes/`.
 
 ### `dev/notes/docs.md`
 
+- Writing NEWS
 - _pkgdown.yml index must be kept in sync
 - pkgdown renders every vignettes/*.Rmd, regardless of the _pkgdown.yml index
 - Deferred vignette suite lives in dev/vignettes-deferred/
