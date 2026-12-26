@@ -36,8 +36,8 @@ Test suite:
 ## Test environments
 
 * local macOS Tahoe 26.7.3, aarch64-apple-darwin24.4.0, R 4.5.2 (2025-10-31)
-* GitHub Actions, all passing on commit `90457c9`, whose R code and tests are
-  those of this release (to run again on the release pull request):
+* GitHub Actions, all passing on commit `90457c9`. Since then one error message
+  and its test changed (to run again on the release pull request):
   * macos-latest, R release
   * windows-latest, R release
   * ubuntu-latest, R release
