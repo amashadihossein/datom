@@ -12,7 +12,7 @@ effective values, so a partial fallback shows the real half).}
 
 \item{both_missing}{\code{TRUE} when neither half was found, so the whole
 identity is the placeholder; \code{FALSE} when one half is the user's own, and
-the note calls it "this identity" rather than "the placeholder".}
+the note then says that a name or an email is missing, not both.}
 }
 \value{
 Invisible \code{TRUE} when the note was shown, \code{FALSE} when it had
@@ -38,5 +38,9 @@ width and it stays copy-pasteable.
 An ordinary \code{cli} message, not a warning condition: nothing is wrong, the
 commits work, and the note must not trip \code{options(warn = 2)} or \code{tryCatch()}
 handlers that watch for warnings.
+
+The words are for someone who has never used git: the note comes up in a new
+user's first minutes, so it says "name" and "changes", not "git identity" and
+"commits".
 }
 \keyword{internal}
