@@ -368,6 +368,18 @@ The fix in that case was to stop building a second store and reuse the component
 the run already had, dropping only the PAT -- so there is one credential path
 rather than two that can drift.
 
+The article runner's offline backend (`dev/e2e-vignettes-s3.R`) swallows whatever extra settings a
+chunk passes to its stand-in store. An example chunk with a made-up organisation and server
+therefore passed offline and stopped the real run (2026-12-25). When a chunk is added to those two
+articles, decide whether the script should skip it.
+
+### A mocked `requireNamespace()` can hide `cli` from every later test
+
+rlang remembers, from the first error message it formats, whether `cli` is there. A test that mocks
+`requireNamespace()` and runs first makes it decide there is none, and later tests that read message
+text fail (33 of them, with one file run first). `tests/testthat/setup.R` formats one `cli` error
+before any test for that reason.
+
 ### Timestamped test resources trade a loud failure for a quiet one
 
 Also from `sets-release-readiness` (2026-09-24), and it applies to every script

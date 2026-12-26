@@ -75,6 +75,7 @@ commit with `git log --oneline -1 -- R/ man/ tests/ vignettes/`.
 - A criterion that names a mechanism needs an assertion for the mechanism
 - Probing a guard: the procedure, and the two ways a probe lies
 - An offline stand-in cannot test the configuration it stands in for
+- A mocked requireNamespace() can hide cli from every later test
 - Timestamped test resources trade a loud failure for a quiet one
 - Keychain prompts are per-binary on macOS, so a script that reads one will nag
 - Tests without suggested packages: which tests need a guard, and where it goes

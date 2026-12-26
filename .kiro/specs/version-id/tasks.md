@@ -26,17 +26,11 @@ start of task 1).
 **Test count**: 10531 expectations, 0 failed, 0 skipped, at task 7's commit (10524 after task 6).
 
 **Status**: requirements and design approved by the owner on 2026-12-24; task list approved the
-same day with the changes of its review (`reviews.md`). Tasks 1-6 done, reviewed and approved.
-Purity audit and test coverage review done on 2026-12-24 and recorded in `reviews.md`; no package
-behaviour changed.
+same day with the changes of its review (`reviews.md`). **Tasks 1-7 done; spec complete
+2026-12-25.** Tasks 1-6 reviewed and approved; the purity audit and the test coverage review are
+recorded in `reviews.md`.
 
-**Task 7**: docs, NEWS and the two reviews' points are committed. The offline end-to-end scripts
-and `devtools::check()` passed. CI passed on `9bf9c42`, every job. Of the S3 scripts, the owner
-reports `dev/e2e-solo-s3.R` (both modes) and `dev/e2e-sets-s3.R` passed (2026-12-25).
-`dev/e2e-vignettes-s3.R` stopped on an article's company-GitHub example, which it now skips.
-**Open**: the owner re-runs that script, which also confirms the articles' version ids on S3. Then
-spec completion in a further commit: `dev/history.md`, `dev/README.md`, this task ticked, the PR
-marked ready.
+**Next task**: none. The owner merges PR #172 (a merge commit).
 
 **Tools**: the full-suite runner and the guard-probe harness are in `research/tools/`. Review
 handoffs marked private are not copied into this repo.
@@ -202,7 +196,7 @@ validator accepts `NA`), 5 (the field lists in `test-read-write.R`, `test-write-
     `research/earlier-projects.R`: released 0.2.0, and the dev build at `4932cd9` for the
     half-done write; 25 checks passed on 2026-12-24.
 
-- [ ] **7. Docs, end to end, and completion** (R11)
+- [x] **7. Docs, end to end, and completion** (R11)
   - `?datom_write`, `?datom_sync`, `?datom_check_hashable`, `?datom_get_parents` (sorted order); the vignettes R11 names; `NEWS.md`;
     `dev/datom_specification.md`; the notes in `dev/notes/` and their index; "no pathway impact".
   - NEWS, found in task 6: a set moves to its members' new versions with `datom_sync()` followed
@@ -217,3 +211,6 @@ validator accepts `NA`), 5 (the field lists in `test-read-write.R`, `test-write-
     `vignette("citable-sets")` and `vignette("serve-set-python")` were those of the earlier
     method; replaced with the ones an offline run of the two articles prints.
   - No pathway impact (`dev/datom_pathways.md`): a field is added, no route changes.
+  - **Done 2026-12-25.** The owner ran `dev/e2e-solo-s3.R` (both modes), `dev/e2e-sets-s3.R` and
+    `dev/e2e-vignettes-s3.R`; all passed, the last after `58103b5` made it skip an article's
+    company-GitHub example. Every version id the three articles print is in its S3 transcript.

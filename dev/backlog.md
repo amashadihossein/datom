@@ -27,6 +27,7 @@ Items discovered during development but intentionally deferred. Review periodica
 | Restore `ubuntu-latest (devel)` in `.github/workflows/R-CMD-check.yaml` | Phase 17 | Disabled 2026-05-02 because Posit PPM has no R-devel Linux binaries; every PR paid a 15-25 min source-compile tax for arrow / paws.storage / friends. Restore as part of the pre-CRAN checklist (CRAN expects devel to pass). | Pre-CRAN |
 | CODEOWNERS automation on `projects/{name}/` | Phase 15 | Self-serve project ownership; belongs in companion package, not datom. | Low (companion) |
 | Gov repo concurrency primitives | Phase 15 | Pull-before-push handles current contention. Advisory locks deferred until contention is observed. | Low |
+| Date-times and `integer64` in custom metadata ([#171](https://github.com/amashadihossein/datom/issues/171) covers `integer64`) | version-id spec (2026-12-24) | Both are refused from 0.3.0, with the way out in the message. Accepting either later breaks nothing; refusing one later would. `integer64` needs the most careful conversion of any kind and nobody has asked for it; a date-time needs a rule for its time zone. | Low (when someone asks) |
 
 **Backlog lifecycle**:
 1. Discovered during phase work → add here with context
