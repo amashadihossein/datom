@@ -52,6 +52,9 @@
       ))
     }
   )
+  if (!.datom_push_taken(repo, remote_name, branch_name, cred)) {
+    .datom_stop_push_not_allowed(remote_name, branch_name)
+  }
 
   # git2r::push() does not set upstream tracking. Without it, .datom_git_pull()
   # merges nothing and .datom_git_ahead() cannot count (their

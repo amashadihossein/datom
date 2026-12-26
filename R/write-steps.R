@@ -639,8 +639,17 @@
     fs::path_rel(git_paths, conn$path),
     ".datom/manifest.json"
   )
+  head_before <- .datom_clone_head(conn$path)
   commit_sha <- .datom_git_commit(conn$path, git_files, message)
-  pulled_in <- .datom_git_push(conn$path, pat = conn$github_pat)
+  pulled_in <- tryCatch(
+    .datom_git_push(conn$path, pat = conn$github_pat),
+    datom_push_not_allowed = function(e) {
+      # A set's `include_paths` are the caller's files, and never in these two.
+      own <- git_files[dirname(git_files) %in% c(name, ".datom")]
+      .datom_take_back_commit(conn$path, commit_sha, head_before, own)
+      stop(e)
+    }
+  )
 
   # The commit is threaded through rather than re-derived: this function made it,
   # so the stored history can name it without a git walk.
@@ -651,6 +660,29 @@
   )
 
   commit_sha
+}
+
+#' Take Back a Commit the Remote Will Never Hold
+#'
+#' A write whose push the remote refused leaves the clone as it was. Otherwise
+#' a branch started from here would carry the record of a write that never
+#' landed into a pull request. Only the commit just made is taken back: one
+#' that an earlier run left, or one with a merge on top of it, stays.
+#'
+#' @param path Repository path.
+#' @param commit_sha The commit the write made.
+#' @param to HEAD before that commit.
+#' @param files The files to put back to `to` as well. Any other file in the
+#'   commit keeps its edits, uncommitted again.
+#' @return Invisibly, `TRUE` when it was taken back.
+#' @keywords internal
+.datom_take_back_commit <- function(path, commit_sha, to, files) {
+  repo <- git2r::repository(path)
+  is_last <- identical(.datom_git_head_sha(repo), commit_sha)
+  if (!is_last || identical(commit_sha, to)) return(invisible(FALSE))
+  git2r::reset(git2r::lookup(repo, to), "mixed")
+  .datom_restore_files(path, files)
+  invisible(TRUE)
 }
 
 #' The Repair: Finish Every Artifact's Unfinished Work and Publish It All

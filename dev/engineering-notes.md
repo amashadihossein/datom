@@ -175,6 +175,7 @@ commit with `git log --oneline -1 -- R/ man/ tests/ vignettes/`.
 - .datom_git_push() accepts pull_first = TRUE (default)
 - PAT plumbing: .datom_git_pull()/.datom_git_push() accept pat but callers must pass it
 - .datom_git_push() sets upstream tracking after a successful push
+- A push the remote does not take stops the command, and the write takes its commit back
 - Manifest size_bytes uses as.numeric(), not as.integer(); also relevant to `dev/notes/documents.md`
 - Interrupted commands: the facts the recovery code relies on (#155)
 - Interrupted commands: what a re-run does not finish, and where each case is covered

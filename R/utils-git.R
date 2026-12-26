@@ -613,6 +613,52 @@
 }
 
 
+#' Did the Remote Take the Push
+#'
+#' `git2r::push()` returns normally when the remote refuses the branch: a
+#' protected branch on GitHub, or a server hook. libgit2 moves the
+#' remote-tracking ref only for a push the remote took, so that ref answers
+#' without a network call. Where it does not contain HEAD, the remote itself is
+#' asked before saying no.
+#'
+#' @param repo A `git2r::repository` handle.
+#' @param remote_name,branch_name The remote and branch just pushed.
+#' @param cred Credentials, as given to the push.
+#' @return `TRUE` or `FALSE`.
+#' @keywords internal
+.datom_push_taken <- function(repo, remote_name, branch_name, cred) {
+  head_sha <- .datom_git_head_sha(repo)
+  ref <- git2r::branches(repo, "remote")[[paste0(remote_name, "/", branch_name)]]
+  if (!is.null(ref) &&
+      .datom_git_contains(repo, git2r::branch_target(ref), head_sha)) {
+    return(TRUE)
+  }
+  heads <- git2r::remote_ls(remote_name, repo, cred)
+  identical(unname(heads[paste0("refs/heads/", branch_name)]), head_sha)
+}
+
+
+#' Stop on a Push the Remote Does Not Allow
+#'
+#' For a clone that is only behind, see [.datom_stop_push_rejected()].
+#'
+#' @param remote_name,branch_name The remote and branch being pushed.
+#' @return Does not return.
+#' @keywords internal
+.datom_stop_push_not_allowed <- function(remote_name, branch_name) {
+  cli::cli_abort(
+    c(
+      "The remote {.val {remote_name}} did not accept the push to branch \\
+       {.val {branch_name}}.",
+      "x" = "It is probably a protected branch that you may not push to.",
+      "i" = "Nothing was published.",
+      "i" = "Ask whoever runs the repository to let you push to it, then re-run."
+    ),
+    class = "datom_push_not_allowed"
+  )
+}
+
+
 #' Merge the Upstream Branch Into the Current One
 #'
 #' The one call to `git2r::merge()` in the pull, in its own function so a test

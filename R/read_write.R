@@ -552,6 +552,10 @@ datom_read <- function(conn,
 #' [datom_storage_copy()] and [datom_storage_delete_prefix()] work on any
 #' branch.
 #'
+#' Whoever writes data must be allowed to push to the publish branch. On GitHub,
+#' "Require a pull request before merging" together with "Do not allow bypassing
+#' the above settings" on that branch stops every write.
+#'
 #' A project created before datom 0.3.0 records no publish branch, so those
 #' commands stop on every branch, saying so; datom does not assume `"main"`.
 #' It still reads as before. To keep writing it, install the datom release it

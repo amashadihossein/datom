@@ -10,6 +10,11 @@
   still work. Keep writing it with the release it was made with, or create a
   new project and write its tables into it; version history is not carried
   over (#156, `?datom_write`).
+* **A push the git remote refuses now stops the command**
+  (`datom_push_not_allowed`), for example on a protected branch you may not push
+  to. Before, `datom_write()` reported success and readers got a version the
+  remote never received. Now nothing is published. Whoever writes data must be
+  allowed to push to the publish branch (`?datom_write`).
 * **Breaking:** text R cannot turn into UTF-8 stops a write, naming the place,
   with nothing changed. A Latin-1 CSV that imports today is refused:
   `datom_sync()` reports the file and imports the others. Stored tables read as
