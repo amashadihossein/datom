@@ -18,11 +18,17 @@ Imports, `git2r (>= 0.33.0)` and `testthat (>= 3.3.0)` in Suggests.
 Local, `--as-cran` with the incoming checks and the PDF manual: 0 errors,
 0 warnings, 1 note.
 
-The note is from "checking CRAN incoming feasibility". One address in
-`README.md`, `https://amashadihossein.github.io/datom/articles/try-offline.html`,
-returns 404. The article is new in this release and the site is published from
-the release branch, so the address should resolve once the release is merged
-(to re-check before submitting).
+The note is from "checking CRAN incoming feasibility". Four addresses in
+`README.md` return 404:
+
+* `https://amashadihossein.github.io/datom/articles/clinical-data.html`
+* `https://amashadihossein.github.io/datom/articles/is-datom-right.html`
+* `https://amashadihossein.github.io/datom/articles/serve-set-python.html`
+* `https://amashadihossein.github.io/datom/articles/team-on-github.html`
+
+These articles are new in this release and the site is published from the release
+branch, so the addresses should resolve once the release is merged (to re-check
+before submitting).
 
 Test suite:
 
@@ -36,8 +42,9 @@ Test suite:
 ## Test environments
 
 * local macOS Tahoe 26.7.3, aarch64-apple-darwin24.4.0, R 4.5.2 (2025-10-31)
-* GitHub Actions, all passing on commit `90457c9`. Since then one error message
-  and its test changed (to run again on the release pull request):
+* GitHub Actions, all passing on commit `90457c9`. Since then three messages and
+  their tests changed, and the README and articles were revised (to run again on
+  the release pull request):
   * macos-latest, R release
   * windows-latest, R release
   * ubuntu-latest, R release

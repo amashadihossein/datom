@@ -149,8 +149,10 @@ what worked in 0.2.0. They come first.
 
 ## Documentation, messages and requirements
 
-* New articles: "Try datom without GitHub or AWS" (#134), "Troubleshooting" and
-  "Serving a Set from Python" (#149).
+* New articles: a "Get Started" that needs no account (#134), "Is datom right for
+  you?", "datom for clinical data", "Troubleshooting" and "Serving a Set from
+  Python" (#149).
+* The old "Getting Started" article is now "Work as a team on GitHub".
 * "Starting on S3" covers a company GitHub (#136), and "Version SHAs" covers line
   endings.
 * Upgrade messages suggest `install.packages("datom")` first. `?datom_schema` lists
