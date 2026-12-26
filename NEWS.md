@@ -184,10 +184,6 @@
   and `datom_repo_set_data_store()` say when the commits they push hold a datom
   version readers cannot see yet (#155).
 
-* `datom_repo_push()` and `datom_repo_commit()` no longer stop with "a character
-  vector argument expected" when the commits to push cancel each other out, for
-  example one adding a file and the next removing it.
-
 * Requires `paws.storage` 0.8.0 or later. Data files are uploaded only if
   absent, with a checksum; an S3-compatible service that rejects either stops
   every write at its first step (#155, `endpoint` in `?datom_store_s3`).

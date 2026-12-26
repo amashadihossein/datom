@@ -77,8 +77,9 @@ commit. That means:
 - `git log` shows the history of every table.
 - `git blame` tells you which `datom_write()` introduced a specific
   version.
-- Pull requests, branch protection, and code review apply to data changes
-  the same way they apply to code changes.
+- Code in the same repository can go through pull requests and review as
+  usual. Data lands by a direct push to the publish branch, so whoever
+  writes data must be allowed to push there.
 - Restoring a project to "the way it was on March 15" is `git checkout`,
   no special tooling.
 
