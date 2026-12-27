@@ -10,8 +10,9 @@ It has breaking changes, listed first in `NEWS.md`. The largest: this version
 reads projects made with earlier releases but does not write to them. The package
 is marked experimental and has no reverse dependencies.
 
-Minimum versions rise: `arrow (>= 17.0.0)` and `paws.storage (>= 0.8.0)` in
-Imports, `git2r (>= 0.33.0)` and `testthat (>= 3.3.0)` in Suggests.
+`git2r` moves from Suggests to Imports. Minimum versions rise:
+`arrow (>= 17.0.0)`, `git2r (>= 0.33.0)` and `paws.storage (>= 0.8.0)` in
+Imports, `testthat (>= 3.3.0)` in Suggests.
 
 ## R CMD check results
 
@@ -38,13 +39,15 @@ Test suite:
   0 failed; 49 tests skipped (40 on CRAN, 9 need a UTF-8 session).
 * the full suite from the source tree (`NOT_CRAN=true`): 10552 passed, 0 failed,
   0 skipped.
+* with no suggested packages (`_R_CHECK_DEPENDS_ONLY_=true`, without vignettes
+  or manual): the check is OK, `[ FAIL 0 | WARN 0 | SKIP 200 | PASS 9199 ]`.
 
 ## Test environments
 
 * local macOS Tahoe 26.7.3, aarch64-apple-darwin24.4.0, R 4.5.2 (2025-10-31)
 * GitHub Actions, all passing on commit `90457c9`. Since then three messages and
-  their tests changed, and the README and articles were revised (to run again on
-  the release pull request):
+  some tests changed, `git2r` moved to Imports, and the README and articles were
+  revised (to run again on the release pull request):
   * macos-latest, R release
   * windows-latest, R release
   * ubuntu-latest, R release

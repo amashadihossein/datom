@@ -123,7 +123,7 @@ jobs:
 
   # CRAN's "noSuggests" additional check (#92): build and check with only the
   # hard dependencies installed, so any unconditional use of a suggested
-  # package (git2r, rio, mockery, ...) in tests or examples fails here. Only
+  # package (rio, mockery, ...) in tests or examples fails here. Only
   # hard deps + rcmdcheck + testthat are installed, so nothing can leak in;
   # _R_CHECK_DEPENDS_ONLY_ additionally hides anything that did. NOT_CRAN is
   # pinned to false because the suite relies on testthat's on-CRAN behaviour

@@ -54,9 +54,8 @@ machine.
   encryption, versioning and retention are your organization's policy. This
   article uses one bucket per study, with a folder per project inside it.
 - **AWS credentials** (an access key and a secret key) for that bucket.
-- **The `git2r`, `rio` and `keyring` packages.** datom uses `git2r` for the
-  metadata repository and `rio` to read the files you sync; `keyring` holds
-  your secrets in the OS keychain.
+- **The `rio` and `keyring` packages.** datom uses `rio` to read the files you
+  sync; `keyring` holds your secrets in the OS keychain.
 
 Store the three secrets in your keychain once:
 

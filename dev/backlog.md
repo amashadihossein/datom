@@ -48,6 +48,7 @@ Added 2026-09-20, from Task 17 of the datom-sets spec. Before it, four of roughl
 rows carried an issue and all four had been filed in one batch out of a single design audit — so
 what existed was a habit rather than a rule, and a row's persistence depended on which week it was
 discovered.
+| **Remove the guards for a missing `git2r` that are no longer needed**: `requireNamespace("git2r")` in examples, vignette setup chunks and `R/`, and `skip_if_no_git2r()` / `skip_if_not_installed("git2r")` in tests. `.datom_check_git2r()` still has a use: the minimum version | 0.3.0: `git2r` moved to Imports (2026-12-26) | Harmless while they stay: they no longer fire. Removing them touches many tests and examples, which does not belong in release prep | Low |
 
 ## Drafts (queued, not active)
 

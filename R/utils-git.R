@@ -1,6 +1,5 @@
 # Internal git operations
 # Wraps git2r for commit, push, branch, and author operations.
-# git2r is in Suggests -- data readers don't need it.
 
 
 # --- Runtime check -----------------------------------------------------------
@@ -14,9 +13,10 @@
 #' Check git2r Availability
 #'
 #' Aborts with a helpful message if git2r is not installed, or is older than
-#' `.datom_git2r_min_version`. git2r is in Suggests, where R enforces no
-#' minimum version, so the floor in `DESCRIPTION` is checked here; without it an
-#' older git2r fails deep inside init with "unused argument".
+#' `.datom_git2r_min_version`. git2r is installed with datom (`DESCRIPTION`,
+#' Imports). This check covers a library where it has since gone missing or is
+#' older than the floor; an older git2r fails deep inside init with "unused
+#' argument".
 #'
 #' @return Invisible TRUE if available.
 #' @keywords internal
