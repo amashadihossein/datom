@@ -26,7 +26,7 @@ team can point to an exact version and get it back later.
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="man/figures/how-it-works-dark.svg">
-<img src="man/figures/how-it-works.svg" width="100%" alt="Your code and the history of your tables go to storage_code. The data goes to storage_data. Anyone can read any version.">
+<img src="man/figures/how-it-works.svg" width="100%" alt="Your code and the history of your tables go to storage_code. The data goes to storage_data. Anyone can read any version of a table from there: here, version 1, shown with the code saved with it.">
 </picture>
 
 datom aims to cover what often takes a mix of commercial and custom
