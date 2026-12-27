@@ -16,8 +16,8 @@ coverage](https://codecov.io/gh/amashadihossein/datom/graph/badge.svg)](https://
 
 Analytical data changes. A new extract brings updates to dozens of
 tables, a derivation gets fixed by a colleague, a handful of files are
-overwritten, and soon it is not trivial to safely say which data was
-behind last month’s ad hoc analysis.
+overwritten, and soon it is hard to say for sure which data was behind
+last month’s ad hoc analysis.
 
 datom gives every table a history, kept beside the code that made it.
 Save a table and its derivation code together, and both are versioned.
@@ -30,11 +30,11 @@ team can point to an exact version and get it back later.
 </picture>
 
 datom aims to cover what often takes a mix of commercial and custom
-solutions, using tools your team already has or can get for free: R,
-git, and storage for data and code. Python can read what you write.
-There is no server to run and nothing else to install. Your data stays
-in a standard file format that you own, under the security and access
-policies you already manage.
+solutions, using tools your team already has or can get for free: R, and
+storage for data and code. Python can read what you write. There is no
+server to run and nothing else to install. Your data stays in a standard
+file format that you own, under the security and access policies you
+already manage.
 
 Its main use today is [clinical
 data](https://amashadihossein.github.io/datom/articles/clinical-data.html),

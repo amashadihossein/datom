@@ -28,6 +28,7 @@ Items discovered during development but intentionally deferred. Review periodica
 | CODEOWNERS automation on `projects/{name}/` | Phase 15 | Self-serve project ownership; belongs in companion package, not datom. | Low (companion) |
 | Gov repo concurrency primitives | Phase 15 | Pull-before-push handles current contention. Advisory locks deferred until contention is observed. | Low |
 | Date-times and `integer64` in custom metadata ([#171](https://github.com/amashadihossein/datom/issues/171) covers `integer64`) | version-id spec (2026-12-24) | Both are refused from 0.3.0, with the way out in the message. Accepting either later breaks nothing; refusing one later would. `integer64` needs the most careful conversion of any kind and nobody has asked for it; a date-time needs a rule for its time zone. | Low (when someone asks) |
+| **Remove the guards for a missing `git2r` that are no longer needed**: `requireNamespace("git2r")` in examples, vignette setup chunks and `R/`, and `skip_if_no_git2r()` / `skip_if_not_installed("git2r")` in tests. `.datom_check_git2r()` still has a use: the minimum version | 0.3.0: `git2r` moved to Imports (2026-12-26) | Harmless while they stay: they no longer fire. Removing them touches many tests and examples, which does not belong in release prep | Low |
 
 **Backlog lifecycle**:
 1. Discovered during phase work → add here with context
@@ -48,7 +49,6 @@ Added 2026-09-20, from Task 17 of the datom-sets spec. Before it, four of roughl
 rows carried an issue and all four had been filed in one batch out of a single design audit — so
 what existed was a habit rather than a rule, and a row's persistence depended on which week it was
 discovered.
-| **Remove the guards for a missing `git2r` that are no longer needed**: `requireNamespace("git2r")` in examples, vignette setup chunks and `R/`, and `skip_if_no_git2r()` / `skip_if_not_installed("git2r")` in tests. `.datom_check_git2r()` still has a use: the minimum version | 0.3.0: `git2r` moved to Imports (2026-12-26) | Harmless while they stay: they no longer fire. Removing them touches many tests and examples, which does not belong in release prep | Low |
 
 ## Drafts (queued, not active)
 
