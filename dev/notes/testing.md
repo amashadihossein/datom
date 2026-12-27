@@ -468,6 +468,17 @@ directly fail on a machine without it; that is accepted and out of scope, and th
 hard Import of testthat -- a guard for its absence could never fire, so `setup.R` carries a comment
 instead.
 
+### CRAN runs a short list of test files
+
+`tests/testthat.R` holds the list. The first win-builder run of 0.3.0 spent 25 minutes on tests, and
+CRAN flags a package whose whole check passes 10. The list keeps what can differ between systems
+(hashes, version ids, text, paths, stored files) and one real project from write to read. On Linux it
+took a tenth of the suite's time (2026-12-27).
+
+It applies only to `R CMD check` without `NOT_CRAN=true`: CRAN, win-builder and the `noSuggests` CI
+job. The other CI jobs and `devtools::test()`, the Latin-1 run included, run every file. A new test
+file is not on the list unless you add it, so add one only if its result can differ between systems.
+
 ### A probe that trips the writer's vocabulary check is too crude
 
 Probing "a set's metadata carries exactly these fields" (AC42) by adding an **unknown** field to the
