@@ -4,6 +4,9 @@ template:
   bootstrap: 5
   light-switch: true
 
+redirects:
+  - ["articles/try-offline.html", "articles/getting-started.html"]
+
 home:
   links:
   - text: GitHub
@@ -141,15 +144,20 @@ reference:
 
 articles:
   - title: "Get Started"
-    desc: "Your first datom project: sync, version, read."
+    desc: "Your first project in a few minutes: no account, no token, no cloud."
     navbar: ~
     contents:
       - getting-started
 
-  - title: "Try without GitHub or AWS"
-    desc: "A whole project in local folders: no token, no cloud account."
+  - title: "Is datom right for you?"
+    desc: "Where it fits, and how it compares to other packages."
     contents:
-      - try-offline
+      - is-datom-right
+
+  - title: "Work as a team on GitHub"
+    desc: "History on GitHub, and whole folders of files brought in at once."
+    contents:
+      - team-on-github
 
   - title: "Start on S3"
     desc: "The same workflow directly in object storage."
@@ -166,6 +174,11 @@ articles:
     desc: "Trace how derived tables descend from their sources."
     contents:
       - source-lineage
+
+  - title: "Clinical data"
+    desc: "Data cuts, derivations and deliveries in a clinical trial."
+    contents:
+      - clinical-data
 
   - title: "Design"
     desc: "Why datom is shaped the way it is."

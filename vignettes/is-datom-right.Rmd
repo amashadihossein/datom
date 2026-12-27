@@ -1,0 +1,84 @@
+---
+title: "Is datom right for you?"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Is datom right for you?}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+datom is for tables that change over time, when you need to know later exactly
+which version you used and where it came from. This page says when it fits, when
+something else serves you better, and how it compares to other packages.
+
+## A good fit
+
+- **Your data arrives in rounds.** New extracts, corrected files, a table
+  derived again after a fix.
+- **Results must hold up later.** A report, a submission or a paper has to be
+  traced to the exact data behind it.
+- **Several people share the same tables**, and some of them only read.
+- **You would rather not run a platform.** A folder or an S3 bucket is enough.
+
+## Use something else when
+
+- **You need a database.** datom has no SQL engine, and it is not built for many
+  small writes a minute. It is for tables written when the data changes and read
+  many times.
+- **A single table does not fit in memory.** Each table is read and written whole.
+  A collection of tables can be far larger.
+- **Your columns hold nested lists.** datom stores flat tables: plain values in
+  columns.
+- **You already have this.** If your platform gives you versions and lineage at a
+  cost you are happy with, datom adds little.
+
+## Not there yet
+
+These are gaps in today's version, not limits of the approach. The data is in
+ordinary Parquet files, and the rules for naming a version do not depend on R.
+
+- **Python** can read datom tables today. Writing is from R for now.
+- **Storage** is a folder or S3 today. Azure and Google Cloud are planned.
+- **datom is still experimental**, so its functions can change between releases.
+
+## How it compares
+
+Good tools overlap. Each part below says what the other package does well and
+when to choose it.
+
+<!-- To add a package: one heading, one sentence on what it does well, one table
+with the same rows as the others where they apply, then "Choose ... when" for
+each side. Run both packages before claiming a difference, and name the version
+compared. -->
+
+### pins
+
+[pins](https://pins.rstudio.com) is a simple way to share any R object. You write
+it to a board, such as a folder or S3, and others read it by name. datom owes it a
+lot: its predecessor, daapr, was built on pins.
+
+<!-- Checked with pins 1.4.2 for R, pins 0.9.2 for Python and datom 0.3.0.
+"Partly": pins skips a write that matches the last version. It stores the data
+again when an older version comes back, when a write is forced to record new
+metadata, and when one table in a list changes (the whole list is saved again).
+"Single tables yes, collections partly": a table crosses both ways when saved as
+Parquet (the default from R is RDS). A list of tables from R is saved as JSON,
+which Python opens as plain records, with dates as text. From Python, a dict of
+tables is refused as JSON or Parquet, and R cannot open it as joblib. -->
+
+|  | pins | datom |
+|:-----------------|:----------------------|:-------------------------|
+| **Best for** | Any R object | Tables, one or many |
+| **Go back to an old version** | Yes | Yes |
+| **Avoids storing data twice** | Partly | Fully |
+| **Shows how data was made** | By hand | Built in, code and sources |
+| **Releases many tables together** | As one object, saved and loaded whole | As a set, each table saved and loaded on its own |
+| **Works across R and Python** | Single tables yes, collections partly | Tables and sets (writing is from R for now) |
+
+**Choose pins** when you want to share something quickly, or when it is not a
+table, such as a fitted model.
+
+**Choose datom** when you have a table, or a whole collection of them, and want to
+keep the full story for the long term: what changed, which code made it and what
+it came from. A collection can keep growing. Change one table out of twenty, and
+only that one is stored again.

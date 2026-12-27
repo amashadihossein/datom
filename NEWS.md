@@ -149,14 +149,18 @@ what worked in 0.2.0. They come first.
 
 ## Documentation, messages and requirements
 
-* New articles: "Try datom without GitHub or AWS" (#134), "Troubleshooting" and
-  "Serving a Set from Python" (#149).
+* New articles: a "Get Started" that needs no account (#134), "Is datom right for
+  you?", "datom for clinical data", "Troubleshooting" and "Serving a Set from
+  Python" (#149).
+* The old "Getting Started" article is now "Work as a team on GitHub".
 * "Starting on S3" covers a company GitHub (#136), and "Version SHAs" covers line
   endings.
 * Upgrade messages suggest `install.packages("datom")` first. `?datom_schema` lists
   which release reads each format (#103).
 * Messages now say datomanager is planned, not yet released (#136).
 * A new project's first manifest is stamped in UTC.
+* `git2r` is now installed with datom. Building it from source, as on Linux, needs
+  the `libgit2` system library.
 * datom needs `arrow` 17.0.0, `paws.storage` 0.8.0 and `git2r` 0.33.0, or later.
 * The tests need `testthat` 3.3.0, and pass without suggested packages (#92).
 

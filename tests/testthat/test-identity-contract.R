@@ -93,6 +93,7 @@ identity_write_csv <- function(path, data, quote = TRUE) {
 # --- S1: unchanged input is skipped before any parse (Requirement 9.1) --------
 
 test_that("Feature: datom-cv1, S1 -- an unchanged input is skipped before parsing", {
+  skip_if_not_installed("rio")
   fx <- local_identity_project()
   df <- data.frame(id = 1:3, grp = c("a", "b", "c"), stringsAsFactors = FALSE)
   identity_write_csv(fs::path(fx$input_dir, "dm.csv"), df)
@@ -127,6 +128,7 @@ test_that("Feature: datom-cv1, S1 -- an unchanged input is skipped before parsin
 })
 
 test_that("Feature: datom-cv1, S1 -- an unchanged sibling is skipped while a changed one syncs", {
+  skip_if_not_installed("rio")
   fx <- local_identity_project()
   keep <- data.frame(id = 1:2, v = c("x", "y"), stringsAsFactors = FALSE)
   move <- data.frame(id = 1:2, v = c("p", "q"), stringsAsFactors = FALSE)
@@ -166,6 +168,7 @@ test_that("Feature: datom-cv1, S1 -- an unchanged sibling is skipped while a cha
 # --- S2 / S5 / S6: change classification (Requirements 9.2, 9.5, 9.6) --------
 
 test_that("Feature: datom-cv1, S2 -- bytes and content both change: full write at the new data_sha", {
+  skip_if_not_installed("rio")
   fx <- local_identity_project()
   csv <- fs::path(fx$input_dir, "dm.csv")
   v1 <- data.frame(id = 1:3, v = c("a", "b", "c"), stringsAsFactors = FALSE)
@@ -283,6 +286,7 @@ test_that("Feature: datom-cv1, S6 -- an identical re-derive is a no-op: no commi
 # --- S3: the re-export loop (Requirement 9.3) ---------------------------------
 
 test_that("Feature: datom-cv1, S3 -- a re-export with identical content is metadata_only, carries parquet_sha forward, and settles", {
+  skip_if_not_installed("rio")
   fx <- local_identity_project()
   csv <- fs::path(fx$input_dir, "dm.csv")
   df <- data.frame(
@@ -357,6 +361,7 @@ test_that("Feature: datom-cv1, S3 -- a re-export with identical content is metad
 })
 
 test_that("Feature: datom-cv1, S3 -- the carried-forward parquet_sha still verifies on read", {
+  skip_if_not_installed("rio")
   fx <- local_identity_project()
   csv <- fs::path(fx$input_dir, "dm.csv")
   df <- data.frame(id = 1:3, grp = c("a", "b", "c"), stringsAsFactors = FALSE)
@@ -386,6 +391,7 @@ test_that("Feature: datom-cv1, S3 -- the carried-forward parquet_sha still verif
 # --- S4: no duplicate version on re-syncing an older file (Requirement 9.4) ---
 
 test_that("Feature: datom-cv1, S4 -- re-syncing an older content-matching file appends no duplicate version", {
+  skip_if_not_installed("rio")
   fx <- local_identity_project()
   csv <- fs::path(fx$input_dir, "dm.csv")
   df <- data.frame(id = 1:3, grp = c("a", "b", "c"), stringsAsFactors = FALSE)
@@ -449,6 +455,7 @@ test_that("Feature: datom-cv1, S4 -- re-syncing an older content-matching file a
 })
 
 test_that("Feature: datom-cv1, S4 -- the dedup guard scans the whole history, not just the latest entry", {
+  skip_if_not_installed("rio")
   fx <- local_identity_project()
   csv <- fs::path(fx$input_dir, "dm.csv")
   df_a <- data.frame(id = 1:3, grp = c("a", "b", "c"), stringsAsFactors = FALSE)
@@ -602,6 +609,7 @@ test_that("Feature: datom-cv1, revert-to-older content reuses the history parque
 })
 
 test_that("Feature: datom-cv1, provenance -- hash_algo and imported-path original_file_sha are recorded", {
+  skip_if_not_installed("rio")
   fx <- local_identity_project()
   csv <- fs::path(fx$input_dir, "dm.csv")
   df <- data.frame(id = 1:3, grp = c("a", "b", "c"), stringsAsFactors = FALSE)

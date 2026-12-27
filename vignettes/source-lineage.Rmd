@@ -88,8 +88,8 @@ raw_dm <- datom_example_data("dm")      # Demographics
 raw_lb <- datom_example_data("lb")      # Lab results
 ```
 
-They are onboarded via `datom_sync()`, the file-based workflow shown in the
-[Getting Started](getting-started.html) article: stage the raw tables as files
+They are onboarded via `datom_sync()`, the file-based workflow shown in
+[Work as a team on GitHub](team-on-github.html): stage the raw tables as files
 in the clone's
 gitignored `input_files/` inbox, scan them into a manifest with
 `datom_sync_manifest()`, then `datom_sync()`. datom automatically records

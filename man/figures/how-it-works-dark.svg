@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="40 14 1030 344" role="img" aria-label="Your code and the history of your tables go to storage_code. The data goes to storage_data. Anyone can read any version of a table from there: here, version 1, shown with the code saved with it.">
+<path d="M83 62Q100.7 61.5 118.9 62.0L134.0 77.1Q134.2 102.0 134.0 128.0Q107.1 127.8 80.0 128.0Q79.4 96.5 80.0 65.0Q80 62 83 62Z" fill="none" stroke="#D5D9DD" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M118.9 62V77.1H134.0" fill="none" stroke="#D5D9DD" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M89.7 88.4H113.5" fill="none" stroke="#A3ABB3" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M97.3 99.0H123.2" fill="none" stroke="#A3ABB3" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M97.3 109.5H116.7" fill="none" stroke="#A3ABB3" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M89.7 120.1H107.0" fill="none" stroke="#A3ABB3" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="107" y="156" font-family="'Avenir Next','Nunito Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="18" font-weight="600" fill="#F1F3F5" text-anchor="middle">your code</text>
+<text x="224" y="96" font-family="SFMono-Regular,Menlo,Consolas,monospace" font-size="17" font-weight="600" fill="#7DB4DE" text-anchor="middle">save</text>
+<path d="M166 122C194 113 252 113 286 122M273 112L286 122L272 129" fill="none" stroke="#7DB4DE" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M75 222Q106.1 221.9 139.0 222.0Q144 222 144 227Q143.1 252.2 144.0 279.0Q144 284 139 284Q106.8 284.7 75.0 284.0Q70 284 70 279Q69.2 252.4 70.0 227.0Q70 222 75 222Z" fill="none" stroke="#D5D9DD" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M70 236Q107.2 236.7 144.0 236.0" fill="none" stroke="#D5D9DD" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M94.7 236Q94.8 259.8 94.7 284.0" fill="none" stroke="#D5D9DD" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M119.3 236Q120.1 259.3 119.3 284.0" fill="none" stroke="#D5D9DD" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M76.2 233L82.2 225.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M85.5 233L91.5 225.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M94.8 233L100.8 225.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M104.0 233L110.0 225.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M113.2 233L119.2 225.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M122.5 233L128.5 225.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M131.8 233L137.8 225.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="107" y="312" font-family="'Avenir Next','Nunito Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="18" font-weight="600" fill="#F1F3F5" text-anchor="middle">your table</text>
+<text x="224" y="254" font-family="SFMono-Regular,Menlo,Consolas,monospace" font-size="17" font-weight="600" fill="#7DB4DE" text-anchor="middle">datom_write()</text>
+<path d="M166 280C194 271 252 271 286 280M273 270L286 280L272 287" fill="none" stroke="#7DB4DE" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M319 26Q551.1 25.3 781.0 26.0Q795 26 795 40Q793.9 99.8 795.0 162.0Q795 176 781 176Q549.4 177.0 319.0 176.0Q305 176 305 162Q304.0 101.3 305.0 40.0Q305 26 319 26Z" fill="none" stroke="#D5D9DD" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M319 196Q550.4 195.6 781.0 196.0Q795 196 795 210Q795.2 269.6 795.0 332.0Q795 346 781 346Q548.6 345.1 319.0 346.0Q305 346 305 332Q305.6 270.8 305.0 210.0Q305 196 319 196Z" fill="none" stroke="#D5D9DD" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="328" y="57" font-family="SFMono-Regular,Menlo,Consolas,monospace" font-size="19" font-weight="700" fill="#F1F3F5" text-anchor="start">storage_code</text>
+<text x="772" y="57" font-family="'Avenir Next','Nunito Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="16" font-weight="400" fill="#A3ABB3" text-anchor="end" font-style="italic">your code, and every change</text>
+<circle cx="342" cy="84" r="6" fill="none" stroke="#D5D9DD" stroke-width="2.3"/>
+<path d="M342 91V108" fill="none" stroke="#D5D9DD" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="364" y="90" font-family="SFMono-Regular,Menlo,Consolas,monospace" font-size="16" font-weight="700" fill="#F1F3F5" text-anchor="start">v3</text>
+<text x="402" y="90" font-family="'Avenir Next','Nunito Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="17" font-weight="400" fill="#CED4DA" text-anchor="start">March extract</text>
+<path d="M569 77Q571.6 77.1 574.6 77.0L578.0 80.4Q577.9 85.9 578.0 92.0Q572.4 92.3 566.0 92.0Q565.6 86.1 566.0 80.0Q566 77 569 77Z" fill="none" stroke="#D5D9DD" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="588" y="90" font-family="SFMono-Regular,Menlo,Consolas,monospace" font-size="15" font-weight="400" fill="#CED4DA" text-anchor="start">make_dm.R</text>
+<text x="772" y="90" font-family="'Avenir Next','Nunito Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="16" font-weight="400" fill="#A3ABB3" text-anchor="end">Ana</text>
+<circle cx="342" cy="115" r="6" fill="none" stroke="#D5D9DD" stroke-width="2.3"/>
+<path d="M342 122V139" fill="none" stroke="#D5D9DD" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="364" y="121" font-family="SFMono-Regular,Menlo,Consolas,monospace" font-size="16" font-weight="700" fill="#F1F3F5" text-anchor="start">v2</text>
+<text x="402" y="121" font-family="'Avenir Next','Nunito Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="17" font-weight="400" fill="#CED4DA" text-anchor="start">February extract</text>
+<path d="M569 108Q571.9 108.5 574.6 108.0L578.0 111.4Q578.3 116.9 578.0 123.0Q572.7 122.5 566.0 123.0Q565.9 117.4 566.0 111.0Q566 108 569 108Z" fill="none" stroke="#D5D9DD" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="588" y="121" font-family="SFMono-Regular,Menlo,Consolas,monospace" font-size="15" font-weight="400" fill="#CED4DA" text-anchor="start">make_dm.R</text>
+<text x="772" y="121" font-family="'Avenir Next','Nunito Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="16" font-weight="400" fill="#A3ABB3" text-anchor="end">Ben</text>
+<circle cx="342" cy="146" r="6" fill="none" stroke="#7DB4DE" stroke-width="2.3"/>
+<text x="364" y="152" font-family="SFMono-Regular,Menlo,Consolas,monospace" font-size="16" font-weight="700" fill="#7DB4DE" text-anchor="start">v1</text>
+<text x="402" y="152" font-family="'Avenir Next','Nunito Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="17" font-weight="400" fill="#7DB4DE" text-anchor="start">January extract</text>
+<path d="M569 139Q571.3 139.0 574.6 139.0L578.0 142.4Q577.4 148.4 578.0 154.0Q572.4 154.1 566.0 154.0Q566.5 147.7 566.0 142.0Q566 139 569 139Z" fill="none" stroke="#7DB4DE" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="588" y="152" font-family="SFMono-Regular,Menlo,Consolas,monospace" font-size="15" font-weight="400" fill="#7DB4DE" text-anchor="start">make_dm.R</text>
+<text x="772" y="152" font-family="'Avenir Next','Nunito Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="16" font-weight="400" fill="#A3ABB3" text-anchor="end">Ana</text>
+<text x="328" y="227" font-family="SFMono-Regular,Menlo,Consolas,monospace" font-size="19" font-weight="700" fill="#F1F3F5" text-anchor="start">storage_data</text>
+<text x="772" y="227" font-family="'Avenir Next','Nunito Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="16" font-weight="400" fill="#A3ABB3" text-anchor="end" font-style="italic">the data, as Parquet files</text>
+<path d="M377 246Q407.4 246.2 437.0 246.0Q442 246 442 251Q442.2 273.9 442.0 297.0Q442 302 437 302Q407.7 302.9 377.0 302.0Q372 302 372 297Q371.9 274.3 372.0 251.0Q372 246 377 246Z" fill="none" stroke="#7DB4DE" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M372 260Q406.3 260.3 442.0 260.0" fill="none" stroke="#7DB4DE" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M395.3 260Q395.6 281.8 395.3 302.0" fill="none" stroke="#7DB4DE" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M418.7 260Q419.2 280.7 418.7 302.0" fill="none" stroke="#7DB4DE" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M379.0 257L385.0 249.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M389.0 257L395.0 249.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M399.0 257L405.0 249.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M409.0 257L415.0 249.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M419.0 257L425.0 249.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M429.0 257L435.0 249.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="407" y="328" font-family="SFMono-Regular,Menlo,Consolas,monospace" font-size="16" font-weight="700" fill="#7DB4DE" text-anchor="middle">v1</text>
+<path d="M517 246Q546.8 246.3 577.0 246.0Q582 246 582 251Q581.0 273.9 582.0 297.0Q582 302 577 302Q546.3 301.2 517.0 302.0Q512 302 512 297Q511.1 274.5 512.0 251.0Q512 246 517 246Z" fill="none" stroke="#D5D9DD" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M512 260Q546.4 259.6 582.0 260.0" fill="none" stroke="#D5D9DD" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M535.3 260Q535.2 281.6 535.3 302.0" fill="none" stroke="#D5D9DD" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M558.7 260Q558.0 280.9 558.7 302.0" fill="none" stroke="#D5D9DD" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M519.0 257L525.0 249.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M529.0 257L535.0 249.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M539.0 257L545.0 249.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M549.0 257L555.0 249.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M559.0 257L565.0 249.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M569.0 257L575.0 249.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="547" y="328" font-family="SFMono-Regular,Menlo,Consolas,monospace" font-size="16" font-weight="700" fill="#F1F3F5" text-anchor="middle">v2</text>
+<path d="M657 246Q687.1 246.8 717.0 246.0Q722 246 722 251Q722.6 274.7 722.0 297.0Q722 302 717 302Q686.6 301.8 657.0 302.0Q652 302 652 297Q651.7 274.8 652.0 251.0Q652 246 657 246Z" fill="none" stroke="#D5D9DD" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M652 260Q687.7 259.4 722.0 260.0" fill="none" stroke="#D5D9DD" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M675.3 260Q674.8 280.6 675.3 302.0" fill="none" stroke="#D5D9DD" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M698.7 260Q698.2 281.0 698.7 302.0" fill="none" stroke="#D5D9DD" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M659.0 257L665.0 249.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M669.0 257L675.0 249.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M679.0 257L685.0 249.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M689.0 257L695.0 249.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M699.0 257L705.0 249.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M709.0 257L715.0 249.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="687" y="328" font-family="SFMono-Regular,Menlo,Consolas,monospace" font-size="16" font-weight="700" fill="#F1F3F5" text-anchor="middle">v3</text>
+<text x="877" y="254" font-family="SFMono-Regular,Menlo,Consolas,monospace" font-size="17" font-weight="600" fill="#7DB4DE" text-anchor="middle">datom_read()</text>
+<path d="M815 280C843 271 903 271 937 280M924 270L937 280L923 287" fill="none" stroke="#7DB4DE" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M963 250Q995.2 249.5 1027.0 250.0Q1032 250 1032 255Q1031.0 280.8 1032.0 307.0Q1032 312 1027 312Q994.7 312.1 963.0 312.0Q958 312 958 307Q958.9 281.4 958.0 255.0Q958 250 963 250Z" fill="none" stroke="#7DB4DE" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M958 264Q995.0 264.2 1032.0 264.0" fill="none" stroke="#7DB4DE" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M982.7 264Q982.9 287.3 982.7 312.0" fill="none" stroke="#7DB4DE" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1007.3 264Q1008.0 288.4 1007.3 312.0" fill="none" stroke="#7DB4DE" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M964.2 261L970.2 253.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M973.5 261L979.5 253.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M982.8 261L988.8 253.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M992.0 261L998.0 253.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1001.2 261L1007.2 253.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1010.5 261L1016.5 253.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1019.8 261L1025.8 253.5" fill="none" stroke="#A3ABB3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="995" y="340" font-family="'Avenir Next','Nunito Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="18" font-weight="600" fill="#7DB4DE" text-anchor="middle">last report: v1</text>
+</svg>

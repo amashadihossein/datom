@@ -1342,7 +1342,9 @@ datom_init_repo <- function(path = ".",
     .bare_dir_created <- TRUE
     git2r::init(folder_remote$path, bare = TRUE, branch = publish_branch)
     .bare_created <- TRUE
-    cli::cli_alert_success("Created bare git repo {.path {folder_remote$path}}.")
+    cli::cli_alert_success(
+      "Created {.path {folder_remote$path}} for your code and history."
+    )
   } else if (is_folder_remote) {
     # An empty bare repo made beforehand names git's default branch in HEAD, so
     # after the publish branch is pushed a fresh clone would check out nothing.

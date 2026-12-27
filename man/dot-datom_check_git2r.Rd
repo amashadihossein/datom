@@ -11,8 +11,9 @@ Invisible TRUE if available.
 }
 \description{
 Aborts with a helpful message if git2r is not installed, or is older than
-\code{.datom_git2r_min_version}. git2r is in Suggests, where R enforces no
-minimum version, so the floor in \code{DESCRIPTION} is checked here; without it an
-older git2r fails deep inside init with "unused argument".
+\code{.datom_git2r_min_version}. git2r is installed with datom (\code{DESCRIPTION},
+Imports). This check covers a library where it has since gone missing or is
+older than the floor; an older git2r fails deep inside init with "unused
+argument".
 }
 \keyword{internal}

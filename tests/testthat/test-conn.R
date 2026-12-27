@@ -1447,7 +1447,7 @@ test_that("datom_init_repo creates a bare repo at a new folder address, with no 
 
   expect_message(
     datom_init_repo(file.path(root, "repo"), "proj", store, create_repo = TRUE),
-    "Created bare git repo"
+    "for your code and history"
   )
 
   expect_identical(.datom_folder_remote_state(remote), "bare_with_history")
@@ -4248,7 +4248,7 @@ setup_identity_conn_env <- function(env = parent.frame()) {
 }
 
 identity_note_count <- function(msgs) {
-  sum(grepl("No complete git identity", cli::ansi_strip(msgs), fixed = TRUE))
+  sum(grepl("so your changes will be recorded as", cli::ansi_strip(msgs), fixed = TRUE))
 }
 
 capture_conn_messages <- function(expr) {

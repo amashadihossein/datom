@@ -46,8 +46,8 @@ test_that(".datom_check_git2r aborts on a git2r older than the floor, naming it 
 
 test_that("the git2r floor in the code matches DESCRIPTION (R7)", {
   desc_file <- system.file("DESCRIPTION", package = "datom")
-  suggests <- read.dcf(desc_file, fields = "Suggests")[1, 1]
-  entry <- unname(regmatches(suggests, regexpr("git2r[^,]*", suggests)))
+  imports <- read.dcf(desc_file, fields = "Imports")[1, 1]
+  entry <- unname(regmatches(imports, regexpr("git2r[^,]*", imports)))
   expect_identical(entry, paste0("git2r (>= ", .datom_git2r_min_version, ")"))
 })
 
@@ -274,7 +274,7 @@ test_that(".datom_git_signature says so when no identity is found", {
 
   text <- identity_notice_text(.datom_git_signature(repo))
 
-  expect_match(text, "attributed to the placeholder `datom <datom@noreply>`", fixed = TRUE)
+  expect_match(text, "No name is set, so your changes will be recorded as `datom <datom@noreply>`", fixed = TRUE)
 })
 
 test_that(".datom_git_signature says so when only user.name is missing", {
@@ -285,9 +285,9 @@ test_that(".datom_git_signature says so when only user.name is missing", {
 
   text <- identity_notice_text(.datom_git_signature(repo))
 
-  # Half of it is the user's own, so it is not called the placeholder.
-  expect_match(text, "attributed to this identity: `datom <me@lab.org>`", fixed = TRUE)
-  expect_no_match(text, "placeholder", fixed = TRUE)
+  # Half of it is the user's own, so the note does not say that no name is set.
+  expect_match(text, "Your name or email is not set, so your changes will be recorded as `datom <me@lab.org>`", fixed = TRUE)
+  expect_no_match(text, "No name is set", fixed = TRUE)
 })
 
 test_that(".datom_git_signature says so when only user.email is missing", {
@@ -298,8 +298,8 @@ test_that(".datom_git_signature says so when only user.email is missing", {
 
   text <- identity_notice_text(.datom_git_signature(repo))
 
-  expect_match(text, "attributed to this identity: `Me <datom@noreply>`", fixed = TRUE)
-  expect_no_match(text, "placeholder", fixed = TRUE)
+  expect_match(text, "Your name or email is not set, so your changes will be recorded as `Me <datom@noreply>`", fixed = TRUE)
+  expect_no_match(text, "No name is set", fixed = TRUE)
 })
 
 test_that(".datom_git_signature says nothing when git resolves an identity", {
@@ -341,7 +341,7 @@ test_that(".datom_git_signature says so only once per session", {
   first <- identity_notice_text(.datom_git_signature(repo1))
   second <- testthat::capture_messages(.datom_git_signature(repo2))
 
-  expect_match(first, "placeholder", fixed = TRUE)
+  expect_match(first, "No name is set", fixed = TRUE)
   expect_length(second, 0)
 })
 
@@ -360,7 +360,7 @@ test_that(".datom_git_signature: a real identity does not use up the one-time no
     local_mock_git_global(global = list())
     repo <- git2r::init(withr::local_tempdir())
     text <- identity_notice_text(.datom_git_signature(repo))
-    expect_match(text, "placeholder", fixed = TRUE)
+    expect_match(text, "No name is set", fixed = TRUE)
   })
 })
 
@@ -384,10 +384,10 @@ test_that(".datom_git_signature's note gives the global fix only, as a git2r com
   text <- identity_notice_text(.datom_git_signature(repo))
 
   # git found no identity at any config level, not just the global file.
-  expect_match(text, "No complete git identity found.", fixed = TRUE)
+  expect_match(text, "No name is set", fixed = TRUE)
   expect_match(text, paste0(
-    "Set a global identity and datom uses it from the next commit, ",
-    "in every repo. In R:"
+    "To use your own, run this once. It counts from your next change, ",
+    "in every project:"
   ), fixed = TRUE)
   expect_match(text, paste0(
     'git2r::config(global = TRUE, ',
@@ -458,7 +458,7 @@ test_that(".datom_git_commit gives the note at commit time and still commits", {
     expect_no_error(sha <- .datom_git_commit(dir, "table.json", "Add table"))
   )
 
-  expect_match(text, "attributed to the placeholder `datom <datom@noreply>`", fixed = TRUE)
+  expect_match(text, "No name is set, so your changes will be recorded as `datom <datom@noreply>`", fixed = TRUE)
   expect_equal(git2r::lookup(repo, sha)$author$name, "datom")
 })
 
@@ -515,7 +515,7 @@ test_that("placeholder in the repo's config is removed and the commit uses the g
   expect_match(removed, "Removed the placeholder git identity", fixed = TRUE)
   expect_match(removed, path, fixed = TRUE)
   expect_match(removed, "Commits now use the identity git finds.", fixed = TRUE)
-  expect_false(any(grepl("No complete git identity", res$msgs, fixed = TRUE)))
+  expect_false(any(grepl("so your changes will be recorded as", res$msgs, fixed = TRUE)))
   # The removal line does not use up the once-per-session identity note.
   expect_false(isTRUE(.datom_session$git_identity_notice_shown))
 })
@@ -535,7 +535,7 @@ test_that("placeholder removed with no global identity: removal line, then the n
   expect_null(local_cfg$user.name)
   expect_null(local_cfg$user.email)
   removed_at <- which(grepl(removal_line, res$msgs, fixed = TRUE))
-  note_at <- which(grepl("No complete git identity", res$msgs, fixed = TRUE))
+  note_at <- which(grepl("so your changes will be recorded as", res$msgs, fixed = TRUE))
   expect_length(removed_at, 1)
   expect_length(note_at, 1)
   expect_lt(removed_at, note_at)

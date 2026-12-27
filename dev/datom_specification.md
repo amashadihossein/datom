@@ -2507,8 +2507,7 @@ datom will remain a client: reading gov state freely, writing only via the seam 
 
 - `paws.storage` (Imports): S3 operations (HeadBucket validation, S3 reads/writes) — lightweight, avoids pulling full `paws`. Note: `sts` is NOT in `paws.storage` (it's in `paws.security.identity`); validation uses HeadBucket only.
 - `httr2` (Imports): GitHub REST API (repo creation, PAT validation)
-- `git2r` (Suggests): Git operations — only needed by data developers, checked at runtime via `.datom_check_git2r()`
-- Data readers never need git2r installed
+- `git2r` (Imports, >= 0.33.0): git operations. Installed with datom; a storage-only reader runs none of them. `.datom_check_git2r()` still checks for it, and for the minimum version, at runtime
 
 ---
 

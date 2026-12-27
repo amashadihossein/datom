@@ -1,6 +1,5 @@
 # Internal git operations
 # Wraps git2r for commit, push, branch, and author operations.
-# git2r is in Suggests -- data readers don't need it.
 
 
 # --- Runtime check -----------------------------------------------------------
@@ -14,9 +13,10 @@
 #' Check git2r Availability
 #'
 #' Aborts with a helpful message if git2r is not installed, or is older than
-#' `.datom_git2r_min_version`. git2r is in Suggests, where R enforces no
-#' minimum version, so the floor in `DESCRIPTION` is checked here; without it an
-#' older git2r fails deep inside init with "unused argument".
+#' `.datom_git2r_min_version`. git2r is installed with datom (`DESCRIPTION`,
+#' Imports). This check covers a library where it has since gone missing or is
+#' older than the floor; an older git2r fails deep inside init with "unused
+#' argument".
 #'
 #' @return Invisible TRUE if available.
 #' @keywords internal
@@ -378,11 +378,15 @@
 #' commits work, and the note must not trip `options(warn = 2)` or `tryCatch()`
 #' handlers that watch for warnings.
 #'
+#' The words are for someone who has never used git: the note comes up in a new
+#' user's first minutes, so it says "name" and "changes", not "git identity" and
+#' "commits".
+#'
 #' @param name,email The identity datom is about to commit with (the
 #'   effective values, so a partial fallback shows the real half).
 #' @param both_missing `TRUE` when neither half was found, so the whole
 #'   identity is the placeholder; `FALSE` when one half is the user's own, and
-#'   the note calls it "this identity" rather than "the placeholder".
+#'   the note then says that a name or an email is missing, not both.
 #' @return Invisible `TRUE` when the note was shown, `FALSE` when it had
 #'   already been shown this session.
 #' @keywords internal
@@ -393,16 +397,14 @@
   # Built first: `{.code {name} <{email}>}` styles each value separately and
   # splits the placeholder into two code spans.
   identity <- paste0(name, " <", email, ">")
-  what <- if (isTRUE(both_missing)) "the placeholder" else "this identity:"
+  missing <- if (isTRUE(both_missing)) "No name is set" else "Your name or email is not set"
 
-  cli::cli_alert_warning(paste0(
-    "No complete git identity found. datom commits will be attributed ",
-    "to {what} {.code {identity}}."
-  ))
-  cli::cli_alert_info(paste0(
-    "Set a global identity and datom uses it from the next commit, in every ",
-    "repo. In R:"
-  ))
+  cli::cli_alert_warning(
+    "{missing}, so your changes will be recorded as {.code {identity}}."
+  )
+  cli::cli_alert_info(
+    "To use your own, run this once. It counts from your next change, in every project:"
+  )
   cli::cli_verbatim(paste0(
     '  git2r::config(global = TRUE, ',
     'user.name = "Your Name", user.email = "you@example.com")'

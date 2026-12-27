@@ -11,33 +11,6 @@
     .table-line { stroke: #555555; }
     .label { fill: #000000; }
     .label-dim { fill: #000000; opacity: 0.6; }
-
-    @media (prefers-color-scheme: dark) {
-      .hex-fill { fill: #0D1B2A; }
-      .hex-border { stroke: #AAAAAA; }
-      .orbital { stroke: #777777; }
-      .electron { fill: #FFFFFF; }
-      .electron-text { fill: #0D1B2A; }
-      .table-bg { fill: #0D1B2A; }
-      .table-border { stroke: #AAAAAA; }
-      .table-header { fill: #FFFFFF; }
-      .table-line { stroke: #AAAAAA; }
-      .label { fill: #FFFFFF; }
-      .label-dim { fill: #FFFFFF; opacity: 0.6; }
-    }
-
-    /* pkgdown / Bootstrap 5 dark mode toggle */
-    :root[data-bs-theme="dark"] .hex-fill { fill: #0D1B2A; }
-    :root[data-bs-theme="dark"] .hex-border { stroke: #AAAAAA; }
-    :root[data-bs-theme="dark"] .orbital { stroke: #777777; }
-    :root[data-bs-theme="dark"] .electron { fill: #FFFFFF; }
-    :root[data-bs-theme="dark"] .electron-text { fill: #0D1B2A; }
-    :root[data-bs-theme="dark"] .table-bg { fill: #0D1B2A; }
-    :root[data-bs-theme="dark"] .table-border { stroke: #AAAAAA; }
-    :root[data-bs-theme="dark"] .table-header { fill: #FFFFFF; }
-    :root[data-bs-theme="dark"] .table-line { stroke: #AAAAAA; }
-    :root[data-bs-theme="dark"] .label { fill: #FFFFFF; }
-    :root[data-bs-theme="dark"] .label-dim { fill: #FFFFFF; opacity: 0.6; }
   </style>
 
   <!-- Hex background -->
