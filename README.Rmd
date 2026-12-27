@@ -22,29 +22,32 @@ knitr::opts_chunk$set(
 [![Codecov test coverage](https://codecov.io/gh/amashadihossein/datom/graph/badge.svg)](https://app.codecov.io/gh/amashadihossein/datom)
 <!-- badges: end -->
 
-## Version control for your data
+## Versioned, Traceable Tabular Data
 
-Data keeps changing. A new extract arrives, a derivation gets fixed, a file is
-overwritten, and soon nobody can say which data last month's result came from.
+Analytical data changes. A new extract brings updates to dozens of tables, a
+derivation gets fixed by a colleague, a handful of files are overwritten, and
+soon it is not trivial to safely say which data was behind last month's ad hoc
+analysis.
 
-datom gives every table a history you can keep beside the code that made it. You
-write a table and it gets a version. Anyone can read that exact version later.
+datom gives every table a history, kept beside the code that made it. Save a
+table and its derivation code together, and both are versioned. Track a single
+table, or a whole set of related ones. Anyone on your team can point to an exact
+version and get it back later.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="man/figures/how-it-works-dark.svg">
   <img src="man/figures/how-it-works.svg" width="100%" alt="Your code and the history of your tables go to storage_code. The data goes to storage_data. Anyone can read any version.">
 </picture>
 
-The usual answer is a commercial platform: a warehouse, a lakehouse, a managed
-database. That is a lot to take on for this problem. You pay for the license,
-the compute and the people who run it, for as long as you stay.
-
-datom is one R package and a folder, or an S3 bucket when a team needs one. There
-is no server to run and nothing else to install. Your data stays in open Parquet
-files that you own, so you can stop using datom and still have everything.
+datom aims to cover what often takes a mix of commercial and custom solutions,
+using tools your team already has or can get for free: R, git, and storage for
+data and code. Python can read what you write. There is no server to run and
+nothing else to install. Your data stays in a standard file format that you own,
+under the security and access policies you already manage.
 
 Its main use today is [clinical data](https://amashadihossein.github.io/datom/articles/clinical-data.html), where every
 number may have to be explained years later.
+
 
 ## What you get
 
