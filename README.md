@@ -53,7 +53,12 @@ where every number may have to be explained years later.
 
 ## Try it now
 
-No account, no token, no cloud. Paste this into R:
+Start with folders on your computer, no account needed. Lasting, shared
+projects can keep their history on
+[GitHub](https://amashadihossein.github.io/datom/articles/team-on-github.html)
+and their data on
+[S3](https://amashadihossein.github.io/datom/articles/start-on-s3.html).
+Paste this into R to start:
 
 ``` r
 # install.packages("datom")
