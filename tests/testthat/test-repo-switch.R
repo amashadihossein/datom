@@ -331,6 +331,9 @@ test_that("a branch checked out in another working folder is refused, from eithe
   skip_if(rc != 0L, "git worktree add failed")
   # The main clone asks for the branch the linked folder holds.
   sw_expect_refusal(fx, "datom_branch_in_worktree", "feature")
+  # Some Windows builds of git write a Unix-style path (/cygdrive/d/...) into the
+  # linked folder, which git2r cannot follow. The check above does not need it.
+  skip_if(is.null(git2r::discover_repository(wt)), "git2r cannot open this git's worktree")
   # The linked folder asks for the branch the main clone holds.
   conn_wt <- fx$conn
   conn_wt$path <- wt
