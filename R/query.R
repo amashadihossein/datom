@@ -130,12 +130,53 @@ datom_list <- function(conn,
 }
 
 
+#' The Version the Manifest Lists for an Artifact
+#'
+#' Read from the manifest because it records the version itself. `metadata.json`
+#' does not, and matching it to the history by `data_sha` cannot tell two versions
+#' of the same data apart ([.datom_recorded_current_version()]).
+#'
+#' A manifest this build cannot read costs [datom_history()] its label, never the
+#' history, so every failure but an expired login is `NA`.
+#'
+#' @param conn A `datom_conn` object.
+#' @param name Artifact name.
+#' @return The version, or `NA_character_` when it is not known.
+#' @keywords internal
+.datom_listed_version <- function(conn, name) {
+  read <- tryCatch(
+    .datom_read_manifest(conn, "storage"),
+    error = function(e) {
+      .datom_pass_credentials(e)
+      list(ok = FALSE)
+    }
+  )
+  if (!isTRUE(read$ok)) return(NA_character_)
+
+  version <- read$manifest$artifacts[[name]]$current_version
+  if (.datom_is_text_scalar(version)) as.character(version) else NA_character_
+}
+
+
 #' Show Version History
 #'
 #' Returns the versions of a table or set, newest first (the 10 most recent by
 #' default): when each was saved, by whom, and with what message. Pass a value
 #' from the `version` column to [datom_read()], or to [datom_get_set()] for a
 #' set, to read that version back.
+#'
+#' @section Which version is current:
+#'
+#' The version marked `TRUE` under `current` is the one a read returns when you
+#' name none. It is usually the newest line, but not always: writing content the
+#' table held before brings that version back and adds no line, so the current one
+#' can sit further down. To name the current version in code, use the label, not
+#' the first line:
+#'
+#' `subset(datom_history(conn, "dm"), current)$version`
+#'
+#' The history does not yet say who brought a version back, or when; the project's
+#' git log does.
 #'
 #' @section A version is content, not code:
 #'
@@ -168,13 +209,15 @@ datom_list <- function(conn,
 #'
 #' @param conn A `datom_conn` object from [datom_get_conn()].
 #' @param name Table name.
-#' @param n Maximum number of versions to return. Default 10.
+#' @param n Maximum number of versions to return. Default 10. The current version
+#'   is added below them when it is older.
 #' @param short_hash If TRUE, truncates version and data SHA columns to 8
 #'   characters for readability. Default FALSE, so the `version` column can be
 #'   passed straight to [datom_read()].
 #'
-#' @return Data frame with columns: version, data_sha, timestamp, author,
-#'   commit_message, commit_sha.
+#' @return Data frame with columns: version, current, data_sha, timestamp, author,
+#'   commit_message, commit_sha. `current` is `NA` when the project's list of
+#'   tables cannot be read or does not hold `name`.
 #' @export
 #'
 #' @examples
@@ -235,6 +278,7 @@ datom_history <- function(conn,
     # empty case -- which is how the last two added columns were found.
     return(data.frame(
       version = character(),
+      current = logical(),
       data_sha = character(),
       timestamp = character(),
       author = character(),
@@ -244,10 +288,17 @@ datom_history <- function(conn,
     ))
   }
 
-  # Take first n entries (history is most-recent-first)
-  history <- utils::head(history, n)
+  # Take first n entries (history is most-recent-first), and the current version
+  # wherever it is: going back to earlier content adds no entry, so it can be
+  # older than all of them.
+  current <- .datom_listed_version(conn, name)
+  is_current <- purrr::map_lgl(history, function(entry) {
+    if (is.na(current)) NA else identical(entry$version, current)
+  })
+  shown <- union(seq_len(min(n, length(history))), which(is_current))
 
-  rows <- purrr::map(history, function(entry) {
+  rows <- purrr::map(shown, function(i) {
+    entry <- history[[i]]
     # Author may be a list (name + email) or a string
     author_val <- if (is.list(entry$author)) {
       paste0(entry$author$name, " <", entry$author$email, ">")
@@ -257,6 +308,7 @@ datom_history <- function(conn,
 
     data.frame(
       version = entry$version %||% NA_character_,
+      current = is_current[[i]],
       data_sha = entry$data_sha %||% NA_character_,
       timestamp = entry$timestamp %||% NA_character_,
       author = author_val,

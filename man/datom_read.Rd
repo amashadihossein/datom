@@ -61,7 +61,7 @@ if (requireNamespace("git2r", quietly = TRUE)) {
   print(head(dm))
 
   # A specific version, by its identifier -- byte-for-byte the same table
-  v <- datom_history(conn, "dm")$version[1]
+  v <- subset(datom_history(conn, "dm"), current)$version
   print(identical(datom_read(conn, "dm", version = v), dm))
 
   unlink(tmp, recursive = TRUE)

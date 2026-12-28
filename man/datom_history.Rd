@@ -11,15 +11,17 @@ datom_history(conn, name, n = 10, short_hash = FALSE)
 
 \item{name}{Table name.}
 
-\item{n}{Maximum number of versions to return. Default 10.}
+\item{n}{Maximum number of versions to return. Default 10. The current version
+is added below them when it is older.}
 
 \item{short_hash}{If TRUE, truncates version and data SHA columns to 8
 characters for readability. Default FALSE, so the \code{version} column can be
 passed straight to \code{\link[=datom_read]{datom_read()}}.}
 }
 \value{
-Data frame with columns: version, data_sha, timestamp, author,
-commit_message, commit_sha.
+Data frame with columns: version, current, data_sha, timestamp, author,
+commit_message, commit_sha. \code{current} is \code{NA} when the project's list of
+tables cannot be read or does not hold \code{name}.
 }
 \description{
 Returns the versions of a table or set, newest first (the 10 most recent by
@@ -27,6 +29,21 @@ default): when each was saved, by whom, and with what message. Pass a value
 from the \code{version} column to \code{\link[=datom_read]{datom_read()}}, or to \code{\link[=datom_get_set]{datom_get_set()}} for a
 set, to read that version back.
 }
+\section{Which version is current}{
+
+
+The version marked \code{TRUE} under \code{current} is the one a read returns when you
+name none. It is usually the newest line, but not always: writing content the
+table held before brings that version back and adds no line, so the current one
+can sit further down. To name the current version in code, use the label, not
+the first line:
+
+\code{subset(datom_history(conn, "dm"), current)$version}
+
+The history does not yet say who brought a version back, or when; the project's
+git log does.
+}
+
 \section{A version is content, not code}{
 
 

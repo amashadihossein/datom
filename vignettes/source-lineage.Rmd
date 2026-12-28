@@ -140,8 +140,8 @@ raw_lb_data <- datom_read(conn, "lb")
 dm_clean <- raw_dm_data  # simplified
 
 # Retrieve the metadata shas to identify exactly which versions were read
-dm_version  <- datom_history(conn, "dm")[1, "version"]
-lb_version  <- datom_history(conn, "lb")[1, "version"]
+dm_version  <- subset(datom_history(conn, "dm"), current)$version
+lb_version  <- subset(datom_history(conn, "lb"), current)$version
 ```
 
 When writing the derived table, declare each parent with `datom_parent()`.
@@ -209,7 +209,7 @@ re-reading the original files:
 
 ```{r}
 # Identify the dm_clean version this analysis was derived from.
-clean_version <- datom_history(conn, "dm_clean")[1, "version"]
+clean_version <- subset(datom_history(conn, "dm_clean"), current)$version
 
 datom_write(
   conn,

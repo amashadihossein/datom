@@ -85,7 +85,7 @@ if (requireNamespace("git2r", quietly = TRUE)) {
   datom_write(conn, data = datom_example_data("dm"), name = "dm")
 
   # Pin the version just written and label its role in the set.
-  version <- datom_history(conn, "dm")$version[1]
+  version <- subset(datom_history(conn, "dm"), current)$version
   print(datom_member(conn, "dm", version, tags = list(type = "input")))
 
   unlink(tmp, recursive = TRUE)

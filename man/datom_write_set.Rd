@@ -224,9 +224,9 @@ if (requireNamespace("git2r", quietly = TRUE)) {
   datom_write(conn, data = datom_example_data("lb"), name = "lb")
 
   members <- list(
-    datom_member(conn, "dm", datom_history(conn, "dm")$version[1],
+    datom_member(conn, "dm", subset(datom_history(conn, "dm"), current)$version,
                  tags = list(type = "input")),
-    datom_member(conn, "lb", datom_history(conn, "lb")$version[1],
+    datom_member(conn, "lb", subset(datom_history(conn, "lb"), current)$version,
                  tags = list(type = "output", domain = c("safety", "labs")))
   )
 

@@ -193,8 +193,8 @@
 #'   datom_write(conn, data = datom_example_data("dm"), name = "dm")
 #'   datom_write(conn, data = datom_example_data("lb"), name = "lb")
 #'
-#'   v_dm <- datom_history(conn, "dm")$version[1]
-#'   v_lb <- datom_history(conn, "lb")$version[1]
+#'   v_dm <- subset(datom_history(conn, "dm"), current)$version
+#'   v_lb <- subset(datom_history(conn, "lb"), current)$version
 #'
 #'   x <- datom_assemble_set(
 #'     conn,
