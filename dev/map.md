@@ -7,7 +7,7 @@ datom's code is a stack of blocks. A function may call its own block and the blo
 never one above: `tests/testthat/test-layering.R` fails otherwise. So each block can be read
 knowing only what the blocks below it do.
 
-501 functions in 48 files; 1120 calls between datom functions, 555 of them between blocks;
+504 functions in 48 files; 1129 calls between datom functions, 561 of them between blocks;
 0 block pairs call the wrong way.
 
 ## The blocks
@@ -60,7 +60,7 @@ Creating, cloning, moving and deleting a project, and committing or pushing the 
 
 Looking at a project without changing it, plus datom_validate(fix = TRUE), the repair.
 
-- **Files** (22 functions): `R/validate.R`, `R/query.R`, `R/summary.R`
+- **Files** (24 functions): `R/validate.R`, `R/query.R`, `R/summary.R`
 - **Exported**: `datom_history()`, `datom_list()`, `datom_status()`, `datom_summary()`, `datom_validate()`, `is_valid_datom_repo()`
 - **Uses**: foundation, storage, git, documents, write protocol, sets
 - **Used by**: no other block
@@ -120,7 +120,7 @@ Opening a connection: working out the role (developer or reader), where the data
 
 How any change reaches git and storage safely: pull and push, the steps every write shares, and heal, which finishes or resets what an interrupted command left behind.
 
-- **Files** (74 functions): `R/heal.R`, `R/write-steps.R`, `R/pull-push.R`, `R/publish-branch.R`
+- **Files** (75 functions): `R/heal.R`, `R/write-steps.R`, `R/pull-push.R`, `R/publish-branch.R`
 - **Exported**: none
 - **Uses**: foundation, storage, git, documents, governance
 - **Used by**: connection, tables, sets, sync, inspect, repo admin
@@ -203,11 +203,13 @@ Small rules everything else relies on: checking names and inputs, building stora
 
 </details>
 
-<details><summary>11 inspect: 22 functions</summary>
+<details><summary>11 inspect: 24 functions</summary>
 
 | Function | File | Calls (another block's in brackets) |
 |---|---|---|
+| `.datom_certain_current_version` | `query.R` | .datom_history_versions [documents], .datom_own_version [write protocol] |
 | `.datom_empty_artifact_frame` | `query.R` |  |
+| `.datom_read_record` | `query.R` | .datom_artifact_meta_key [foundation], .datom_check_schema_version [foundation], .datom_pass_credentials [storage], .datom_storage_read_json [storage] |
 | `.datom_status_git` | `query.R` | .datom_git_branch [git] |
 | `.datom_status_input_files` | `query.R` | .datom_compute_original_file_sha [documents], .datom_manifest_skeleton [documents], .datom_read_manifest [documents] |
 | `.datom_summary_remote_url` | `summary.R` |  |
@@ -221,7 +223,7 @@ Small rules everything else relies on: checking names and inputs, building stora
 | `.datom_validate_stored_rows` | `validate.R` | .datom_pass_credentials [storage], .datom_stored_manifest [write protocol] |
 | `.datom_validate_tables` | `validate.R` | .datom_clone_artifact_names [documents], .datom_validate_one_table, .datom_validate_stored_rows |
 | `.datom_validate_unfixable_tables` | `validate.R` |  |
-| `datom_history` | `query.R` | .datom_abbreviate_sha [documents], .datom_artifact_meta_key [foundation], .datom_is_text_scalar [foundation], .datom_pass_credentials [storage], .datom_storage_read_json [storage], .datom_validate_name [foundation] |
+| `datom_history` | `query.R` | .datom_abbreviate_sha [documents], .datom_artifact_meta_key [foundation], .datom_certain_current_version, .datom_is_text_scalar [foundation], .datom_pass_credentials [storage], .datom_read_record, .datom_storage_read_json [storage], .datom_validate_name [foundation] |
 | `datom_list` | `query.R` | .datom_abbreviate_sha [documents], .datom_empty_artifact_frame, .datom_read_manifest [documents] |
 | `datom_repository_check` | `validate.R` |  |
 | `datom_status` | `query.R` | .datom_artifacts_of_kind [documents], .datom_backend_label [storage], .datom_read_manifest [documents], .datom_status_git, .datom_status_input_files |
@@ -386,7 +388,7 @@ Small rules everything else relies on: checking names and inputs, building stora
 
 </details>
 
-<details><summary>5 write protocol: 74 functions</summary>
+<details><summary>5 write protocol: 75 functions</summary>
 
 | Function | File | Calls (another block's in brackets) |
 |---|---|---|
@@ -401,7 +403,7 @@ Small rules everything else relies on: checking names and inputs, building stora
 | `.datom_clone_head` | `heal.R` | .datom_git_head_sha [git] |
 | `.datom_clone_manifest_rows` | `heal.R` | .datom_read_manifest [documents] |
 | `.datom_commit_and_publish` | `write-steps.R` | .datom_clone_head, .datom_git_commit [git], .datom_git_push, .datom_publish_artifacts, .datom_take_back_commit |
-| `.datom_documents_version` | `heal.R` | .datom_compute_metadata_sha [documents], .datom_history_versions [documents], .datom_metadata_known_fields [documents], .datom_recorded_current_version [documents] |
+| `.datom_documents_version` | `heal.R` | .datom_own_version, .datom_recorded_current_version [documents] |
 | `.datom_git_conflicted` | `heal.R` |  |
 | `.datom_git_pull` | `pull-push.R` | .datom_check_git2r [git], .datom_check_merge, .datom_git_conflicted, .datom_git_contains [git], .datom_git_credentials [git], .datom_git_head_sha [git], .datom_git_merge_upstream [git], .datom_reset_floor_leftover, .datom_resolve_manifest_conflict, .datom_stop_fetch_failed [git], .datom_stop_merge_conflict, .datom_stop_pull_blocked |
 | `.datom_git_push` | `pull-push.R` | .datom_check_git2r [git], .datom_git_branch [git], .datom_git_credentials [git], .datom_git_pull, .datom_push_taken [git], .datom_stop_push_not_allowed [git], .datom_stop_push_rejected [git] |
@@ -414,6 +416,7 @@ Small rules everything else relies on: checking names and inputs, building stora
 | `.datom_merge_is_of_upstream` | `heal.R` | .datom_git_contains [git] |
 | `.datom_note_pushed_unpublished` | `heal.R` |  |
 | `.datom_one_line` | `heal.R` |  |
+| `.datom_own_version` | `heal.R` | .datom_compute_metadata_sha [documents], .datom_history_versions [documents], .datom_metadata_known_fields [documents] |
 | `.datom_paths_take` | `heal.R` |  |
 | `.datom_publish_artifacts` | `heal.R` | .datom_git_ahead [git], .datom_git_push, .datom_pass_credentials [storage], .datom_publish_documents, .datom_publish_manifest |
 | `.datom_publish_documents` | `heal.R` | .datom_compute_metadata_sha [documents], .datom_push_metadata_s3, .datom_read_clone_json |

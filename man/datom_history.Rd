@@ -20,8 +20,8 @@ passed straight to \code{\link[=datom_read]{datom_read()}}.}
 }
 \value{
 Data frame with columns: version, current, data_sha, timestamp, author,
-commit_message, commit_sha. \code{current} is \code{NA} when the project's list of
-tables cannot be read or does not hold \code{name}.
+commit_message, commit_sha. \code{current} is \code{NA} when the current version
+cannot be told (see "Which version is current").
 }
 \description{
 Returns the versions of a table or set, newest first (the 10 most recent by
@@ -39,6 +39,11 @@ can sit further down. To name the current version in code, use the label, not
 the first line:
 
 \code{subset(datom_history(conn, "dm"), current)$version}
+
+\code{current} is \code{NA} on every line when datom cannot tell which version that is:
+the table's record cannot be read, or it cannot be matched to one line, which
+can happen when another datom release wrote it. The \code{subset()} call above then
+returns no version, so code stops instead of naming the wrong one.
 
 The history does not yet say who brought a version back, or when; the project's
 git log does.

@@ -130,31 +130,68 @@ datom_list <- function(conn,
 }
 
 
-#' The Version the Manifest Lists for an Artifact
+#' An Artifact's Record, or `NULL` When It Cannot Be Read
 #'
-#' Read from the manifest because it records the version itself. `metadata.json`
-#' does not, and matching it to the history by `data_sha` cannot tell two versions
-#' of the same data apart ([.datom_recorded_current_version()]).
-#'
-#' A manifest this build cannot read costs [datom_history()] its label, never the
-#' history, so every failure but an expired login is `NA`.
+#' The stored `metadata.json`, the document [datom_read()] follows. A record that
+#' cannot be read costs [datom_history()] its label, never the history, so every
+#' failure but an expired login is `NULL`. A record in a newer format also warns,
+#' since upgrading is what brings the label back.
 #'
 #' @param conn A `datom_conn` object.
 #' @param name Artifact name.
-#' @return The version, or `NA_character_` when it is not known.
+#' @return The parsed document, or `NULL`.
 #' @keywords internal
-.datom_listed_version <- function(conn, name) {
-  read <- tryCatch(
-    .datom_read_manifest(conn, "storage"),
+.datom_read_record <- function(conn, name) {
+  key <- .datom_artifact_meta_key(name, "metadata")
+  tryCatch(
+    {
+      meta <- .datom_storage_read_json(conn, key)
+      .datom_check_schema_version(meta, key)
+      meta
+    },
+    datom_schema_unsupported = function(e) {
+      cli::cli_warn(c(
+        "Cannot say which version of {.val {name}} is current: its record is \
+         in a newer format.",
+        "x" = "{conditionMessage(e)}"
+      ))
+      NULL
+    },
     error = function(e) {
       .datom_pass_credentials(e)
-      list(ok = FALSE)
+      NULL
     }
   )
-  if (!isTRUE(read$ok)) return(NA_character_)
+}
 
-  version <- read$manifest$artifacts[[name]]$current_version
-  if (.datom_is_text_scalar(version)) as.character(version) else NA_character_
+
+#' The Current Version, Only When datom Can Tell
+#'
+#' The record's own version ([.datom_own_version()]); failing that, the one
+#' history entry carrying both the record's `data_sha` and its `created_at`.
+#' Anything else is `NA`. Unlike [.datom_recorded_current_version()], which the
+#' rebuild and the repair use, it never picks between candidates: a wrong label
+#' would be copied into the lineage of whatever is built from it.
+#'
+#' @param meta The artifact's parsed `metadata.json`, or `NULL`.
+#' @param history Its parsed `version_history.json`.
+#' @return A version string, or `NA_character_`.
+#' @keywords internal
+.datom_certain_current_version <- function(meta, history) {
+  if (!is.list(meta)) return(NA_character_)
+
+  # A record this build cannot hash has no own version to use.
+  own <- tryCatch(.datom_own_version(meta, history), error = function(e) NULL)
+  if (!is.null(own)) return(own)
+
+  if (is.null(meta$data_sha) || is.null(meta$created_at)) return(NA_character_)
+  matches <- purrr::keep(history, function(entry) {
+    is.list(entry) &&
+      identical(entry$data_sha, meta$data_sha) &&
+      identical(entry$timestamp, meta$created_at)
+  })
+  versions <- unique(.datom_history_versions(matches))
+  if (length(versions) == 1L) versions else NA_character_
 }
 
 
@@ -174,6 +211,11 @@ datom_list <- function(conn,
 #' the first line:
 #'
 #' `subset(datom_history(conn, "dm"), current)$version`
+#'
+#' `current` is `NA` on every line when datom cannot tell which version that is:
+#' the table's record cannot be read, or it cannot be matched to one line, which
+#' can happen when another datom release wrote it. The `subset()` call above then
+#' returns no version, so code stops instead of naming the wrong one.
 #'
 #' The history does not yet say who brought a version back, or when; the project's
 #' git log does.
@@ -216,8 +258,8 @@ datom_list <- function(conn,
 #'   passed straight to [datom_read()].
 #'
 #' @return Data frame with columns: version, current, data_sha, timestamp, author,
-#'   commit_message, commit_sha. `current` is `NA` when the project's list of
-#'   tables cannot be read or does not hold `name`.
+#'   commit_message, commit_sha. `current` is `NA` when the current version
+#'   cannot be told (see "Which version is current").
 #' @export
 #'
 #' @examples
@@ -258,6 +300,10 @@ datom_history <- function(conn,
 
   n <- as.integer(n)
 
+  # The record before the history, as .datom_read_metadata() reads them: a write
+  # uploads the history first, so the history read second names the record's
+  # version even when a write lands in between.
+  record <- .datom_read_record(conn, name)
   history_key <- .datom_artifact_meta_key(name, "version_history")
 
   history <- tryCatch(
@@ -291,7 +337,7 @@ datom_history <- function(conn,
   # Take first n entries (history is most-recent-first), and the current version
   # wherever it is: going back to earlier content adds no entry, so it can be
   # older than all of them.
-  current <- .datom_listed_version(conn, name)
+  current <- .datom_certain_current_version(record, history)
   is_current <- purrr::map_lgl(history, function(entry) {
     if (is.na(current)) NA else identical(entry$version, current)
   })
