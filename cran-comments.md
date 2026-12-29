@@ -39,9 +39,9 @@ the whole suite runs on GitHub Actions.
 
 * in that check, as CRAN runs it: `[ FAIL 0 | WARN 0 | SKIP 3 | PASS 1636 ]`.
   The 3 skipped tests need files that are not in the tarball.
-* in a Latin-1 session (`en_US.ISO8859-15`), from the source tree: 9802 passed,
+* in a Latin-1 session (`en_US.ISO8859-15`), from the source tree: 9824 passed,
   0 failed; 49 tests skipped (40 on CRAN, 9 need a UTF-8 session).
-* the full suite from the source tree (`NOT_CRAN=true`): 10552 passed, 0 failed,
+* the full suite from the source tree (`NOT_CRAN=true`): 10576 passed, 0 failed,
   0 skipped.
 * with no suggested packages (`_R_CHECK_DEPENDS_ONLY_=true`, without vignettes
   or manual): the check is OK, `[ FAIL 0 | WARN 0 | SKIP 35 | PASS 1468 ]`.
@@ -49,9 +49,8 @@ the whole suite runs on GitHub Actions.
 ## Test environments
 
 * local macOS Tahoe 26.7.3, aarch64-apple-darwin24.4.0, R 4.5.2 (2025-10-31)
-* GitHub Actions, all passing on commit `ac0e3e2`. Since then only the list of
-  tests CRAN runs and one test changed (to run again on the release pull
-  request):
+* GitHub Actions, all passing on commit `ffd2550`. Since then `datom_history()`
+  gained a `current` column (to run again on the release pull request):
   * macos-latest, R release
   * windows-latest, R release
   * ubuntu-latest, R release
@@ -59,7 +58,8 @@ the whole suite runs on GitHub Actions.
   * ubuntu-latest, R devel
   * ubuntu-latest, R release, without the suggested packages
 * win-builder, R-devel: 0 errors, 0 warnings, 1 note (the same four addresses);
-  the tests took 89 seconds
+  the tests took 89 seconds. Run before the `datom_history()` change (to run
+  again before submitting).
 
 ## Spelling
 
