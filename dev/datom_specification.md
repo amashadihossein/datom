@@ -1574,11 +1574,12 @@ Lists every project registered in the shared governance repo. Accepts a `datom_c
 #### datom_history()
 
 ```r
-datom_history(conn, name, n = 10, short_hash = TRUE)
+datom_history(conn, name, n = 10, short_hash = FALSE)
 ```
 
 Shows version history for a table including author and commit message.
-- `short_hash`: If TRUE (default), truncates SHA columns to 8 characters for readability.
+- `short_hash`: If TRUE, truncates SHA columns to 8 characters for readability.
+- `current`: TRUE on the version a read without `version` returns, taken from the stored `metadata.json`, which is read before the history. A write that goes back to earlier content adds no history entry, so this need not be the newest line; when it is older than the `n` shown, it is added below them. The label is the record's own version when every field is one this build knows and the history names it, otherwise the one entry carrying both the record's `data_sha` and `created_at`. NA on every line when neither settles it or the record cannot be read (a newer format also warns). `datom_list()` reads the manifest, which a write uploads last, so after a write that stopped just before it, `datom_list()` still names the earlier version until the write is run again.
 
 Returns: Data frame with version details
 

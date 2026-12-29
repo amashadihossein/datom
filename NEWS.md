@@ -114,6 +114,9 @@ what worked in 0.2.0. They come first.
   everywhere. 0.2.0's ids still read (#98, `vignette("design-version-shas")`).
 * Custom metadata is kept as given: no rounding to four decimals, and a vector's
   names are part of the value (#157, `?datom_write`).
+* `datom_history()` marks the version a read returns, in a new `current` column. After
+  going back to earlier content it is not the first line, so use the label, not
+  `$version[1]`, to name it (`?datom_history`).
 * Reordering or repeating `parents`, or passing empty `parents` or `metadata`, no
   longer makes a new version (#98, `?datom_get_parents`).
 * Without a UTF-8 locale, accented text is now stored as given. Text already stored

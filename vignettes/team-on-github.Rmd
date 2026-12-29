@@ -443,7 +443,7 @@ datom_write(
   name    = "lb_summary",
   message = "Lab test counts from month-3 LB",
   parents = list(
-    datom_parent(conn, table = "lb", version = datom_history(conn, "lb")$version[1])
+    datom_parent(conn, table = "lb", version = subset(datom_history(conn, "lb"), current)$version)
   )
 )
 #> v Wrote "lb_summary" (full): "b9c4e21a"

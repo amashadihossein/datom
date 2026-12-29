@@ -210,7 +210,7 @@ if (requireNamespace("git2r", quietly = TRUE)) {
     name    = "lb_summary",
     message = "Lab test counts",
     parents = list(
-      datom_parent(conn, "lb", datom_history(conn, "lb")$version[1])
+      datom_parent(conn, "lb", subset(datom_history(conn, "lb"), current)$version)
     )
   )
 
@@ -223,8 +223,8 @@ if (requireNamespace("git2r", quietly = TRUE)) {
     name    = "dm_lb_merged",
     message = "Demographics joined with lab results",
     parents = list(
-      datom_parent(conn, "dm", datom_history(conn, "dm")$version[1]),
-      datom_parent(conn, "lb", datom_history(conn, "lb")$version[1])
+      datom_parent(conn, "dm", subset(datom_history(conn, "dm"), current)$version),
+      datom_parent(conn, "lb", subset(datom_history(conn, "lb"), current)$version)
     )
   )
 

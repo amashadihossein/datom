@@ -91,7 +91,7 @@ if (requireNamespace("git2r", quietly = TRUE)) {
 
   # Resolve a parent declaration to pass to the parents argument of
   # datom_write.
-  print(datom_parent(conn, "dm", datom_history(conn, "dm")$version[1]))
+  print(datom_parent(conn, "dm", subset(datom_history(conn, "dm"), current)$version))
 
   unlink(tmp, recursive = TRUE)
 }

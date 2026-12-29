@@ -15,10 +15,9 @@
 A version string, or \code{NULL} when the history records nothing usable.
 }
 \description{
-The document's own version (\code{.datom_compute_metadata_sha()} of its
-\code{metadata.json}) when every top-level field of that document is one this
-build can place and its history names that version; otherwise the version
-the history records for the document (\code{\link[=.datom_recorded_current_version]{.datom_recorded_current_version()}}).
+The document's own version (\code{\link[=.datom_own_version]{.datom_own_version()}}) when it can be used;
+otherwise the version the history records for the document
+(\code{\link[=.datom_recorded_current_version]{.datom_recorded_current_version()}}).
 Shared by the manifest rebuild after a merge, which reads the clone's
 documents, and by \code{datom_validate()}'s \code{manifest_mismatch_s3} check, which
 reads the stored ones.

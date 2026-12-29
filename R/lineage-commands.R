@@ -77,7 +77,7 @@
 #'
 #'   # Resolve a parent declaration to pass to the parents argument of
 #'   # datom_write.
-#'   print(datom_parent(conn, "dm", datom_history(conn, "dm")$version[1]))
+#'   print(datom_parent(conn, "dm", subset(datom_history(conn, "dm"), current)$version))
 #'
 #'   unlink(tmp, recursive = TRUE)
 #' }
@@ -222,7 +222,7 @@ datom_parent <- function(conn, table, version = NULL, x = NULL, tags = NULL) {
 #'     conn,
 #'     data    = dm[dm$SEX == "F", ],
 #'     name    = "dm_female",
-#'     parents = list(datom_parent(conn, "dm", datom_history(conn, "dm")$version[1]))
+#'     parents = list(datom_parent(conn, "dm", subset(datom_history(conn, "dm"), current)$version))
 #'   )
 #'   print(datom_get_parents(conn, "dm_female"))
 #'

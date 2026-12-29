@@ -146,7 +146,11 @@ rc_run_call <- function(storage, call) {
   }
   if (op == "history") {
     n <- if (is.null(call$n)) 10 else call$n
-    return(list(ok = TRUE, rows = rc_frame_rows(datom_history(conn, call$name, n = n))))
+    h <- datom_history(conn, call$name, n = n)
+    # The shared cases hold what the history documents record. `current` is
+    # worked out from the record and is newer than the committed cases.
+    h$current <- NULL
+    return(list(ok = TRUE, rows = rc_frame_rows(h)))
   }
   if (op == "list") {
     l <- datom_list(conn, include_versions = TRUE, short_hash = FALSE)

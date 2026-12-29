@@ -47,7 +47,7 @@
 #'   print(head(dm))
 #'
 #'   # A specific version, by its identifier -- byte-for-byte the same table
-#'   v <- datom_history(conn, "dm")$version[1]
+#'   v <- subset(datom_history(conn, "dm"), current)$version
 #'   print(identical(datom_read(conn, "dm", version = v), dm))
 #'
 #'   unlink(tmp, recursive = TRUE)
@@ -640,7 +640,7 @@ datom_read <- function(conn,
 #'     name    = "lb_summary",
 #'     message = "Lab test counts",
 #'     parents = list(
-#'       datom_parent(conn, "lb", datom_history(conn, "lb")$version[1])
+#'       datom_parent(conn, "lb", subset(datom_history(conn, "lb"), current)$version)
 #'     )
 #'   )
 #'
@@ -653,8 +653,8 @@ datom_read <- function(conn,
 #'     name    = "dm_lb_merged",
 #'     message = "Demographics joined with lab results",
 #'     parents = list(
-#'       datom_parent(conn, "dm", datom_history(conn, "dm")$version[1]),
-#'       datom_parent(conn, "lb", datom_history(conn, "lb")$version[1])
+#'       datom_parent(conn, "dm", subset(datom_history(conn, "dm"), current)$version),
+#'       datom_parent(conn, "lb", subset(datom_history(conn, "lb"), current)$version)
 #'     )
 #'   )
 #'

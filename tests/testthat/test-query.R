@@ -697,6 +697,273 @@ test_that("union keeps both versions when project+table same but sha differs", {
 })
 
 
+# --- datom_history(): which version is current ---------------------------------
+
+test_that("going back to earlier content moves the label, not the lines", {
+  fx <- local_interrupt_project()
+  write <- function(x, message) {
+    suppressMessages(datom_write(fx$conn, data.frame(x = x), name = "t",
+                                 message = message))
+  }
+  a <- write(1:3, "write A")
+  b <- write(1:5, "write B")
+  expect_identical(datom_history(fx$reader, "t")$current, c(TRUE, FALSE))
+
+  write(1:3, "back to A")
+
+  for (conn in list(fx$conn, fx$reader)) {
+    history <- datom_history(conn, "t")
+    expect_identical(history$version, c(b$metadata_sha, a$metadata_sha))
+    expect_identical(history$current, c(FALSE, TRUE))
+    # The documented way to name the current version gives the one a read returns.
+    current <- subset(history, current)$version
+    expect_identical(datom_read(conn, "t"),
+                     datom_read(conn, "t", version = current))
+  }
+})
+
+test_that("the label tells apart versions that hold the same data", {
+  # Same data three times, so `data_sha` cannot say which version is current.
+  fx <- local_interrupt_project()
+  write <- function(status) {
+    suppressMessages(datom_write(fx$conn, data.frame(x = 1:3), name = "t",
+                                 metadata = list(status = status,
+                                                 note = "caf\u00e9")))
+  }
+  draft <- write("draft")
+  write("final")
+  write("draft")
+
+  history <- datom_history(fx$reader, "t")
+  expect_length(unique(history$data_sha), 1L)
+  expect_identical(subset(history, current)$version, draft$metadata_sha)
+})
+
+test_that("the current version is shown even when it is older than n", {
+  fx <- local_interrupt_project()
+  versions <- purrr::map_chr(c(1:4, 1L), function(i) {
+    suppressMessages(
+      datom_write(fx$conn, data.frame(x = i), name = "t")
+    )$metadata_sha
+  })
+
+  history <- datom_history(fx$reader, "t", n = 2)
+  expect_identical(history$version, versions[c(4, 3, 1)])
+  expect_identical(history$current, c(FALSE, FALSE, TRUE))
+})
+
+test_that("a set's current version is labelled too", {
+  fx <- local_interrupt_project(mode = "product", set = "s")
+  dm <- suppressMessages(datom_write(fx$conn, data.frame(x = 1:3), name = "dm"))
+  write <- function(label) {
+    suppressMessages(datom_write_set(
+      fx$conn, list(datom_member(fx$conn, "dm", dm$metadata_sha,
+                                 tags = list(type = label)))
+    ))
+  }
+  first <- write("input")
+  write("output")
+  write("input")
+
+  history <- datom_history(fx$reader, "s")
+  expect_identical(history$current, c(FALSE, TRUE))
+  expect_identical(subset(history, current)$version, first$metadata_sha)
+})
+
+# One table, "t". `x` sets the data and `status` the custom metadata, so two
+# writes can differ in either alone.
+write_t <- function(fx, x, status = "draft") {
+  suppressMessages(datom_write(fx$conn, data.frame(x = x), name = "t",
+                               metadata = list(status = status)))
+}
+
+# The one stored metadata.json of a project holding one table.
+stored_record <- function(fx) {
+  path <- list.files(file.path(fx$root, "storage"), "^metadata[.]json$",
+                     recursive = TRUE, full.names = TRUE, all.files = TRUE)
+  stopifnot(length(path) == 1L)
+  path
+}
+
+edit_record <- function(fx, ...) {
+  path <- stored_record(fx)
+  record <- utils::modifyList(jsonlite::read_json(path), list(...))
+  writeLines(.datom_to_json(record), path)
+}
+
+test_that("after a write stopped partway, the label names the version the record holds", {
+  cases <- list(
+    "new data" = list(before = list(list(1:3)), stopped = list(1:5)),
+    "back to earlier data" = list(before = list(list(1:3), list(1:5)),
+                                  stopped = list(1:3)),
+    "back to earlier custom metadata" = list(
+      before = list(list(1:3, "draft"), list(1:3, "final")),
+      stopped = list(1:3, "draft")
+    )
+  )
+  # The record is uploaded after the history and before the list of tables: a
+  # stop at the first leaves the earlier record, at the second the new one.
+  for (step in c("metadata_json", "manifest")) {
+    for (case in names(cases)) {
+      label <- paste(case, "- stopped at", step)
+      fx <- local_interrupt_project()
+      ids <- purrr::map_chr(cases[[case]]$before, function(args) {
+        do.call(write_t, c(list(fx), args))$metadata_sha
+      })
+      local({
+        local_break_at(step, "t")
+        expect_error(do.call(write_t, c(list(fx), cases[[case]]$stopped)),
+                     class = "datom_test_break", label = label)
+      })
+
+      history <- datom_history(fx$reader, "t")
+      # The stopped write added a line, or went back to the first version.
+      stopped <- c(setdiff(history$version, ids), ids[[1L]])[[1L]]
+      expected <- if (step == "metadata_json") ids[[length(ids)]] else stopped
+      current <- subset(history, current)$version
+
+      expect_identical(current, expected, label = label)
+      expect_identical(datom_read(fx$reader, "t"),
+                       datom_read(fx$reader, "t", version = current),
+                       label = label)
+    }
+  }
+})
+
+test_that("the record is read before the history, so a write landing between is harmless", {
+  fx <- local_interrupt_project()
+  first <- write_t(fx, 1:3)
+  real <- get(".datom_storage_read_json", envir = asNamespace("datom"))
+  landed <- FALSE
+  local_mocked_bindings(.datom_storage_read_json = function(conn, key) {
+    out <- real(conn, key)
+    if (!landed) {
+      landed <<- TRUE
+      write_t(fx, 1:5)
+    }
+    out
+  })
+
+  history <- datom_history(fx$reader, "t")
+
+  expect_true(landed)
+  expect_identical(nrow(history), 2L)
+  expect_identical(subset(history, current)$version, first$metadata_sha)
+})
+
+test_that("a record from a newer datom is matched on its data and time, never guessed", {
+  fx <- local_interrupt_project()
+  write_t(fx, 1:3)
+  second <- write_t(fx, 1:5)
+  edit_record(fx, newer_field = "x")
+
+  # One line carries both its data_sha and its created_at.
+  history <- datom_history(fx$reader, "t")
+  expect_identical(subset(history, current)$version, second$metadata_sha)
+})
+
+test_that("going back under a record from a newer datom gives NA, not a guess", {
+  fx <- local_interrupt_project()
+  # Times are recorded to the second; keep the three writes apart.
+  draft <- write_t(fx, 1:3, "draft")
+  Sys.sleep(1.1)
+  write_t(fx, 1:3, "final")
+  Sys.sleep(1.1)
+  write_t(fx, 1:3, "draft")
+  expect_identical(
+    subset(datom_history(fx$reader, "t"), current)$version, draft$metadata_sha
+  )
+
+  edit_record(fx, newer_field = "x")
+
+  expect_identical(datom_history(fx$reader, "t")$current, c(NA, NA))
+})
+
+test_that(".datom_certain_current_version() never picks between candidates", {
+  history <- list(
+    list(version = "v2", data_sha = "d", timestamp = "t2"),
+    list(version = "v1", data_sha = "d", timestamp = "t1")
+  )
+  # A field no build knows, so the record has no own version to use.
+  current_of <- function(..., entries = history) {
+    .datom_certain_current_version(list(newer_field = "x", ...), entries)
+  }
+
+  expect_identical(current_of(data_sha = "d", created_at = "t1"), "v1")
+  expect_identical(current_of(data_sha = "d", created_at = "t3"), NA_character_)
+  expect_identical(current_of(data_sha = "e", created_at = "t1"), NA_character_)
+  expect_identical(current_of(data_sha = "d"), NA_character_)
+  expect_identical(current_of(created_at = "t1"), NA_character_)
+  # Two versions written in one second.
+  same_time <- purrr::map(history, utils::modifyList, list(timestamp = "t1"))
+  expect_identical(
+    current_of(data_sha = "d", created_at = "t1", entries = same_time),
+    NA_character_
+  )
+  # One line holds this data, at another time: still not settled.
+  expect_identical(
+    current_of(data_sha = "d", created_at = "t3", entries = history[1L]),
+    NA_character_
+  )
+  expect_identical(.datom_certain_current_version(NULL, history), NA_character_)
+  expect_identical(.datom_certain_current_version("a", history),
+                   NA_character_)
+  # A record that cannot be hashed (a blank name) is still matched this way.
+  unhashable <- list(version_algo = "datom-mv1", data_sha = "d",
+                     created_at = "t1", custom = stats::setNames(list(1), ""))
+  expect_identical(.datom_certain_current_version(unhashable, history), "v1")
+})
+
+test_that("a record that cannot be read costs the label, not the history", {
+  fx <- local_interrupt_project()
+  write_t(fx, 1:3)
+  record <- stored_record(fx)
+
+  # Damaged, then missing.
+  writeLines("not json", record)
+  history <- datom_history(fx$reader, "t")
+  expect_identical(nrow(history), 1L)
+  expect_identical(history$current, NA)
+  unlink(record)
+  expect_identical(datom_history(fx$reader, "t")$current, NA)
+  # No answer rather than a wrong one.
+  expect_length(subset(datom_history(fx$reader, "t"), current)$version, 0L)
+})
+
+test_that("a record in a newer format is not used, and the history says so", {
+  fx <- local_interrupt_project()
+  write_t(fx, 1:3)
+  edit_record(fx, schema_version = 99L)
+
+  expect_warning(history <- datom_history(fx$reader, "t"), "newer\\s+format")
+
+  expect_identical(nrow(history), 1L)
+  expect_identical(history$current, NA)
+})
+
+test_that("an expired login while reading the record is not swallowed", {
+  local_mocked_bindings(
+    .datom_storage_read_json = function(conn, key) {
+      if (endsWith(key, "version_history.json")) return(list(list(version = "v1")))
+      stop(errorCondition("expired", class = "datom_credentials_error"))
+    }
+  )
+  expect_error(datom_history(mock_datom_conn(list()), "dm"),
+               class = "datom_credentials_error", inherit = FALSE)
+})
+
+test_that("the zero-row history frame has the same columns", {
+  one <- list(list(version = "v1"))
+  local_mocked_bindings(.datom_storage_read_json = function(conn, key) one)
+  full <- datom_history(mock_datom_conn(list()), "dm")
+  one <- list()
+  empty <- datom_history(mock_datom_conn(list()), "dm")
+  expect_identical(nrow(empty), 0L)
+  expect_identical(names(empty), names(full))
+  expect_type(empty$current, "logical")
+})
+
+
 # --- datom_status() ------------------------------------------------------------
 
 test_that("datom_status rejects non-datom_conn", {

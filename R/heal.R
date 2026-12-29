@@ -390,10 +390,9 @@
 
 #' The Version an Artifact's Documents Describe
 #'
-#' The document's own version (`.datom_compute_metadata_sha()` of its
-#' `metadata.json`) when every top-level field of that document is one this
-#' build can place and its history names that version; otherwise the version
-#' the history records for the document ([.datom_recorded_current_version()]).
+#' The document's own version ([.datom_own_version()]) when it can be used;
+#' otherwise the version the history records for the document
+#' ([.datom_recorded_current_version()]).
 #' Shared by the manifest rebuild after a merge, which reads the clone's
 #' documents, and by `datom_validate()`'s `manifest_mismatch_s3` check, which
 #' reads the stored ones.
@@ -425,19 +424,33 @@
 #' @return A version string, or `NULL` when the history records nothing usable.
 #' @keywords internal
 .datom_documents_version <- function(meta, history) {
-  placeable <- all(names(meta) %in% .datom_metadata_known_fields())
-  if (placeable) {
-    # A method this build does not know is as unplaceable as such a field.
-    own <- tryCatch(
-      .datom_compute_metadata_sha(meta),
-      datom_version_algo_unknown = function(e) NULL
-    )
-    if (!is.null(own) &&
-        own %in% .datom_history_versions(history %||% list())) {
-      return(own)
-    }
+  .datom_own_version(meta, history) %||%
+    .datom_recorded_current_version(meta, history)
+}
+
+
+#' A Document's Own Version, When It Can Be Used
+#'
+#' `.datom_compute_metadata_sha()` of a `metadata.json`, when every top-level
+#' field of the document is one this build can place and its history names that
+#' version.
+#'
+#' @param meta The artifact's parsed `metadata.json`.
+#' @param history Its parsed `version_history.json`, or `NULL`.
+#' @return A version string, or `NULL` when the own version cannot be used.
+#' @keywords internal
+.datom_own_version <- function(meta, history) {
+  if (!all(names(meta) %in% .datom_metadata_known_fields())) return(NULL)
+
+  # A method this build does not know is as unplaceable as such a field.
+  own <- tryCatch(
+    .datom_compute_metadata_sha(meta),
+    datom_version_algo_unknown = function(e) NULL
+  )
+  if (is.null(own) || !own %in% .datom_history_versions(history %||% list())) {
+    return(NULL)
   }
-  .datom_recorded_current_version(meta, history)
+  own
 }
 
 

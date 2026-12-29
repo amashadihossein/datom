@@ -200,6 +200,7 @@ commit with `git log --oneline -1 -- R/ man/ tests/ vignettes/`.
 ### `dev/notes/inspect.md`
 
 - datom_history() returns full SHAs by default
+- The newest history line is not always the current version
 
 ### `dev/notes/repo-admin.md`
 

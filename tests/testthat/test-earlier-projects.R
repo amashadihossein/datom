@@ -148,3 +148,25 @@ test_that("a write an earlier build left half done is finished under its old id,
   expect_identical(write(second)$action, "none")
   expect_length(versions_of(fx, "t"), 3L)
 })
+
+test_that("history marks the current version of a project written before datom-mv1", {
+  skip_if_no_git2r()
+  fx <- local_interrupt_project()
+  write <- function(status) {
+    suppressMessages(datom_write(fx$conn, data.frame(id = 1:3), "a",
+                                 metadata = list(status = status)))
+  }
+
+  draft <- local({
+    local_earlier_build()
+    draft <- write("draft")
+    write("final")
+    write("draft")
+    draft
+  })
+  expect_null(clone_document(fx, "a")$version_algo)
+
+  history <- datom_history(fx$reader, "a")
+  expect_identical(nrow(history), 2L)
+  expect_identical(subset(history, current)$version, draft$metadata_sha)
+})
