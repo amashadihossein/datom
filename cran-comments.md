@@ -49,8 +49,8 @@ the whole suite runs on GitHub Actions.
 ## Test environments
 
 * local macOS Tahoe 26.7.3, aarch64-apple-darwin24.4.0, R 4.5.2 (2025-10-31)
-* GitHub Actions, all passing on commit `ffd2550`. Since then `datom_history()`
-  gained a `current` column (to run again on the release pull request):
+* GitHub Actions, all passing on commit `b93c094` (to run again on the release
+  pull request):
   * macos-latest, R release
   * windows-latest, R release
   * ubuntu-latest, R release
@@ -58,8 +58,7 @@ the whole suite runs on GitHub Actions.
   * ubuntu-latest, R devel
   * ubuntu-latest, R release, without the suggested packages
 * win-builder, R-devel: 0 errors, 0 warnings, 1 note (the same four addresses);
-  the tests took 89 seconds. Run before the `datom_history()` change (to run
-  again before submitting).
+  the tests took 95 seconds
 
 ## Spelling
 
