@@ -19,10 +19,11 @@ tables, a derivation gets fixed by a colleague, a handful of files are
 overwritten, and soon it is hard to say for sure which data was behind
 last month’s ad hoc analysis.
 
-datom gives every table a history, kept beside the code that made it.
-Save a table and its derivation code together, and both are versioned.
-Track a single table, or a whole set of related ones. Anyone on your
-team can point to an exact version and get it back later.
+datom gives every table a history, kept beside the code that made it,
+whether that is an R script, a SQL query or a YAML specification. Save a
+table and its code together, and both are versioned. Track a single
+table, or a whole set of related ones. Anyone on your team can point to
+an exact version and get it back later.
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="man/figures/how-it-works-dark.svg">
@@ -45,7 +46,7 @@ where every number may have to be explained years later.
 |  |  |
 |----|----|
 | **Go back to any version** | Nothing is overwritten. Last year’s report can still read last year’s data. |
-| **Keep code and data together** | Save your script beside the data it made. Go back to a version and find both. |
+| **Keep code and data together** | Save the script or specification beside the data it made. Go back to a version and find both. |
 | **Know where a table came from** | Each table can record the exact versions it was made from. |
 | **Run it again, safely** | Same data, no new version. A script you run twice leaves no mess. |
 | **Release tables together** | Pin a set of tables at exact versions. Reports stay on it until you move them. |

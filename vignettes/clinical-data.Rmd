@@ -30,8 +30,8 @@ question. datom treats them all alike:
 - **Each can name what it was made from.** Record its parents when you write it,
   and it can be followed back to the raw source, version by version. See
   [Tracing Data Lineage](source-lineage.html).
-- **The code stays with it.** Save the derivation script in the same history as
-  the table.
+- **The code stays with it.** Save the script or specification behind it in the
+  same history as the table.
 
 ## What datom gives you
 
